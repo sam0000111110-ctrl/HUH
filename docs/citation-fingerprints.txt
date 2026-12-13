@@ -4,20 +4,20 @@
 # citation with no line here, and on a mismatch that lands in more than one place in the file.
 docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:1045|90d69dbcff5129b9|val bearer = getBearerHeader() ?: return Result.success(Unit)
 docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:1884|f4a14b326e81e74c|val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: userDao.getUserProfileSync()?.uid.orEmpty
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2654|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2661|b284de5da86d7e05|val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2710|d2e2eacb76c4bcd6|clearLocalSessionData()
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2719|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2726|b284de5da86d7e05|val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2775|d2e2eacb76c4bcd6|clearLocalSessionData()
 docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:826|7d68a5b4b2cbb2f5|val api = platformApi
 docs/account-deletion.md|090d56c5eb7436f1|backend/src/server.js:2073|837950f1c728ba04|accountGate.invalidate(user.uid);
 docs/account-deletion.md|231438a491c607b7|backend/src/server.js:2059|9074ddcb04da8dd8|if (method === 'DELETE' && pathname === '/api/account') {
-docs/account-deletion.md|294444bdf576b587|AyerRepository.kt:2561-2566|5fd4691541b7fa30|}
-docs/account-deletion.md|294444bdf576b587|BackendPlatformApi.kt:1275|822cad9e49c2b100|suspend fun cancelPayoutRequest(
+docs/account-deletion.md|294444bdf576b587|AyerRepository.kt:2626-2631|5fd4691541b7fa30|}
+docs/account-deletion.md|294444bdf576b587|BackendPlatformApi.kt:1305|822cad9e49c2b100|suspend fun cancelPayoutRequest(
 docs/account-deletion.md|3d6caf3fc2ad9e32|UserProfileSettingsCards.kt:612-635|36a5a2e0d47a33e5|text = stringResource(R.string.up_delete_confirm_title),
 docs/account-deletion.md|3f7ef44714a055bb|backend/src/server.js:2103|abf1bb0d11b7716b|const contentCleanup = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: user.uid })
 docs/account-deletion.md|4ff128500e0ac7ae|backend/src/server.js:2063|8519f40b727af736|const moneyLeftBehind = await Promise.resolve(activeLedger.getAccountDeletionMoneySummary({ uid: use
 docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:1884|f4a14b326e81e74c|val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: userDao.getUserProfileSync()?.uid.orEmpty
-docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2636-2666|ad7491d8e6b59984|}
-docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2710|d2e2eacb76c4bcd6|clearLocalSessionData()
+docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2701-2731|ad7491d8e6b59984|}
+docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2775|d2e2eacb76c4bcd6|clearLocalSessionData()
 docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2059-2103|990c0cd30a66b601|if (method === 'DELETE' && pathname === '/api/account') {
 docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2083|a6e28c1a3fd80b07|const mediaCleanup = await cleanupPaidMediaForDeletedUser({ adminBridge, fetchImpl, uid: user.uid })
 docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2087|9abbdec6bcbae261|const friendCleanup = await deleteFriendsForDeletedUser({ adminBridge, uid: user.uid }).catch(() =>
@@ -31,9 +31,9 @@ docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/server.js:5187|6e8700b3f7e
 docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/server.js:5190|9c7f12dc731701e0|const summary = await runContentPurgeNow({ limit: 50 });
 docs/account-deletion.md|5f9e2adacc2eaa98|AyerRepository.kt:1030|58950e629d9dcb1d|} catch (t: Throwable) {
 docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AccountDeletionAuth.kt:39-42|b9b636bc84a42b98|fun refusalOf(error: Throwable?): Refusal = when {
-docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AyerRepository.kt:2694-2696|cbb21b649868ac11|) {
-docs/account-deletion.md|7115a7dcc6875404|AyerViewModel.kt:2280-2284|ae7e87dbfe70d970|_uiNotice.value = noticeFor(fresh.exceptionOrNull(), R.string.err_account_delete_reauth)
-docs/account-deletion.md|79ad117dd2efe6a8|ledgerStore.js:11764|d9f7aacf5691c12e|async deleteUserAccount({ uid }) {
+docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AyerRepository.kt:2759-2761|cbb21b649868ac11|) {
+docs/account-deletion.md|7115a7dcc6875404|AyerViewModel.kt:2287-2291|ae7e87dbfe70d970|_uiNotice.value = noticeFor(fresh.exceptionOrNull(), R.string.err_account_delete_reauth)
+docs/account-deletion.md|79ad117dd2efe6a8|ledgerStore.js:11776|d9f7aacf5691c12e|async deleteUserAccount({ uid }) {
 docs/account-deletion.md|79ad117dd2efe6a8|ledgerStore.js:5766|5befc9f23cb1abc9|async deleteUserAccount({ uid }) {
 docs/account-deletion.md|7fed6266b8df47c7|UserProfileScreen.kt:828-829|26f096f16aec29e2|onDeleteAccount = {
 docs/account-deletion.md|a3c516d40cf6860d|backend/src/server.js:665|76518c9d9bc2881b|const terminateAllUserRealtimeSessions = async ({ uid, activeLedger, reason = 'ACCOUNT_SUSPENDED', a
@@ -41,12 +41,12 @@ docs/account-deletion.md|c84402b45598f387|backend/src/server.js:2091|4ccb41ecab2
 docs/account-deletion.md|d541e1dcd08320e2|backend/src/server.js:2099|e704df78b9e51ed3|await markAccessRevoked(user.uid, 'DELETED');
 docs/account-deletion.md|d541e1dcd08320e2|backend/src/server.js:440|36e7f100481c85e6|async function markAccessRevoked(uid, status) {
 docs/account-deletion.md|d657be3f3a94c9a6|UserProfileSettingsCards.kt:543-553|c2fb3019e1e441e0|.testTag("btn_delete_account_action")
-docs/account-deletion.md|da6262d518c5b1df|AyerRepository.kt:2654|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
-docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:2273|40744c79279a715e|fun deleteAccountPermanently(
-docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:2280-2284|ae7e87dbfe70d970|_uiNotice.value = noticeFor(fresh.exceptionOrNull(), R.string.err_account_delete_reauth)
+docs/account-deletion.md|da6262d518c5b1df|AyerRepository.kt:2719|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
+docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:2280|40744c79279a715e|fun deleteAccountPermanently(
+docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:2282-2286|dae3f8b13f72e129|onResult: (Boolean) -> Unit = {}
 docs/account-deletion.md|da6262d518c5b1df|UserProfileScreen.kt:830|bad547ee1f663e28|reauthenticate = { AccountDeletionReauth.reauthenticate(context) }
 docs/account-deletion.md|da6262d518c5b1df|util/AccountDeletionReauth.kt:30|d282a91b0c8e5545|suspend fun reauthenticate(context: Context): Result<Unit> {
-docs/account-deletion.md|dbaced5daacf34fa|AyerViewModel.kt:2287|c0cc7007382391f0|_uiNotice.value = msg(R.string.vm_account_deleted)
+docs/account-deletion.md|dbaced5daacf34fa|AyerViewModel.kt:2294|c0cc7007382391f0|_uiNotice.value = msg(R.string.vm_account_deleted)
 docs/account-deletion.md|df5ecec4c90722b5|accountAuthDeletion.js:17-24|5dd4eaeadfcf56b4|async function disableAndRevoke(adminBridge, uid) {
 docs/account-deletion.md|df5ecec4c90722b5|accountAuthDeletion.js:33|6ac443a57d34d251|export async function deleteAuthUserForDeletedAccount({ adminBridge, uid } = {}) {
 docs/account-deletion.md|df5ecec4c90722b5|backend/src/server.js:2079|d496898c86289a7d|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(()
@@ -54,7 +54,7 @@ docs/account-deletion.md|df5ecec4c90722b5|firebaseAdminBridge.js:680|0760c0f755a
 docs/account-deletion.md|ea1519525146515c|backend/src/server.js:2087|9abbdec6bcbae261|const friendCleanup = await deleteFriendsForDeletedUser({ adminBridge, uid: user.uid }).catch(() =>
 docs/account-deletion.md|ebe441800520142b|backend/src/server.js:2095|9dc85af62c03d072|const profileAnonymization = await anonymizeProfileForDeletedUser({ adminBridge, uid: user.uid }).ca
 docs/account-deletion.md|f136516e66d6c6cf|AccountDeletionAuth.kt:51-55|3845d83ae71ec93f|fun classify(serverReportsRecordGone: Boolean, refusal: Refusal): Step = when {
-docs/account-deletion.md|f136516e66d6c6cf|AyerRepository.kt:2677-2685|82d12fa67adf07e2|val serverReportsAuthRecordGone = deleteBody?.authRecordGone == true ||
+docs/account-deletion.md|f136516e66d6c6cf|AyerRepository.kt:2742-2750|82d12fa67adf07e2|val serverReportsAuthRecordGone = deleteBody?.authRecordGone == true ||
 docs/API_CHANGES.md|180f242655afa3b0|backend/src/server.js:2414-2416|77bfa75cdaf41823|if (myStatus === 'ACCEPTED' && theirStatus === 'ACCEPTED') {
 docs/API_CHANGES.md|803adba71677fd0a|backend/src/server.js:3444|3692c2029ac87adb|assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.STREAM_TERMINATE);
 docs/API_CHANGES.md|f1cefda8e1859aad|backend/src/callEngine.js:885-906|38e7737bfba2df9e|canPublishSources,
@@ -82,12 +82,12 @@ docs/CALL_RELIABILITY.md|0faad8c7ab5d0855|CallLiveKitEngine.kt:249-257|0c4469b3a
 docs/CALL_RELIABILITY.md|181bc484fbd2ea9a|CallLiveKitEngine.kt:315-348|5cdacb9f423cda48|val ladderOn = CallReliabilityRuntime.isOn { it.degradationLadder }
 docs/CALL_RELIABILITY.md|63575ab89513c9ff|FirestoreCallSignalingService.kt:74|0e65b5e9aa104dcd|"callType" to callType.name,
 docs/call-reliability/FLAG_AUDIT.md|1820a19cca326ef1|backend/src/callStateMachine.js:81-84|ea7a71c3148af9e9|get enabled() {
-docs/call-reliability/FLAG_AUDIT.md|198bff2fc6932f75|AyerViewModel.kt:2877|4328e026f8ff15db|if (!config.flags.interruptions) return
+docs/call-reliability/FLAG_AUDIT.md|198bff2fc6932f75|AyerViewModel.kt:2884|4328e026f8ff15db|if (!config.flags.interruptions) return
 docs/call-reliability/FLAG_AUDIT.md|28e9cab1540581bd|CallForegroundService.kt:158|4732dbc6dc36057e|wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, CallSurvivalPolicy.WAKE_LOCK_TAG).apply
 docs/call-reliability/FLAG_AUDIT.md|28e9cab1540581bd|CallForegroundService.kt:170|cd333ee22a8f2cd8|wakeLock?.let { if (it.isHeld) it.release() }
 docs/call-reliability/FLAG_AUDIT.md|28e9cab1540581bd|CallSurvivalPolicy.kt:19|9b2f5f8b41473ab8|fun offerBatteryExemption(config: CallReliabilityConfigDto): Boolean = config.flags.osSurvival
-docs/call-reliability/FLAG_AUDIT.md|347ed4ba0d62de3a|AyerViewModel.kt:2784|7994758573a29f60|if (callReliabilityConfig().flags.honestConnected) {
-docs/call-reliability/FLAG_AUDIT.md|5040d9a7bfd274e0|AyerViewModel.kt:2696|2e3188f4ccf46534|if (callReliabilityConfig().flags.graceHangup) {
+docs/call-reliability/FLAG_AUDIT.md|347ed4ba0d62de3a|AyerViewModel.kt:2791|7994758573a29f60|if (callReliabilityConfig().flags.honestConnected) {
+docs/call-reliability/FLAG_AUDIT.md|5040d9a7bfd274e0|AyerViewModel.kt:2703|2e3188f4ccf46534|if (callReliabilityConfig().flags.graceHangup) {
 docs/call-reliability/FLAG_AUDIT.md|5040d9a7bfd274e0|backend/src/server.js:1108|60c3132ee9072380|if (callReliabilityConfig.flags.graceHangup) {
 docs/call-reliability/FLAG_AUDIT.md|66b17e435b0d00d5|FirestoreCallSignalingService.kt:74|0e65b5e9aa104dcd|"callType" to callType.name,
 docs/call-reliability/FLAG_AUDIT.md|88f04334da15a37b|CallLiveKitEngine.kt:286-287|3a56bd8bc423177e|// Off unless networkChangeTrigger is on: starts recovery timing on a network change.
@@ -99,7 +99,7 @@ docs/call-reliability/FLAG_AUDIT.md|c33600de504b3f61|CallLiveKitEngine.kt:249-25
 docs/call-reliability/FLAG_AUDIT.md|c99128f1f7d4dee7|backend/src/callTelemetry.js:186|ccc18c4fc2f19d07|return Boolean(this.config?.flags?.telemetry);
 docs/call-reliability/FLAG_AUDIT.md|c99128f1f7d4dee7|CallTelemetry.kt:38|dc1415c730a07880|fun isEnabled(): Boolean = configProvider().flags.telemetry
 docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|AyerFirebaseMessagingService.kt:84|d24c43de2118f21d|com.example.calls.CallPrewarm.warm(callId)
-docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|AyerViewModel.kt:2665|6d4b0e411d1ed674|val prewarmedToken = com.example.calls.CallPrewarm.cachedTokenFor(callId)
+docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|AyerViewModel.kt:2672|6d4b0e411d1ed674|val prewarmedToken = com.example.calls.CallPrewarm.cachedTokenFor(callId)
 docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|backend/src/callPrewarm.js:25|077e7bcd1059a34a|return Boolean(this.config?.flags?.startupSpeed);
 docs/call-reliability/FLAG_AUDIT.md|e3360537c0daddab|backend/src/server.js:716|868d62370b61ee4b|enabled: callReliabilityConfig.flags.admissionControl,
 docs/call-reliability/FLAG_AUDIT.md|ecfcf04a557b1c34|backend/src/server.js:761|386a56f370641662|maxAttempts: callReliabilityConfig.flags.incomingCallUi ? callReliabilityConfig.incoming.pushRetryCo
@@ -128,17 +128,17 @@ docs/DEPLOY_RUNBOOK.md|2283962533a12ed0|ledgerStore.js:4334-4337|e5bbc91442a44cc
 docs/DEPLOY_RUNBOOK.md|2372bae9bb6af64d|backend/src/ledgerStore.js:4322-4329|5e5b6f34be41704a|// decision was the approval, so reviewerUid is the approver. Falling back to it closes the
 docs/DEPLOY_RUNBOOK.md|2372bae9bb6af64d|backend/src/ledgerStore.js:4327-4336|30929dd51cb4a284|// exists to stop: absence read as permission. Paying it is exactly what the control is for, so
 docs/DEPLOY_RUNBOOK.md|237a9861b43e5d1d|backend/src/hardening.js:143-151|3cce7ae854c17778|const moderationProvider = String(env.MODERATION_PROVIDER || '').trim().toLowerCase();
-docs/DEPLOY_RUNBOOK.md|2f3737745974561d|backend/src/ledgerStore.js:10223|4dd7de511895a26c|async revealPayoutIban({ reviewerUid, requestId }) {
-docs/DEPLOY_RUNBOOK.md|2f3737745974561d|backend/src/ledgerStore.js:10244|a3f6bb6e426faab6|async reviewPayoutRequest({ reviewerUid, requestId, decision, note = null, paymentReference = null }
+docs/DEPLOY_RUNBOOK.md|2f3737745974561d|backend/src/ledgerStore.js:10235|4dd7de511895a26c|async revealPayoutIban({ reviewerUid, requestId }) {
+docs/DEPLOY_RUNBOOK.md|2f3737745974561d|backend/src/ledgerStore.js:10256|a3f6bb6e426faab6|async reviewPayoutRequest({ reviewerUid, requestId, decision, note = null, paymentReference = null }
 docs/DEPLOY_RUNBOOK.md|2f3737745974561d|backend/src/ledgerStore.js:4239-4242|c9488838e9191800|* The full account number, for a finance operator who re-authenticated for this one request.
 docs/DEPLOY_RUNBOOK.md|2f3737745974561d|backend/src/ledgerStore.js:4275|e93b0ee286873988|async reviewPayoutRequest({ reviewerUid, requestId, decision, note = null, paymentReference = null }
 docs/DEPLOY_RUNBOOK.md|30563e9a326fb835|backend/src/hardening.js:240-249|556d823d079a2f79|export function resolveHttpTimeouts(env = process.env) {
 docs/DEPLOY_RUNBOOK.md|45034f00aca1a37f|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
 docs/DEPLOY_RUNBOOK.md|47e2bd7d4888b9a5|backend/src/hardening.js:125-165|168065f7892911b4|export function validateProductionEnv(env = process.env) {
-docs/DEPLOY_RUNBOOK.md|482733ba5ecbc254|backend/src/ledgerStore.js:10728|fa80ba06daa9f20a|`SELECT 1 FROM audit_logs WHERE action = 'ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION' AND target_id = $1
+docs/DEPLOY_RUNBOOK.md|482733ba5ecbc254|backend/src/ledgerStore.js:10740|fa80ba06daa9f20a|`SELECT 1 FROM audit_logs WHERE action = 'ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION' AND target_id = $1
 docs/DEPLOY_RUNBOOK.md|4963dbe8a82a3373|backend/src/hardening.js:138|1707782e7420852e|if (/ayer_password@localhost/.test(String(env.DATABASE_URL || ''))) problems.push('DATABASE_URL stil
 docs/DEPLOY_RUNBOOK.md|5348344c8a1628bb|backend/src/server.js:3507-3525|7623a22ed3d87c9b|const requestId = decodeURIComponent(revealIbanMatch[1]);
-docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledgerStore.js:10235|f122029342e48338|requestId: String(requestId),
+docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledgerStore.js:10247|f122029342e48338|requestId: String(requestId),
 docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledgerStore.js:4286|8259e90b6af04d0e|throw new CallEngineError('SELF_APPROVAL_FORBIDDEN', 'لا يمكن للمستخدم مراجعة أو اعتماد طلب السحب ال
 docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|app/build.gradle.kts:152|421931d02885b93d|buildConfigField("String", "CALL_BACKEND_URL", "\"$callBackendUrl\"")
 docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|app/build.gradle.kts:59-65|95c6a042738f0af6|val dotEnvFile = layout.projectDirectory.file(".env")
@@ -149,18 +149,18 @@ docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:5055|b0a16b38bfcd5
 docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:5056-5058|abcd972de8de6b10|if (envProblems.length > 0) {
 docs/DEPLOY_RUNBOOK.md|93c295d4b5b17411|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
 docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/data/repository/AyerRepository.kt:1043|5d849776bca09574|open suspend fun notifyServerSignOut(): Result<Unit> {
-docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/ui/AyerViewModel.kt:3391|39440175155e9a1b|fun logoutUser(credentialManager: CredentialManager? = null) {
+docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/ui/AyerViewModel.kt:3465|21fa5f7c51503e99|repository.notifyServerSignOut().getOrThrow()
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/chatMediaClearance.js:263|923866012daddc28|return { cleared: false, code: 'CHAT_MEDIA_VIDEO_NOT_SCORED', status: 409, ...base, reason: 'VIDEO_N
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/hardening.js:155-156|57e968a1638c6a16|if (String(env.CHAT_MEDIA_MODERATION_ENABLED || '').trim().toLowerCase() === 'true' && !hasModeratio
-docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/routes/wallet.js:507|ede1281bf8f99797|const stagesAlreadyPaid = Number(inFlight?.exists ? inFlight.fields?.chargedStages || 0 : 0);
-docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/routes/wallet.js:510|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
+docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/routes/wallet.js:545|ede1281bf8f99797|const stagesAlreadyPaid = Number(inFlight?.exists ? inFlight.fields?.chargedStages || 0 : 0);
+docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/DEPLOY_RUNBOOK.md|b1ae4ce52dec98ff|backend/src/ledgerStore.js:4034|4c040573fb3b7a0c|_payoutHoldMs() {
 docs/DEPLOY_RUNBOOK.md|b1ae4ce52dec98ff|backend/src/ledgerStore.js:4192|c432133ebb0059f0|earliestReviewAtMs: nowMs + this.payoutHoldMs,
 docs/DEPLOY_RUNBOOK.md|b1ae4ce52dec98ff|backend/src/ledgerStore.js:4288|027b2d45f6d42bc2|if (reqItem.status === 'PAID' || reqItem.status === 'REJECTED') {
 docs/DEPLOY_RUNBOOK.md|b1ae4ce52dec98ff|backend/src/ledgerStore.js:57|36b40d7f34ee7335|export const PAYOUT_HOLD_HOURS = 24;
 docs/DEPLOY_RUNBOOK.md|c186a9c0eba29bcd|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
 docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/sql/schema.sql:606|3e27d7ab50fafdba|CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx ON moderation_reports (tar
-docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/src/ledgerStore.js:11348|b7c2f5b9e90ed4d0|await this.pool.query(
+docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/src/ledgerStore.js:11360|b7c2f5b9e90ed4d0|await this.pool.query(
 docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/src/ledgerStore.js:244|9ae0309e81b64466|export const MODERATION_REPORTS_PER_DAY = 20;
 docs/DEPLOY_RUNBOOK.md|f60238622dd56ee6|backend/src/hardening.js:158-163|8fb0fe03f9d63b3d|// Everything that must not be duplicated lives in process memory: rate limits, the
 docs/DESIGN_SCALE_OUT.md|01cddbf3fb36c7e6|server.js:4741|1ed14af926c066b3|idempotencyKey: `call_${charge.callId}_m${charge.minuteIndex}`,
@@ -175,7 +175,7 @@ docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|server.js:5047|e298ed27387c8719|if (St
 docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|pushService.js:83-84|196efde6fc565d63|this.env = env;
 docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:2420|e52f3904c174f369|const mine = await friendProfileIdentity(user.uid);
 docs/FINDINGS_INDEX.md|003ac7093faafa99|ui/MainScreen.kt:338-345|384c44e2d21c2f29|},
-docs/FINDINGS_INDEX.md|038644d749fadbb9|app/src/main/java/com/example/ui/AyerViewModel.kt:1378|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
+docs/FINDINGS_INDEX.md|038644d749fadbb9|app/src/main/java/com/example/ui/AyerViewModel.kt:1385|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
 docs/FINDINGS_INDEX.md|038644d749fadbb9|backend/src/realtimeEngine.js:22|6b0a5ce383239ed5|export function calculateMatchCost({ chatType = 'VIDEO', genderFilter = 'ANY', countryFilter = 'ANY'
 docs/FINDINGS_INDEX.md|038644d749fadbb9|backend/src/realtimeEngine.js:253-268|f4cb9f5c0a8fff97|_areCompatible(a, b) {
 docs/FINDINGS_INDEX.md|038644d749fadbb9|realtimeEngine.js:22|6b0a5ce383239ed5|export function calculateMatchCost({ chatType = 'VIDEO', genderFilter = 'ANY', countryFilter = 'ANY'
@@ -215,23 +215,23 @@ docs/FINDINGS_INDEX.md|1ad4d0c4bfc4ba35|ui/MainScreen.kt:581|46d4cb6a9f516ece|on
 docs/FINDINGS_INDEX.md|1ad4d0c4bfc4ba35|ui/MainScreen.kt:617|66eeda24f45ddd41|completedMissionsCount = completedMissionsClaimCount.takeIf { it > 0 },
 docs/FINDINGS_INDEX.md|1cab4f3eb713f04f|backend/src/authMiddleware.js:363-368|39226f7687c8be00|return configured.some((allowed) => {
 docs/FINDINGS_INDEX.md|1f2431a1f3fd2259|AdminPlatformQueuesTab.kt:311-345|cd0f5eb03b6d51f5|) {
-docs/FINDINGS_INDEX.md|1f2431a1f3fd2259|backend/src/ledgerStore.js:10280-10282|d3c133713d1b69c5|if (norm === 'PAID' && !String(paymentReference || '').trim()) {
+docs/FINDINGS_INDEX.md|1f2431a1f3fd2259|backend/src/ledgerStore.js:10292-10294|d3c133713d1b69c5|if (norm === 'PAID' && !String(paymentReference || '').trim()) {
 docs/FINDINGS_INDEX.md|1f2431a1f3fd2259|backend/src/ledgerStore.js:4306-4308|6705ba9acc3c32de|if (normalized === 'PAID' && !String(paymentReference || '').trim()) {
 docs/FINDINGS_INDEX.md|1f2431a1f3fd2259|ui/screens/AdminPlatformQueuesTab.kt:326|cf3886c70dbe71c6|EmptyQueueCard(
 docs/FINDINGS_INDEX.md|202f705b05297a1d|app/src/main/java/com/example/ui/components/LiveStreamLayout.kt:996-998|e22a83fa23ce7b0e|val vip = message.senderVip == true
 docs/FINDINGS_INDEX.md|21259827a61cf14e|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:276|84ea34010049e2d5|status = doc.getString("status") ?: "SENT"
 docs/FINDINGS_INDEX.md|21259827a61cf14e|app/src/main/java/com/example/ui/screens/PrivateChatScreen.kt:834|090b64f360835f58|val status = message.callLogStatus ?: "ENDED"
-docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:1326|da772498110ef8e0|fun callCoinsPerMinute(): Int? = _serverPricing.value?.callCoinsPerMinute
-docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:1378|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
-docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:1380|c22857eef63df224|val genderFilter = _selectedGenderFilter.value
-docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:4038|26d4f91841d3a0cb|gender = "ANY",
-docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:4076|03dfa43d8da7c900|callLogStatus = status,
+docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:1333|da772498110ef8e0|fun callCoinsPerMinute(): Int? = _serverPricing.value?.callCoinsPerMinute
+docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:1384|656b3ffd510f8d4e|val countryCode = if (_hideLocationInMatch.value) "SA" else profile?.countryCode?.takeIf { it.isNotB
+docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:1385|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
+docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:4043|5fbc39b5fdd15678|id = friend.id,
+docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:4086|03dfa43d8da7c900|callLogStatus = status,
 docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/scripts/backfillUserStatus.mjs:52|5a5772ae13832ec6|const page = await store.listUserStatuses({ limit: pageSize, offset });
 docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/scripts/backfillUserStatus.mjs:58|57a22e40c877cfcb|const status = row.deletedAt ? 'DELETED' : (String(row.status || '').toUpperCase() || 'ACTIVE');
 docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/ledgerStore.js:1761|986ee6c921114ea4|status: user.status || 'ACTIVE',
 docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/ledgerStore.js:5763|04294f43ad1166d9|return { ...user, status: user.deletedAt ? 'DELETED' : (user.status || 'ACTIVE') };
-docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/ledgerStore.js:7634|955d1cba78deef54|displayName: userRes.rows[0]?.display_name || '',
-docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/ledgerStore.js:7661|10ff96aac7b34883|async getAdminAccountSummary(uid) {
+docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/ledgerStore.js:7646|955d1cba78deef54|displayName: userRes.rows[0]?.display_name || '',
+docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/ledgerStore.js:7673|10ff96aac7b34883|async getAdminAccountSummary(uid) {
 docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/realtimeEngine.js:261|a47c1139ec4b13e5|if (a.genderFilter !== 'ANY' && b.userGender !== a.genderFilter) {
 docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/realtimeEngine.js:264|669e27abf6c743de|if (b.genderFilter !== 'ANY' && a.userGender !== b.genderFilter) {
 docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/server.js:3634|6be8c33e9c2ebd02|const account = await activeLedger.getAdminAccountSummary(lookupUid);
@@ -247,7 +247,7 @@ docs/FINDINGS_INDEX.md|22b5ae5836f690e2|LiveGiftAnimationOverlay.kt:348|e6f3565f
 docs/FINDINGS_INDEX.md|22b5ae5836f690e2|LiveGiftAnimationOverlay.kt:420|5b211517b7b52f29|LaunchedEffect(gift.sendId) {
 docs/FINDINGS_INDEX.md|22b5ae5836f690e2|LiveGiftAnimationOverlay.kt:468|d11903411deaaa58|LaunchedEffect(particle.id) {
 docs/FINDINGS_INDEX.md|23953f12851e9136|app/src/main/java/com/example/ui/components/EarthGlobeSelector.kt:122-160|8d1b3eed9a4c7cc3|Canvas(
-docs/FINDINGS_INDEX.md|283da30fcf462ad1|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:576|f2d67d42ab0a6e3e|data class BadgeUserDto(
+docs/FINDINGS_INDEX.md|283da30fcf462ad1|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:596|f2d67d42ab0a6e3e|data class BadgeUserDto(
 docs/FINDINGS_INDEX.md|283da30fcf462ad1|app/src/main/java/com/example/ui/screens/AdminPlatformQueuesTab.kt:914|deb8aedc41379a0e|val phoneMark = badgePhoneMark(bu.phoneVerified)
 docs/FINDINGS_INDEX.md|283da30fcf462ad1|app/src/main/java/com/example/ui/screens/AdminPlatformQueuesTab.kt:918|857ce5bd0bc899a0|if (phoneMark == BadgePhoneMark.VERIFIED) R.string.admq_phone_verified
 docs/FINDINGS_INDEX.md|283da30fcf462ad1|app/src/main/java/com/example/ui/text/BadgePhoneMark.kt:14|f3a22346921c3f10|fun badgePhoneMark(phoneVerified: Boolean?): BadgePhoneMark =
@@ -261,7 +261,7 @@ docs/FINDINGS_INDEX.md|3188a6f8c4f7728b|backend/src/server.js:5119|cc87683738688
 docs/FINDINGS_INDEX.md|3188a6f8c4f7728b|backend/src/server.js:5131|7d1de1275b2a347d|metrics.inc('play_reconcile_failed_total');
 docs/FINDINGS_INDEX.md|3217635a251ffa76|app/src/main/java/com/example/data/repository/AyerRepository.kt:1876-1896|07720931025eb853|)
 docs/FINDINGS_INDEX.md|3217635a251ffa76|backend/src/ledgerStore.js:5158-5179|4eb3958600777b32|});
-docs/FINDINGS_INDEX.md|3217635a251ffa76|ui/AyerViewModel.kt:4476|6a1901f37b0f1ea1|msg(R.string.vm_refund_pending_with_id, outcome.message, outcome.requestId.orEmpty())
+docs/FINDINGS_INDEX.md|3217635a251ffa76|ui/AyerViewModel.kt:4533|6a1901f37b0f1ea1|msg(R.string.vm_refund_pending_with_id, outcome.message, outcome.requestId.orEmpty())
 docs/FINDINGS_INDEX.md|33753d7db46145c7|ui/screens/HighlightTagLabels.kt:19|647775d5e25bc003|internal fun highlightTagLabelRes(storedOrId: String?): Int? = when (HighlightTags.fromStored(stored
 docs/FINDINGS_INDEX.md|33753d7db46145c7|ui/screens/UserProfileBadgesActivityCards.kt:13-16|d5df73f6cbdf03d3|import androidx.compose.animation.core.Animatable
 docs/FINDINGS_INDEX.md|33753d7db46145c7|ui/screens/UserProfileBadgesActivityCards.kt:874-878|61892507288df48d|// Canonical stored values, one list, defined once - see HighlightTags for why they are not
@@ -269,10 +269,10 @@ docs/FINDINGS_INDEX.md|33753d7db46145c7|ui/screens/UserProfileBadgesActivityCard
 docs/FINDINGS_INDEX.md|33753d7db46145c7|ui/screens/UserProfileBadgesActivityCards.kt:945-957|07c2abec69036d06|val isSelected = tag == selectedTag
 docs/FINDINGS_INDEX.md|33753d7db46145c7|util/HighlightTags.kt:18-31|7fa8a8cb2373eb4d|object HighlightTags {
 docs/FINDINGS_INDEX.md|33753d7db46145c7|util/HighlightTags.kt:62-66|01fd6a77eb53201b|fun fromStored(raw: String?): String? {
+docs/FINDINGS_INDEX.md|3b028f90c17df55e|backend/src/ledgerStore.js:10008|aa328237c3e40de8|async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, ban
 docs/FINDINGS_INDEX.md|3b028f90c17df55e|backend/src/ledgerStore.js:4061|d2620b2417cceee6|async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, ban
-docs/FINDINGS_INDEX.md|3b028f90c17df55e|backend/src/ledgerStore.js:6858|a67cea58c16632ac|minPayoutCoins: Number(r.min_payout_coins ?? MIN_PAYOUT_COINS),
+docs/FINDINGS_INDEX.md|3b028f90c17df55e|backend/src/ledgerStore.js:6870|a67cea58c16632ac|minPayoutCoins: Number(r.min_payout_coins ?? MIN_PAYOUT_COINS),
 docs/FINDINGS_INDEX.md|3b028f90c17df55e|backend/src/ledgerStore.js:724-731|3095029ab336c468|*
-docs/FINDINGS_INDEX.md|3b028f90c17df55e|backend/src/ledgerStore.js:9996|aa328237c3e40de8|async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, ban
 docs/FINDINGS_INDEX.md|3d76f350a5c5c88c|data/local/PendingWriteEntity.kt:22-30|ae7f759ea85414b9|data class PendingWriteEntity(
 docs/FINDINGS_INDEX.md|3e235ff37697cdcd|backend/src/pricingCatalog.js:16|f84d154f8ff40d45|export const MATCH_FILTER_SURCHARGE = MATCH_FILTER_SURCHARGE_COINS;
 docs/FINDINGS_INDEX.md|3e235ff37697cdcd|backend/src/pricingCatalog.js:76|72b8f0957765ba22|matchFilterSurcharge: MATCH_FILTER_SURCHARGE,
@@ -288,8 +288,8 @@ docs/FINDINGS_INDEX.md|417217a152661038|app/src/main/java/com/example/ui/compone
 docs/FINDINGS_INDEX.md|46039d2ca1a190e6|app/src/main/java/com/example/ui/components/CachedLiveStreamVideoCard.kt:288-298|e6d5343491e90582|/**
 docs/FINDINGS_INDEX.md|46039d2ca1a190e6|ui/components/CachedLiveStreamVideoCard.kt:292|7c1e9a130c61ac8b|initCacheDelayMillis: Long = 0L,
 docs/FINDINGS_INDEX.md|461b31ffe9002244|app/src/main/java/com/example/data/remote/DirectMessagePolicy.kt:33|77a1e72764c562c5|if (profileVisibility == "PRIVATE_HIDDEN" && !isAcceptedFriend) {
-docs/FINDINGS_INDEX.md|461b31ffe9002244|app/src/main/java/com/example/ui/AyerViewModel.kt:1178|a8485c082b20e3a4|_showOnlineStatus.value = snap.showOnlineStatus
-docs/FINDINGS_INDEX.md|461b31ffe9002244|AyerViewModel.kt:1169-1170|b8a7f1fe0be5c092|runCatching {
+docs/FINDINGS_INDEX.md|461b31ffe9002244|app/src/main/java/com/example/ui/AyerViewModel.kt:1185|a8485c082b20e3a4|_showOnlineStatus.value = snap.showOnlineStatus
+docs/FINDINGS_INDEX.md|461b31ffe9002244|AyerViewModel.kt:1176-1177|b8a7f1fe0be5c092|runCatching {
 docs/FINDINGS_INDEX.md|461b31ffe9002244|DirectMessagePolicy.kt:33|77a1e72764c562c5|if (profileVisibility == "PRIVATE_HIDDEN" && !isAcceptedFriend) {
 docs/FINDINGS_INDEX.md|461b31ffe9002244|firestore.rules:62|52f9f60e843fdd6b|function canReceiveDirectMessage(recipientId) {
 docs/FINDINGS_INDEX.md|461b31ffe9002244|firestore.rules:68|0b9be59e9cddc479|return (profile.data.get('profileVisibility', 'PUBLIC') != 'PRIVATE_HIDDEN' || isAcceptedFriend) &&
@@ -304,8 +304,8 @@ docs/FINDINGS_INDEX.md|4d54ca37c212b241|backend/src/ledgerStore.js:666-670|d743e
 docs/FINDINGS_INDEX.md|4d54ca37c212b241|ui/screens/AgenciesScreen.kt:1356-1357|30746d5f1d98718e|internal const val AGENT_COMMISSION_FLOOR = 5
 docs/FINDINGS_INDEX.md|4d54ca37c212b241|ui/screens/AgenciesScreen.kt:1356-1361|2bfb38bd5b871cd2|internal const val AGENT_COMMISSION_FLOOR = 5
 docs/FINDINGS_INDEX.md|4d54ca37c212b241|ui/screens/AgenciesScreen.kt:163-169|41e725735950f9b8|val agentFloor = AGENT_COMMISSION_FLOOR
-docs/FINDINGS_INDEX.md|4d54ca37c212b241|ui/screens/AgenciesScreen.kt:169|cbc8488f9e812173|val sliderCeiling = maxOf(agentCeiling, agentFloor + 1)
-docs/FINDINGS_INDEX.md|4d54ca37c212b241|ui/screens/AgenciesScreen.kt:811-813|9dad63431a06bc9f|value = adminCommissionSlider.coerceIn(
+docs/FINDINGS_INDEX.md|4d54ca37c212b241|ui/screens/AgenciesScreen.kt:168|57f8d9e9ca1c994d|// Slider needs a non-empty range; a config that leaves no room keeps a single stop.
+docs/FINDINGS_INDEX.md|4d54ca37c212b241|ui/screens/AgenciesScreen.kt:810-812|79f4985d987e2599|Slider(
 docs/FINDINGS_INDEX.md|4d84333a2740568c|backend/src/ledgerStore.js:2388|72c2ca68280adb9f|async isCoinTransferEnabled({ uid }) {
 docs/FINDINGS_INDEX.md|4d84333a2740568c|backend/src/server.js:1844|5269f6ba5791cf08|if (await activeLedger.isCoinTransferEnabled({ uid: user.uid })) {
 docs/FINDINGS_INDEX.md|4d84333a2740568c|backend/src/server.js:3606|480bea6ce32e90fb|assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN);
@@ -335,16 +335,16 @@ docs/FINDINGS_INDEX.md|5af5916032164769|backend/src/contentPurge.js:33|d294c133b
 docs/FINDINGS_INDEX.md|5af5916032164769|backend/src/server.js:3816|4be7d18a6851c8fe|.filter((doc) => String(doc?.fields?.status || '') === 'NEEDS_HUMAN')
 docs/FINDINGS_INDEX.md|5af5916032164769|backend/src/server.js:3835|458ab7531598cebf|assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.CONTENT_PURGE_REQUEUE);
 docs/FINDINGS_INDEX.md|5b429d2a5321379f|app/src/main/java/com/example/util/AyerNotificationManager.kt:310|1a6dfc92f0b672a8|fun sendSystemNotification(
-docs/FINDINGS_INDEX.md|5bd9031c00c36fdc|app/src/main/java/com/example/ui/AyerViewModel.kt:3838|2b33b60148f27b21|repository.verifyPaidChatUpload(
+docs/FINDINGS_INDEX.md|5bd9031c00c36fdc|app/src/main/java/com/example/ui/AyerViewModel.kt:3848|2b33b60148f27b21|repository.verifyPaidChatUpload(
 docs/FINDINGS_INDEX.md|5bd9031c00c36fdc|backend/src/chatMediaClearance.js:223|2e2a9201b0f88d61|export async function verifyChatMediaUpload({
-docs/FINDINGS_INDEX.md|5bd9031c00c36fdc|backend/src/routes/wallet.js:535|93c5191e82549220|error: 'MEDIA_NOT_CLEARED',
+docs/FINDINGS_INDEX.md|5bd9031c00c36fdc|backend/src/routes/wallet.js:573|93c5191e82549220|error: 'MEDIA_NOT_CLEARED',
 docs/FINDINGS_INDEX.md|5bd9031c00c36fdc|backend/src/server.js:190|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/FINDINGS_INDEX.md|5bd9031c00c36fdc|backend/src/server.js:3199|66f969f3e855484c|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
 docs/FINDINGS_INDEX.md|5bd9031c00c36fdc|backend/test/chatMediaClearance.test.js:130|11f120bb64df73a7|const verify = (token = 'u:seller') => post('/api/chat/media-verify', token, { chatId: CHAT, message
 docs/FINDINGS_INDEX.md|5c355adcd41088dc|ui/screens/AgenciesScreen.kt:889|595f1dcf18aa7b45|Text(stringResource(R.string.agency_open_call_admin), fontSize = 11.sp, color = AyerCyan, fontWeight
 docs/FINDINGS_INDEX.md|5cf97404ac5b06e9|ui/screens/AdminPlatformQueuesTab.kt:750-758|c665070dd5308a08|) {
-docs/FINDINGS_INDEX.md|5efd7d5a09d5cdd0|BackendPlatformApi.kt:873-883|44c949f62c50417e|@Keep
-docs/FINDINGS_INDEX.md|5efd7d5a09d5cdd0|BackendPlatformApi.kt:976|bdb3d62821548433|val hostCountryCode: String? = null,
+docs/FINDINGS_INDEX.md|5efd7d5a09d5cdd0|BackendPlatformApi.kt:893-903|44c949f62c50417e|@Keep
+docs/FINDINGS_INDEX.md|5efd7d5a09d5cdd0|BackendPlatformApi.kt:996|bdb3d62821548433|val hostCountryCode: String? = null,
 docs/FINDINGS_INDEX.md|623c5c8574554970|app/src/main/java/com/example/util/VoiceAudioHelper.kt:140-157|c447a4bae60e50ba|else -> null
 docs/FINDINGS_INDEX.md|6312ec0713e41f04|app/src/main/java/com/example/ui/screens/PaidVideoBubble.kt:62|4efd295d43661ae8|val seconds = (message.mediaDurationMs / 1000L).toInt()
 docs/FINDINGS_INDEX.md|63a416ebfdef982f|backend/src/callEngine.js:1388|aab8c4514509d82f|async sweepStaleCalls({ dialingTimeoutMs = 45_000, peerLeaveGraceMs = 0 } = {}) {
@@ -396,14 +396,14 @@ docs/FINDINGS_INDEX.md|72b11b9926e62118|app/src/main/java/com/example/ui/screens
 docs/FINDINGS_INDEX.md|760906476b011648|backend/migrations/002_wp2_wp1_economy_and_holds.sql:27|2024a951d500a8d6|payout_hold_hours INT NOT NULL DEFAULT 24,
 docs/FINDINGS_INDEX.md|760906476b011648|backend/src/ledgerStore.js:4034|4c040573fb3b7a0c|_payoutHoldMs() {
 docs/FINDINGS_INDEX.md|760906476b011648|backend/src/ledgerStore.js:61-68|ebfd999d29405ef0|export const SETTLEMENT_HOLD_HOURS_DEFAULT = 48;
-docs/FINDINGS_INDEX.md|760906476b011648|backend/src/ledgerStore.js:6862|a8a54bf5a03fbb52|payoutHoldHoursOverride: r.payout_hold_hours === undefined || r.payout_hold_hours === null
+docs/FINDINGS_INDEX.md|760906476b011648|backend/src/ledgerStore.js:6874|a8a54bf5a03fbb52|payoutHoldHoursOverride: r.payout_hold_hours === undefined || r.payout_hold_hours === null
 docs/FINDINGS_INDEX.md|760906476b011648|backend/src/ledgerStore.js:83-89|0443bc984a7e8e4c|export function resolvePayoutHoldMs({ overrideHours = null, env = process.env } = {}) {
-docs/FINDINGS_INDEX.md|760906476b011648|backend/src/ledgerStore.js:8332|7c4e138cf323bcea|async _earningsAvailabilityTx(c, uid, wallet) {
-docs/FINDINGS_INDEX.md|760906476b011648|backend/src/ledgerStore.js:8338|16a5f4ad4649f5e2|const holdMs = resolvePayoutHoldMs({ overrideHours: config.payoutHoldHoursOverride, env: this.env })
-docs/FINDINGS_INDEX.md|760906476b011648|BackendPlatformApi.kt:509|262457f89b29e424|val payoutHoldHours: Int? = null,
+docs/FINDINGS_INDEX.md|760906476b011648|backend/src/ledgerStore.js:8344|7c4e138cf323bcea|async _earningsAvailabilityTx(c, uid, wallet) {
+docs/FINDINGS_INDEX.md|760906476b011648|backend/src/ledgerStore.js:8350|16a5f4ad4649f5e2|const holdMs = resolvePayoutHoldMs({ overrideHours: config.payoutHoldHoursOverride, env: this.env })
+docs/FINDINGS_INDEX.md|760906476b011648|BackendPlatformApi.kt:529|262457f89b29e424|val payoutHoldHours: Int? = null,
 docs/FINDINGS_INDEX.md|760906476b011648|PhaseASecurityAndPolicyTest.kt:225|c85008f9f0ad1805|assertNull(econ.payoutHoldHours)
 docs/FINDINGS_INDEX.md|769b1a93235aeb58|app/src/main/java/com/example/ui/components/LiveStreamShareSheet.kt:145|38ade5f809228052|val streamShareUrl = streamShareLink(stream.shareUrl)
-docs/FINDINGS_INDEX.md|769b1a93235aeb58|BackendPlatformApi.kt:984|39d35eafb4c7ac54|val shareUrl: String? = null,
+docs/FINDINGS_INDEX.md|769b1a93235aeb58|BackendPlatformApi.kt:1004|39d35eafb4c7ac54|val shareUrl: String? = null,
 docs/FINDINGS_INDEX.md|769b1a93235aeb58|LiveStreamShareSheet.kt:145|38ade5f809228052|val streamShareUrl = streamShareLink(stream.shareUrl)
 docs/FINDINGS_INDEX.md|769b1a93235aeb58|Models.kt:227|afa7751e05bc813d|val shareUrl: String? = null,
 docs/FINDINGS_INDEX.md|78221885df20fc98|backend/src/server.js:2635-2636|e2cb562ff9a39e76|const created = realtimeEngine.startBroadcast({
@@ -421,11 +421,11 @@ docs/FINDINGS_INDEX.md|7ee37938e1752f30|backend/src/server.js:2153-2155|be0ec9c3
 docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|app/src/main/java/com/example/data/repository/AyerRepository.kt:287|8d97d3ab67c6811d|private suspend fun firebaseIdToken(): String? = try {
 docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|app/src/main/java/com/example/data/repository/AyerRepository.kt:288|63335ec05c03576e|FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
 docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|AyerRepository.kt:1026|0988b3d722bb4c8f|} catch (cancelled: CancellationException) {
-docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|AyerRepository.kt:2107|9e0e0783d325612f|if (t is kotlinx.coroutines.CancellationException) throw t
+docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|AyerRepository.kt:2172|9e0e0783d325612f|if (t is kotlinx.coroutines.CancellationException) throw t
 docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|AyerRepository.kt:550|3aab35c2cba4167d|private suspend fun getBearerHeader(): String? =
 docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|data/remote/FirestoreChatService.kt:455-457|7653b818307f1038|val claims = runCatching {
-docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|ui/AyerViewModel.kt:891|464e683c17f51b29|callGovernanceManager = CallGovernanceManager(
-docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|ui/AyerViewModel.kt:896|c326c69061cf9ccf|auth?.currentUser?.getIdToken(false)?.await()?.token
+docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|ui/AyerViewModel.kt:898|464e683c17f51b29|callGovernanceManager = CallGovernanceManager(
+docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|ui/AyerViewModel.kt:903|c326c69061cf9ccf|auth?.currentUser?.getIdToken(false)?.await()?.token
 docs/FINDINGS_INDEX.md|87015e2dea57dc3b|backend/test/adminReplaceConcurrency.test.js:111|192a685f9ea98e20|await waitUntilReplaceIsBlocked(pool, 'badge_levels', replace, held.processID);
 docs/FINDINGS_INDEX.md|87015e2dea57dc3b|backend/test/adminReplaceConcurrency.test.js:74|48eec495570fbf6b|await waitUntilReplaceIsBlocked(pool, 'rank_tiers', replace, held.processID);
 docs/FINDINGS_INDEX.md|87015e2dea57dc3b|backend/test/giftCatalogInstances.test.js:108|80ae1848f1544e50|await waitUntilReplaceIsBlocked(pool, 'gift_catalog', replace, inflight.processID);
@@ -441,7 +441,7 @@ docs/FINDINGS_INDEX.md|8e31d244664749be|backend/src/ledgerStore.js:2202-2245|6d8
 docs/FINDINGS_INDEX.md|8e31d244664749be|backend/src/ledgerStore.js:2983-3021|cc8cfec62bdcb6de|const { wallet } = this._ensureUserSync({ uid: hold.uid });
 docs/FINDINGS_INDEX.md|8e31d244664749be|backend/src/ledgerStore.js:5671-5721|49ac155cff782f63|const norm = String(decision || '').trim().toUpperCase();
 docs/FINDINGS_INDEX.md|8e31d244664749be|backend/src/ledgerStore.js:5726-5761|c375efec8de09010|*
-docs/FINDINGS_INDEX.md|8e31d244664749be|backend/src/ledgerStore.js:6072-6137|37869bf3a5ed606e|if (backToHost > 0) {
+docs/FINDINGS_INDEX.md|8e31d244664749be|backend/src/ledgerStore.js:6084-6149|37869bf3a5ed606e|if (backToHost > 0) {
 docs/FINDINGS_INDEX.md|8e31d244664749be|sql/schema.sql:43|40aaf6991ff4e02f|host_status TEXT NOT NULL DEFAULT 'NONE',
 docs/FINDINGS_INDEX.md|8e31d244664749be|ui/screens/AgenciesCards.kt:168-180|290922b1d5fb94e2|if (item.monthlyRevenueCoins != null) {
 docs/FINDINGS_INDEX.md|8fd775b76c67e1d0|server.js:1341|c36bc5d71e5db1f3||| (freshGate ? await activeLedger.getUserGateState(user.uid) : await accountGate.get(user.uid));
@@ -450,12 +450,12 @@ docs/FINDINGS_INDEX.md|90311129935da81b|backend/src/realtimeEngine.js:683-704|2e
 docs/FINDINGS_INDEX.md|90311129935da81b|backend/src/server.js:2076-2126|8cdbbd7bea24c0d4|// token minted before the disable keeps working until it expires. A failure here falls back
 docs/FINDINGS_INDEX.md|90cfd5887eb26da9|app/src/main/java/com/example/util/QrMatrixGenerator.kt:26|062e032c899b822a|fun encode(content: String): QrMatrix? {
 docs/FINDINGS_INDEX.md|921c62dbf7813885|backend/src/callReliability.js:212|73d781291fee768a|turn: {
-docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|app/src/main/java/com/example/ui/AyerViewModel.kt:3921|566b0851a658f157|mediaStoragePath = tierPaths.last(),
+docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|app/src/main/java/com/example/ui/AyerViewModel.kt:3931|566b0851a658f157|mediaStoragePath = tierPaths.last(),
 docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|backend/src/chatMediaClearance.js:24|46ba07d702146f80|export const CLEARANCE_COLLECTION = 'media_cleared';
 docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|backend/src/chatMediaClearance.js:263|923866012daddc28|return { cleared: false, code: 'CHAT_MEDIA_VIDEO_NOT_SCORED', status: 409, ...base, reason: 'VIDEO_N
-docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|backend/src/routes/wallet.js:487|bc67d099e672e92f|const videoDocument = isVideoDoc(protectedDoc.fields) ||
-docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|backend/src/routes/wallet.js:507|ede1281bf8f99797|const stagesAlreadyPaid = Number(inFlight?.exists ? inFlight.fields?.chargedStages || 0 : 0);
-docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|backend/src/routes/wallet.js:510|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
+docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|backend/src/routes/wallet.js:525|bc67d099e672e92f|const videoDocument = isVideoDoc(protectedDoc.fields) ||
+docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|backend/src/routes/wallet.js:545|ede1281bf8f99797|const stagesAlreadyPaid = Number(inFlight?.exists ? inFlight.fields?.chargedStages || 0 : 0);
+docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|backend/src/server.js:190|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/FINDINGS_INDEX.md|944f5f2a64ad9f36|backend/src/server.js:3199|66f969f3e855484c|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
 docs/FINDINGS_INDEX.md|94a050c1e4e195ac|backend/src/ledgerStore.js:3520-3526|9939cf9ef2b14494|: 0;
@@ -483,7 +483,7 @@ docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|backend/src/server.js:1630|43e3ba392fa02
 docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|backend/src/server.js:549|f76bfdf1af98563c|await withLedger((l) => l.markUnderageLockPending?.({ uid: safeUid, atMs: Date.now() }));
 docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|FirestoreChatService.kt:196-198|68d0ba2e4af30e27|fs.collection("age_verifications").document(uid)
 docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|ledgerStore.js:2045-2053|a933be2dbb39c856|* fail closed, so a lock the mirror never received refuses a legitimate applicant. The flag says
-docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|ledgerStore.js:7960|4968f5df6a4d16d6|if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|ledgerStore.js:7972|4968f5df6a4d16d6|if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
 docs/FINDINGS_INDEX.md|a08d4e1919d4f02b|AyerViewModelAdmin.kt:115|38aa0f7a32d89dd3|val usd = com.example.util.usdForCoins(amountCoins, serverPricing.value?.coinsPerUsd)
 docs/FINDINGS_INDEX.md|a08d4e1919d4f02b|ui/AyerViewModelAdmin.kt:115|38aa0f7a32d89dd3|val usd = com.example.util.usdForCoins(amountCoins, serverPricing.value?.coinsPerUsd)
 docs/FINDINGS_INDEX.md|a111c86619b939a7|ui/screens/UserProfileBadgesActivityCards.kt:869-960|132fc8a709635159|fun CreateNewHighlightDialog(
@@ -496,41 +496,41 @@ docs/FINDINGS_INDEX.md|a201571b31b34dee|app/src/main/java/com/example/calls/Call
 docs/FINDINGS_INDEX.md|a201571b31b34dee|app/src/main/java/com/example/calls/CallReconnectSource.kt:57|6d1dd7088c7598cc|} catch (c: CancellationException) {
 docs/FINDINGS_INDEX.md|a201571b31b34dee|app/src/main/java/com/example/calls/StreamReconnectSource.kt:138|056dabba555c1325|suspend fun fetch(
 docs/FINDINGS_INDEX.md|a201571b31b34dee|app/src/main/java/com/example/calls/StreamReconnectSource.kt:163|85e07dc1c52088d8|} catch (c: CancellationException) {
-docs/FINDINGS_INDEX.md|a201571b31b34dee|app/src/main/java/com/example/ui/AyerViewModel.kt:1781|f695e01eb4aab357|val result = com.example.calls.StreamReconnectSource.fetch(streamId)
-docs/FINDINGS_INDEX.md|a201571b31b34dee|app/src/main/java/com/example/ui/AyerViewModel.kt:2747|da0cd647a4948f74|when (val creds = com.example.calls.CallReconnectSource.fetch(id)) {
-docs/FINDINGS_INDEX.md|a201571b31b34dee|AyerViewModel.kt:1741|7e005e3e69af8876|val result = StreamHeartbeatSender.beat(streamId)
-docs/FINDINGS_INDEX.md|a201571b31b34dee|AyerViewModel.kt:1789|d99378ae2fe3868c|val creds = result as? com.example.calls.StreamTokenResult.Token
-docs/FINDINGS_INDEX.md|a201571b31b34dee|AyerViewModel.kt:2747|da0cd647a4948f74|when (val creds = com.example.calls.CallReconnectSource.fetch(id)) {
-docs/FINDINGS_INDEX.md|a201571b31b34dee|AyerViewModel.kt:874|7b30ae04351d07b8|runCatching { auth?.currentUser?.getIdToken(true)?.await() }
-docs/FINDINGS_INDEX.md|a201571b31b34dee|AyerViewModel.kt:882|330a018278b6dfb0|subscriptionStatus = repository.subscriptionStatus
+docs/FINDINGS_INDEX.md|a201571b31b34dee|app/src/main/java/com/example/ui/AyerViewModel.kt:1788|f695e01eb4aab357|val result = com.example.calls.StreamReconnectSource.fetch(streamId)
+docs/FINDINGS_INDEX.md|a201571b31b34dee|app/src/main/java/com/example/ui/AyerViewModel.kt:2754|da0cd647a4948f74|when (val creds = com.example.calls.CallReconnectSource.fetch(id)) {
+docs/FINDINGS_INDEX.md|a201571b31b34dee|AyerViewModel.kt:1748|7e005e3e69af8876|val result = StreamHeartbeatSender.beat(streamId)
+docs/FINDINGS_INDEX.md|a201571b31b34dee|AyerViewModel.kt:1792|ac49ac72c61e229b|if (com.example.calls.StreamRecoveryFallback.staySilent(result)) {
+docs/FINDINGS_INDEX.md|a201571b31b34dee|AyerViewModel.kt:2754|da0cd647a4948f74|when (val creds = com.example.calls.CallReconnectSource.fetch(id)) {
+docs/FINDINGS_INDEX.md|a201571b31b34dee|AyerViewModel.kt:881|7b30ae04351d07b8|runCatching { auth?.currentUser?.getIdToken(true)?.await() }
+docs/FINDINGS_INDEX.md|a201571b31b34dee|AyerViewModel.kt:889|330a018278b6dfb0|subscriptionStatus = repository.subscriptionStatus
 docs/FINDINGS_INDEX.md|a201571b31b34dee|backend/src/callReliability.js:43|58c0a4af3acdd997|recoveryLadder: false,
 docs/FINDINGS_INDEX.md|a201571b31b34dee|backend/src/callReliability.js:67|36be85b986ee3789|streamTokenRefresh: false,
 docs/FINDINGS_INDEX.md|a201571b31b34dee|backend/src/callReliability.js:71|8abdf62055bb3778|streamClientRecovery: false,
 docs/FINDINGS_INDEX.md|a201571b31b34dee|data/remote/FirestoreChatService.kt:455-457|7653b818307f1038|val claims = runCatching {
 docs/FINDINGS_INDEX.md|a201571b31b34dee|FirestoreChatService.kt:455-457|7653b818307f1038|val claims = runCatching {
-docs/FINDINGS_INDEX.md|a201571b31b34dee|ui/AyerViewModel.kt:874|7b30ae04351d07b8|runCatching { auth?.currentUser?.getIdToken(true)?.await() }
-docs/FINDINGS_INDEX.md|a201571b31b34dee|ui/AyerViewModel.kt:882|330a018278b6dfb0|subscriptionStatus = repository.subscriptionStatus
+docs/FINDINGS_INDEX.md|a201571b31b34dee|ui/AyerViewModel.kt:881|7b30ae04351d07b8|runCatching { auth?.currentUser?.getIdToken(true)?.await() }
+docs/FINDINGS_INDEX.md|a201571b31b34dee|ui/AyerViewModel.kt:889|330a018278b6dfb0|subscriptionStatus = repository.subscriptionStatus
 docs/FINDINGS_INDEX.md|a2e35cceda0bd5d5|backend/src/ledgerStore.js:3845|283051cb0f0e5610|const ageCheck = computeExactAgeFromDob(dob, nowMs);
 docs/FINDINGS_INDEX.md|a2e35cceda0bd5d5|backend/src/ledgerStore.js:484|8f4145d6419c47a1|export function computeExactAgeFromDob(dobInput, nowMs = Date.now()) {
-docs/FINDINGS_INDEX.md|a2e35cceda0bd5d5|backend/src/ledgerStore.js:9781|63a9d0d0721631da|const ageCheck = computeExactAgeFromDob(dob, nowMs);
+docs/FINDINGS_INDEX.md|a2e35cceda0bd5d5|backend/src/ledgerStore.js:9793|63a9d0d0721631da|const ageCheck = computeExactAgeFromDob(dob, nowMs);
 docs/FINDINGS_INDEX.md|a2e35cceda0bd5d5|backend/src/server.js:1181-1194|2fcd1db5baf08bd0|voidReason = `RTDN_VOIDED_REFUND_TYPE_${rtdnData.voidedPurchaseNotification.refundType || 1}`;
 docs/FINDINGS_INDEX.md|a2e35cceda0bd5d5|ui/screens/AgeVerificationGateScreen.kt:457|5066b28f3965a3f3|Checkbox(
 docs/FINDINGS_INDEX.md|a2e35cceda0bd5d5|ui/screens/AgeVerificationGateScreen.kt:459|792eeab66388f28f|onCheckedChange = { onAcceptTerms(it) },
 docs/FINDINGS_INDEX.md|a2e35cceda0bd5d5|ui/screens/AgeVerificationGateScreen.kt:477|75c79d612b93000e|Checkbox(
 docs/FINDINGS_INDEX.md|a2e35cceda0bd5d5|ui/screens/AgeVerificationGateScreen.kt:479|56c43ec62499342b|onCheckedChange = { onAcceptPrivacy(it) },
 docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/sql/schema.sql:385|3f555a7a7f5d4a7d|CREATE TABLE IF NOT EXISTS user_blocks (
-docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/src/ledgerStore.js:11705|52d62ce6ffd6ce83|async blockUser({ blockerUid, blockedUid }) {
+docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/src/ledgerStore.js:11717|52d62ce6ffd6ce83|async blockUser({ blockerUid, blockedUid }) {
 docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/src/ledgerStore.js:3440|c4c991d86c2753f6|async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempoten
 docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/src/ledgerStore.js:3480|a3c9e2a7cfd2d090|const recipient = this._ensureUserSync({ uid: recipientUid });
 docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/src/ledgerStore.js:569-577|b54062fbcb28fdd2|* The existence check that stops a gift to a ghost account only asked for `deleted_at IS NULL`,
 docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/src/ledgerStore.js:5694|57ea757c9d60f48f|async blockUser({ blockerUid, blockedUid }) {
-docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/src/ledgerStore.js:9405|4991e279f6334404|async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempoten
+docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/src/ledgerStore.js:9417|4991e279f6334404|async sendGiftAtomic({ senderUid, recipientUid, giftId, giftName = null, coinsCost = null, idempoten
 docs/FINDINGS_INDEX.md|a8a804e93b63949c|backend/src/ledgerStore.js:4162-4169|b01154e2031b9baf|let remaining = coins;
-docs/FINDINGS_INDEX.md|a8a804e93b63949c|backend/src/ledgerStore.js:9282-9292|7660c1dd154d2d7b|membership = m.rows[0];
+docs/FINDINGS_INDEX.md|a8a804e93b63949c|backend/src/ledgerStore.js:9294-9304|7660c1dd154d2d7b|membership = m.rows[0];
 docs/FINDINGS_INDEX.md|a8a804e93b63949c|ui/screens/AgenciesScreen.kt:196-197|641cc6e0f3427209|val earningsAvailability by viewModel.earningsAvailability.collectAsStateWithLifecycle()
 docs/FINDINGS_INDEX.md|a8a804e93b63949c|ui/screens/AgenciesScreenTabs.kt:226-245|3acd9712d12a6fdb|Spacer(modifier = Modifier.height(2.dp))
 docs/FINDINGS_INDEX.md|a8e74262e19d1802|app/src/main/java/com/example/ui/components/LiveStreamReportDialog.kt:66-68|dc0c3180293939ac|@Composable
-docs/FINDINGS_INDEX.md|a8e74262e19d1802|AyerViewModel.kt:3321|b6f7f36415753654|val report = LiveStreamReport(
+docs/FINDINGS_INDEX.md|a8e74262e19d1802|AyerViewModel.kt:3328|b6f7f36415753654|val report = LiveStreamReport(
 docs/FINDINGS_INDEX.md|a9cd246d0ca3ee61|app/src/main/java/com/example/ui/components/LiveStreamModerationSheet.kt:97-99|fa730d0ba368c788|fun LiveStreamModerationSheet(
 docs/FINDINGS_INDEX.md|a9e229ea0f933130|ui/screens/AdminPlatformQueuesTab.kt:1078-1083|3b632949d3b2cf26|val hours = levels.map { badgeThresholdInput(hoursInputs[it.level]) }
 docs/FINDINGS_INDEX.md|aa1b9a089acf29e6|AgeVerificationGateScreen.kt:183-200|299050f699605a7e|} else {
@@ -547,9 +547,9 @@ docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:1260|f915788c
 docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:3337|7bfd39e2548e92be|return { user: this._publicUser(host), previousSubAgentUid: previous };
 docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:550|778f9cf0919a5f1e|throw new CallEngineError('ACCOUNT_DELETED', 'هذا الحساب محذوف', 403);
 docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:5762|7d62ebd3f7333997|_publicUser(user) {
-docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:6883-6940|055eca46a5ac4a5d|[crypto.randomUUID(), PLATFORM_TREASURY_UID, amount, nextBalance, idempotencyKey, referenceId, descr
-docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:6915|a9a21a329797b1d4|_mapUser(r) {
-docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:7008|9fe5b6e7af6078a5|settledAtMs: r.settled_at ? new Date(r.settled_at).getTime() : null
+docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:6895-6952|055eca46a5ac4a5d|[crypto.randomUUID(), PLATFORM_TREASURY_UID, amount, nextBalance, idempotencyKey, referenceId, descr
+docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:6927|a9a21a329797b1d4|_mapUser(r) {
+docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:7020|9fe5b6e7af6078a5|settledAtMs: r.settled_at ? new Date(r.settled_at).getTime() : null
 docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/server.js:1351-1352|70313bf293e638d6|if (gateState.user.underageLockPendingMs) {
 docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/server.js:440|36e7f100481c85e6|async function markAccessRevoked(uid, status) {
 docs/FINDINGS_INDEX.md|aab8b0da81065285|MainActivity.kt:264|eee56397fdcdea8b|val canEnterMain = canEnterApp(userProfile)
@@ -558,15 +558,15 @@ docs/FINDINGS_INDEX.md|aab8b0da81065285|server.js:185|48bc54fd3846e230|agenciesE
 docs/FINDINGS_INDEX.md|aab8b0da81065285|server.js:3707-3739|761b6e12c7c40785|const userStatusMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/status$/);
 docs/FINDINGS_INDEX.md|aab8b0da81065285|server.js:3731|2ca41a3b38d1f7e9|status: result.user.status,
 docs/FINDINGS_INDEX.md|aab8b0da81065285|server.js:3739|2f15bb720d7e87e8|return sendJson(res, 200, { ...result, terminatedSessions, claimsSync });
-docs/FINDINGS_INDEX.md|ab1ab4775024da3e|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:1235|351cf8fb2a24cb11|@POST("api/billing/verify-play-purchase")
-docs/FINDINGS_INDEX.md|ab1ab4775024da3e|app/src/main/java/com/example/data/repository/AyerRepository.kt:2031-2042|3a63d092ae549d1b|val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-docs/FINDINGS_INDEX.md|ab1ab4775024da3e|backend/src/ledgerStore.js:10052|55dcfd52e4c39e3a|const sameDestination =
+docs/FINDINGS_INDEX.md|ab1ab4775024da3e|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:1265|351cf8fb2a24cb11|@POST("api/billing/verify-play-purchase")
+docs/FINDINGS_INDEX.md|ab1ab4775024da3e|app/src/main/java/com/example/data/repository/AyerRepository.kt:2096-2107|3a63d092ae549d1b|val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
+docs/FINDINGS_INDEX.md|ab1ab4775024da3e|backend/src/ledgerStore.js:10064|55dcfd52e4c39e3a|const sameDestination =
 docs/FINDINGS_INDEX.md|ab1ab4775024da3e|backend/src/ledgerStore.js:4061|d2620b2417cceee6|async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, ban
 docs/FINDINGS_INDEX.md|ab1ab4775024da3e|backend/src/ledgerStore.js:4141|a51fe84482d12641|throw new CallEngineError('ACTIVE_PAYOUT_EXISTS', 'لديك طلب سحب نشط قيد المراجعة بالفعل. انتظر البت
-docs/FINDINGS_INDEX.md|ab1ab4775024da3e|backend/src/ledgerStore.js:9954|f5a6dd89b90b71a5|async listAgeVerifications(status = 'PENDING_REVIEW', { limit = ADMIN_PAGE_DEFAULT, cursor = null }
+docs/FINDINGS_INDEX.md|ab1ab4775024da3e|backend/src/ledgerStore.js:9966|f5a6dd89b90b71a5|async listAgeVerifications(status = 'PENDING_REVIEW', { limit = ADMIN_PAGE_DEFAULT, cursor = null }
 docs/FINDINGS_INDEX.md|ab1ab4775024da3e|backend/src/server.js:1825-1840|c867f83a0784df73|if (method === 'POST' && pathname === '/api/payouts/request') {
-docs/FINDINGS_INDEX.md|ab1ab4775024da3e|BackendPlatformApi.kt:1543-1558|97fe5109e938fe47|(com.example.BuildConfig.DEBUG && url.startsWith("http://"))
-docs/FINDINGS_INDEX.md|ab1ab4775024da3e|BackendPlatformApi.kt:1560|5ceb6afd2c4410bc|.create(BackendPlatformApi::class.java)
+docs/FINDINGS_INDEX.md|ab1ab4775024da3e|BackendPlatformApi.kt:1573-1588|97fe5109e938fe47|(com.example.BuildConfig.DEBUG && url.startsWith("http://"))
+docs/FINDINGS_INDEX.md|ab1ab4775024da3e|BackendPlatformApi.kt:1590|5ceb6afd2c4410bc|.create(BackendPlatformApi::class.java)
 docs/FINDINGS_INDEX.md|abdad982632979b0|app/src/main/java/com/example/ui/components/Real3DGlobe.kt:610-645|e79c2471ff6f7148|animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
 docs/FINDINGS_INDEX.md|ac3cefa197a05455|AyerViewModelAdmin.kt:23-38|e7d32fdf84b253cf|* long it waits before giving up: the stream keeps being watched for a track either way.
 docs/FINDINGS_INDEX.md|ac3cefa197a05455|AyerViewModelAdmin.kt:40-58|2f630caa60745260|stopStreamModerationSampling()
@@ -575,15 +575,15 @@ docs/FINDINGS_INDEX.md|b29d75addaa2c0d1|storage.rules:41-46|996f4ee86a733317|fun
 docs/FINDINGS_INDEX.md|b379dffcbdda862e|app/src/main/java/com/example/ui/screens/PrivateChatMessageBubble.kt:268|3ea1f964d9ee3189|val mediaModel: Any? =
 docs/FINDINGS_INDEX.md|b379dffcbdda862e|PrivateChatMessageBubble.kt:268|3ea1f964d9ee3189|val mediaModel: Any? =
 docs/FINDINGS_INDEX.md|b5105f62894e5635|app/src/main/java/com/example/util/MediaImageHelper.kt:22-86|6638b8ba06cb27a6|/**
-docs/FINDINGS_INDEX.md|b5105f62894e5635|AyerViewModel.kt:3350-3396|34e177319c34f8c2|val me: CreatorLeaderboardItem? = null,
+docs/FINDINGS_INDEX.md|b5105f62894e5635|AyerViewModel.kt:3357-3403|34e177319c34f8c2|val me: CreatorLeaderboardItem? = null,
 docs/FINDINGS_INDEX.md|b74ad81eb1198d23|app/src/main/java/com/example/ui/screens/PrivateChatMessageBubble.kt:284|6d167325d384f53a|recipientMayRenderMedia(isMe, message.isUnlocked, message.mediaUri)
 docs/FINDINGS_INDEX.md|b74ad81eb1198d23|app/src/main/java/com/example/util/PaidMediaGate.kt:55|ca7fa2edd49857aa|internal fun recipientMayRenderMedia(isMe: Boolean, isUnlocked: Boolean, mediaUri: String?): Boolean
 docs/FINDINGS_INDEX.md|b74ad81eb1198d23|firestore.rules:405|717eb149d7a65369|!request.resource.data.keys().hasAny(['mediaUri']) &&
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/paidVideo.js:31|7df61a53ee8f1322|export const PAID_VIDEO_MAX_PRICE_COINS_DEFAULT = 600;
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/paidVideo.js:45|d3e0c7a5e58e1a44|export const PAID_VIDEO_MIN_PRICE_COINS_DEFAULT = 50;
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/routes/wallet.js:220|e044899ec5bd5f7f|const videoConfig = resolveVideoConfig(env);
-docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/routes/wallet.js:392-396|46820fbf448ab769|recipientUid: resolvedRecipient,
-docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/routes/wallet.js:643|e81b240228dace1e|validateVideoDocument({ fields: protectedDoc.fields, chatId, sellerUid, messageId, priceCoins: locke
+docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/routes/wallet.js:430-434|46820fbf448ab769|recipientUid: resolvedRecipient,
+docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/routes/wallet.js:681|e81b240228dace1e|validateVideoDocument({ fields: protectedDoc.fields, chatId, sellerUid, messageId, priceCoins: locke
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|data/remote/FirestoreChatService.kt:1019-1043|9569ba231933682f|"participantIds" to listOf(authUid, friendUid),
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|firestore.rules:229-254|317c8a6d60390402|(!('pointsBalance' in data) || data.pointsBalance == 0) &&
 docs/FINDINGS_INDEX.md|bb51cf97fa685462|app/src/main/java/com/example/ui/components/StreamCategoryFilterBar.kt:164-172|9090c338bd7be404|// chip and the number of cards on screen cannot disagree.
@@ -593,13 +593,13 @@ docs/FINDINGS_INDEX.md|bf96470f2fa4a08d|app/src/main/java/com/example/ui/compone
 docs/FINDINGS_INDEX.md|c7aab7b2b69799bb|ui/screens/AgenciesScreen.kt:244|325c3f7fc70d0d43|brush = Brush.linearGradient(
 docs/FINDINGS_INDEX.md|cb2c9a05ae1d6454|paidVideo.js:31|7df61a53ee8f1322|export const PAID_VIDEO_MAX_PRICE_COINS_DEFAULT = 600;
 docs/FINDINGS_INDEX.md|cb2c9a05ae1d6454|paidVideo.js:45|d3e0c7a5e58e1a44|export const PAID_VIDEO_MIN_PRICE_COINS_DEFAULT = 50;
-docs/FINDINGS_INDEX.md|cb2c9a05ae1d6454|routes/wallet.js:643|e81b240228dace1e|validateVideoDocument({ fields: protectedDoc.fields, chatId, sellerUid, messageId, priceCoins: locke
+docs/FINDINGS_INDEX.md|cb2c9a05ae1d6454|routes/wallet.js:681|e81b240228dace1e|validateVideoDocument({ fields: protectedDoc.fields, chatId, sellerUid, messageId, priceCoins: locke
 docs/FINDINGS_INDEX.md|cb2c9a05ae1d6454|ui/screens/PrivateChatPaidMediaDialog.kt:137-143|4ae1e8ca9cad3230|internal fun paidMediaPriceOrNull(
-docs/FINDINGS_INDEX.md|cbbc1b1eb5bc575d|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:1223|3422481c3d9ccb23|@POST("api/paid-media/refund")
-docs/FINDINGS_INDEX.md|cbbc1b1eb5bc575d|backend/src/ledgerStore.js:12060-12080|e0e1a599fff7ea2a|/** The Postgres half of `mediaRefundFor`. */
-docs/FINDINGS_INDEX.md|cbbc1b1eb5bc575d|backend/src/ledgerStore.js:6128-6146|2eea4b5ee6668017|newAmount: request.amountCoins,
-docs/FINDINGS_INDEX.md|cbbc1b1eb5bc575d|backend/src/routes/wallet.js:265-281|f72a180b54369266|if (result.status === 'REFUNDED') {
-docs/FINDINGS_INDEX.md|cbbc1b1eb5bc575d|wallet.js:265-281|f72a180b54369266|if (result.status === 'REFUNDED') {
+docs/FINDINGS_INDEX.md|cbbc1b1eb5bc575d|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:1243|3422481c3d9ccb23|@POST("api/paid-media/refund")
+docs/FINDINGS_INDEX.md|cbbc1b1eb5bc575d|backend/src/ledgerStore.js:12072-12133|d524ce7f03a31678|/** The Postgres half of `mediaRefundFor`. */
+docs/FINDINGS_INDEX.md|cbbc1b1eb5bc575d|backend/src/ledgerStore.js:6140-6158|2eea4b5ee6668017|newAmount: request.amountCoins,
+docs/FINDINGS_INDEX.md|cbbc1b1eb5bc575d|backend/src/routes/wallet.js:265-319|4e7a7d0018f0bb7a|if (result.status === 'REFUNDED') {
+docs/FINDINGS_INDEX.md|cbbc1b1eb5bc575d|wallet.js:265-319|4e7a7d0018f0bb7a|if (result.status === 'REFUNDED') {
 docs/FINDINGS_INDEX.md|ccf785af4dd978b7|ui/screens/AdminPlatformQueuesTab.kt:126-128|add008b4008b381b|// The role the caller holds, unchanged. Promoting anything unrecognised - NONE included - to
 docs/FINDINGS_INDEX.md|cd0a414372e8df86|ui/screens/LiveStreamScreen.kt:185-206|3800ba309fac8ac7|blockedViewers = blockedViewers,
 docs/FINDINGS_INDEX.md|d207c330e213c44e|app/src/main/java/com/example/calls/CallReconnectController.kt:96|2de59de7b5f8e5af|onExhausted(REASON_EXHAUSTED)
@@ -610,32 +610,32 @@ docs/FINDINGS_INDEX.md|d39daf3119fe6a43|app/src/main/java/com/example/ui/compone
 docs/FINDINGS_INDEX.md|d39daf3119fe6a43|LiveStreamLayout.kt:127-155|975c29f8e6328226|fun LiveStreamBasicLayout(
 docs/FINDINGS_INDEX.md|d7f675e95f560c18|app/src/main/java/com/example/ui/components/LiveStreamReportDialog.kt:77-84|1e38d8acb7ebe9df|onSubmitReport: suspend (streamId: String, reason: String, details: String) -> Boolean,
 docs/FINDINGS_INDEX.md|d8ef3d74ba85683d|app/src/main/java/com/example/ui/components/UserProfileTopCornerWidget.kt:149-171|5b14f4ce89e46fde|val avatarResId = userProfile.avatarResId
-docs/FINDINGS_INDEX.md|da00dd82d0c0b2d1|app/src/main/java/com/example/ui/AyerViewModel.kt:1170-1171|6858c6abbd59c04e|_profileVisibility.value = com.example.data.model.ProfileVisibilityOption.valueOf(snap.profileVisibi
+docs/FINDINGS_INDEX.md|da00dd82d0c0b2d1|app/src/main/java/com/example/ui/AyerViewModel.kt:1177-1178|6858c6abbd59c04e|_profileVisibility.value = com.example.data.model.ProfileVisibilityOption.valueOf(snap.profileVisibi
 docs/FINDINGS_INDEX.md|dbcb8cf06a760aab|ui/screens/PrivateChatMessageBubble.kt:306-316|64e4961f2d0fb70b|} else if (message.mediaKind == "video" && !message.mediaRemovedByModeration && !mediaGone) {
 docs/FINDINGS_INDEX.md|dc65aa8ba77914db|ui/screens/PrivateChatPaidMediaDialog.kt:159-169|0efc621fb1d83454|val durationMs = runCatching {
-docs/FINDINGS_INDEX.md|ddbd8a8c440c5394|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:1419|7d95e1d75078650a|@Path("uid") uid: String,
+docs/FINDINGS_INDEX.md|ddbd8a8c440c5394|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:1449|7d95e1d75078650a|@Path("uid") uid: String,
 docs/FINDINGS_INDEX.md|ddbd8a8c440c5394|app/src/main/java/com/example/ui/screens/AgenciesScreen.kt:1359|024c0e9dba0a8dde|internal fun agentCommissionCeiling(hostPercent: Int, minPlatformPercent: Int): Int {
 docs/FINDINGS_INDEX.md|ddbd8a8c440c5394|app/src/main/java/com/example/ui/screens/AgenciesScreen.kt:166|8b420587966c298b|adminEconomyConfig.minPlatformPercent
-docs/FINDINGS_INDEX.md|ddbd8a8c440c5394|backend/src/ledgerStore.js:6820|e9fb4880f7bc5ca3|Boolean(phoneVerified && sanitizePhoneNumber(phoneNumber)),
-docs/FINDINGS_INDEX.md|ddbd8a8c440c5394|backend/src/ledgerStore.js:6852|6c5c4bb3d8f127ae|minPlatformPercent: normalizeMinPlatformPercent(r.min_platform_percent),
+docs/FINDINGS_INDEX.md|ddbd8a8c440c5394|backend/src/ledgerStore.js:6832|e9fb4880f7bc5ca3|Boolean(phoneVerified && sanitizePhoneNumber(phoneNumber)),
+docs/FINDINGS_INDEX.md|ddbd8a8c440c5394|backend/src/ledgerStore.js:6864|6c5c4bb3d8f127ae|minPlatformPercent: normalizeMinPlatformPercent(r.min_platform_percent),
 docs/FINDINGS_INDEX.md|deb84a4858e8eaa5|app/src/main/res/values/strings.xml:58|dfc19356175f451b|<string name="wallet_daily_bonus_title">هدية الدخول اليومي (+10 نقاط)</string>
 docs/FINDINGS_INDEX.md|deb84a4858e8eaa5|backend/src/pricingCatalog.js:69|d7f7cf34a4278e03|dailyBonusCoins = 0,
 docs/FINDINGS_INDEX.md|deb84a4858e8eaa5|pricingCatalog.js:69|d7f7cf34a4278e03|dailyBonusCoins = 0,
 docs/FINDINGS_INDEX.md|e14d11e65c36973f|app/src/main/java/com/example/util/AccountDeletionReauth.kt:88|032b65fbe7bdcf82|val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
 docs/FINDINGS_INDEX.md|e2ac68312668dd58|backend/src/cryptoFields.js:69-76|c6f36b4a6d79910d|export function maskAccountNumber(ibanOrAccount) {
 docs/FINDINGS_INDEX.md|e2ac68312668dd58|backend/src/ledgerStore.js:1233-1256|2a3bf42dce182ed6|balanceAfter: nextBalance,
-docs/FINDINGS_INDEX.md|e2ac68312668dd58|backend/src/ledgerStore.js:7030|d1770e5ba9daba8d|_mapPayoutRequest(r) {
+docs/FINDINGS_INDEX.md|e2ac68312668dd58|backend/src/ledgerStore.js:7042|d1770e5ba9daba8d|_mapPayoutRequest(r) {
 docs/FINDINGS_INDEX.md|e2ac68312668dd58|ui/screens/AdminPlatformQueuesTab.kt:360|cf7be0a379106e9b|Text(stringResource(R.string.admq_payout_account, req.ibanMasked.ifBlank { req.ibanOrAccount }, req.
 docs/FINDINGS_INDEX.md|e32c57786afec5a2|backend/src/pushService.js:346|68ef73389479bf7d|await this._sendFcm({ deviceToken, data: { ...data, recipient_uid: targetUid, type }, ttlSeconds, co
-docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:12314|d3cae7892601a013|const recovered = fromNonWithdrawable + fromWithdrawable;
-docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:6809|bf79b99fbdb81381|WHEN users.deleted_at IS NOT NULL THEN users.phone_verified
-docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:6810|273a22dd4192c6b4|WHEN EXCLUDED.phone_number = '' THEN users.phone_verified
-docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:6812|d8a8541f56ef7c0e|ELSE (users.phone_verified OR EXCLUDED.phone_verified) END,
-docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:6828|59d479b4ab52faec|`INSERT INTO wallet_accounts (uid) VALUES ($1) ON CONFLICT (uid) DO NOTHING`,
-docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:9529|03bc560e43b607e5|const sUpd = await c.query(
-docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:9533|a7dac0b9f333a872|const rUpd = await c.query(
-docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:9548|eb7bc62623d92698|[crypto.randomUUID(), recipientUid, hostShare, Number(rUpd.rows[0].host_earnings_coins), `${key}_rx`
-docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:9561|3033fc6a01224399|const aUpd = await c.query(
+docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:12367|d3cae7892601a013|const recovered = fromNonWithdrawable + fromWithdrawable;
+docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:6821|bf79b99fbdb81381|WHEN users.deleted_at IS NOT NULL THEN users.phone_verified
+docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:6822|273a22dd4192c6b4|WHEN EXCLUDED.phone_number = '' THEN users.phone_verified
+docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:6824|d8a8541f56ef7c0e|ELSE (users.phone_verified OR EXCLUDED.phone_verified) END,
+docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:6840|59d479b4ab52faec|`INSERT INTO wallet_accounts (uid) VALUES ($1) ON CONFLICT (uid) DO NOTHING`,
+docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:9541|03bc560e43b607e5|const sUpd = await c.query(
+docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:9545|a7dac0b9f333a872|const rUpd = await c.query(
+docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:9560|eb7bc62623d92698|[crypto.randomUUID(), recipientUid, hostShare, Number(rUpd.rows[0].host_earnings_coins), `${key}_rx`
+docs/FINDINGS_INDEX.md|e547e5419db992a0|backend/src/ledgerStore.js:9573|3033fc6a01224399|const aUpd = await c.query(
 docs/FINDINGS_INDEX.md|e58def26b9fab473|ui/screens/PaidVideoBubble.kt:47-60|304ee412a87a092a|fun PaidVideoBubble(
 docs/FINDINGS_INDEX.md|e90a375c1884e1cf|data/repository/GiftCatalogMapper.kt:30-37|1aa2ea2be50cfe3e|* [bundled] is kept for source compatibility and is deliberately unused. The bundled list
 docs/FINDINGS_INDEX.md|e90a375c1884e1cf|GiftCatalogMapper.kt:36-40|3619db2712b30164|fun resolveCatalog(serverGifts: List<GiftDto>?, bundled: List<GiftItem>): List<GiftItem> {
@@ -650,21 +650,21 @@ docs/FINDINGS_INDEX.md|f0d9c811cbaf8cd3|app/src/main/java/com/example/ui/compone
 docs/FINDINGS_INDEX.md|f157472817b6aaf1|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:279-285|ec9d0d9a08246eff|)
 docs/FINDINGS_INDEX.md|f157472817b6aaf1|backend/src/paidMediaRefundRevoke.js:32|26186093d9ad942f|export const UNLOCK_REVOKE_PENDING = 'PENDING';
 docs/FINDINGS_INDEX.md|f157472817b6aaf1|backend/src/routes/wallet.js:269|2296ec1e674f7459|result.revocation = await revokeRefundedPaidMedia({
-docs/FINDINGS_INDEX.md|f157472817b6aaf1|ui/AyerViewModel.kt:4472|1c1fc3be1df2cebc|msg(R.string.vm_refund_revocation_incomplete, outcome.message)
+docs/FINDINGS_INDEX.md|f157472817b6aaf1|ui/AyerViewModel.kt:4529|1c1fc3be1df2cebc|msg(R.string.vm_refund_revocation_incomplete, outcome.message)
 docs/FINDINGS_INDEX.md|f2dd4f801c65abd7|app/src/main/java/com/example/ui/components/Real3DGlobe.kt:1206-1207|572f60c026b55057|backgroundStreams: List<LiveStreamRoom> = emptyList(),
 docs/FINDINGS_INDEX.md|f2dd4f801c65abd7|ui/components/Real3DGlobe.kt:1314-1330|af5b2b844de0362e|)
 docs/FINDINGS_INDEX.md|f58c7c378fa23c95|ui/screens/FriendsScreen.kt:311-314|d9ee84bb9188b369|fun FriendCard(
 docs/FINDINGS_INDEX.md|f8dd0da493786e2b|app/src/main/java/com/example/data/model/Models.kt:331-340|0ba19ffa8bf5d463|enum class MatchChatType(
-docs/FINDINGS_INDEX.md|f8dd0da493786e2b|app/src/main/java/com/example/ui/AyerViewModel.kt:1312-1334|af3927b4b09de777|val hasGender = _selectedGenderFilter.value != "ANY"
+docs/FINDINGS_INDEX.md|f8dd0da493786e2b|app/src/main/java/com/example/ui/AyerViewModel.kt:1319-1341|af3927b4b09de777|val hasGender = _selectedGenderFilter.value != "ANY"
 docs/FINDINGS_INDEX.md|f8dd0da493786e2b|app/src/main/java/com/example/ui/screens/LiveStreamScreen.kt:1202-1213|0c4a7df416466457|// means no figure at all.
 docs/FINDINGS_INDEX.md|f8dd0da493786e2b|app/src/main/java/com/example/ui/screens/MatchScreen.kt:505-511|850dfcbb134d1ba0|// The surcharge is the figure the server published, and nothing when it published
 docs/FINDINGS_INDEX.md|f8dd0da493786e2b|app/src/main/java/com/example/ui/screens/MatchScreen.kt:613-616|25d12f52fe3cd975|// The same published surcharge as the gender rows; the per-country literal
 docs/FINDINGS_INDEX.md|f8dd0da493786e2b|app/src/main/java/com/example/ui/screens/MatchScreen.kt:699|b49964ecfd1927c6|filterSurcharge = viewModel.matchFilterSurcharge(),
-docs/FINDINGS_INDEX.md|f8dd0da493786e2b|AyerViewModel.kt:1311|13047862b613ba54|fun matchCostFor(chatType: MatchChatType): Int? {
-docs/FINDINGS_INDEX.md|f8dd0da493786e2b|AyerViewModel.kt:1326|da772498110ef8e0|fun callCoinsPerMinute(): Int? = _serverPricing.value?.callCoinsPerMinute
-docs/FINDINGS_INDEX.md|f8dd0da493786e2b|AyerViewModel.kt:2368|a6f51ed3286a39c3|pointsCostPerMinute = callCoinsPerMinute(),
-docs/FINDINGS_INDEX.md|f8dd0da493786e2b|AyerViewModel.kt:2833|993a47a9d5c8f542|val perMinute = callCoinsPerMinute()
-docs/FINDINGS_INDEX.md|f8dd0da493786e2b|AyerViewModel.kt:952|7d336e264cb0365a|callCoinsPerMinute() ?: 0
+docs/FINDINGS_INDEX.md|f8dd0da493786e2b|AyerViewModel.kt:1318|13047862b613ba54|fun matchCostFor(chatType: MatchChatType): Int? {
+docs/FINDINGS_INDEX.md|f8dd0da493786e2b|AyerViewModel.kt:1333|da772498110ef8e0|fun callCoinsPerMinute(): Int? = _serverPricing.value?.callCoinsPerMinute
+docs/FINDINGS_INDEX.md|f8dd0da493786e2b|AyerViewModel.kt:2370|7d58089a7f451114|participantCountryCode = candidate.countryCode,
+docs/FINDINGS_INDEX.md|f8dd0da493786e2b|AyerViewModel.kt:2840|993a47a9d5c8f542|val perMinute = callCoinsPerMinute()
+docs/FINDINGS_INDEX.md|f8dd0da493786e2b|AyerViewModel.kt:959|7d336e264cb0365a|callCoinsPerMinute() ?: 0
 docs/FINDINGS_INDEX.md|f8dd0da493786e2b|LiveStreamScreen.kt:1202-1213|0c4a7df416466457|// means no figure at all.
 docs/FINDINGS_INDEX.md|f8dd0da493786e2b|MatchGlobeViews.kt:259-262|ab83ac751bdee64a|// The price comes from the server's table, and the label drops it entirely
 docs/FINDINGS_INDEX.md|f8dd0da493786e2b|MatchScreen.kt:615|228da4265364fe08|val countrySurcharge = if (country.code == "ANY") null else filterSurcharge
@@ -675,7 +675,7 @@ docs/FINDINGS_INDEX.md|fb0db0e62b9b74a4|app/src/main/java/com/example/ui/compone
 docs/FINDINGS_INDEX.md|fb2ea531343b0915|backend/migrations/002_wp2_wp1_economy_and_holds.sql:28|ed2dac94f2d664d7|daily_free_reward_cap_coins INT NOT NULL DEFAULT 25,
 docs/FINDINGS_INDEX.md|fb2ea531343b0915|backend/migrations/017_daily_free_cap_parity.sql:13-18|95e510c7ac390783|ALTER TABLE economy_config ALTER COLUMN daily_free_reward_cap_coins SET DEFAULT 30;
 docs/FINDINGS_INDEX.md|fb2ea531343b0915|backend/src/ledgerStore.js:259|3978b926e92bbf6b|export const DAILY_FREE_REWARD_CAP_COINS = 30;
-docs/FINDINGS_INDEX.md|fb2ea531343b0915|backend/src/ledgerStore.js:7640-7703|13966ac2bb3a10f7|progress: rank.progress,
+docs/FINDINGS_INDEX.md|fb2ea531343b0915|backend/src/ledgerStore.js:7652-7715|13966ac2bb3a10f7|progress: rank.progress,
 docs/FINDINGS_INDEX.md|fb7b5dfa6bf7dd8c|app/src/main/java/com/example/ui/components/LiveStreamModerationSheet.kt:661-670|0687eb86cd4f47b3|Row(
 docs/FINDINGS_INDEX.md|fc1af904fe0fb2bf|app/src/main/java/com/example/ui/components/LiveStreamReportDialog.kt:307-312|5d2abe8709ee0a39|contentDescription = null,
 docs/FINDINGS_INDEX.md|fe542de7ef2c456a|app/src/main/java/com/example/util/AppCheckInterceptor.kt:18-30|0cbe24c35fd07689|* 401s the user could not understand. Now the interceptor tries the cached token, then one forced
@@ -686,13 +686,13 @@ docs/FINDINGS_INDEX.md|ff1e2b22dc75137f|ui/screens/AdminPlatformQueuesTab.kt:750
 docs/FINDINGS_INDEX.md|ff38378bc090ac78|app/src/main/java/com/example/util/StorageMediaHelper.kt:58-70|e40d7c21a94161e9|/** Gated prefix for paid media: clients can write but never read (storage.rules). */
 docs/KNOWN-ISSUES.md|c8acf515036d2e3c|firestore.rules:283-291|5b4331e7ec782d96|return isTokenAccountActive() &&
 docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|backend/src/server.js:190|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
-docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/wallet.js:510|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
+docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/server.js:190|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/server.js:3198|619d17edfaf22c4e|if (method === 'POST' && pathname === '/api/chat/media-verify') {
 docs/legal/data-safety-answer-sheet.md|1dc0f5d70db364e1|app/src/main/java/com/example/ui/screens/LoginScreen.kt:466|0ce30d6f1f6112ed|.signInWithCredential(GoogleAuthProvider.getCredential(token, null))
 docs/legal/data-safety-answer-sheet.md|6830044e1efc67fe|backend/src/livekitJwt.js:17|3fe6aaab28084dbb|export function signHs256Jwt(payload, apiSecret) {
 docs/legal/data-safety-answer-sheet.md|7666d4e7c3354da0|app/src/main/java/com/example/data/repository/AyerRepository.kt:1385-1409|6d44ef959935fb43|val cleanName = name.trim()
-docs/legal/data-safety-answer-sheet.md|7fc8d81c071e64d1|app/src/main/java/com/example/ui/AyerViewModel.kt:1378|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
+docs/legal/data-safety-answer-sheet.md|7fc8d81c071e64d1|app/src/main/java/com/example/ui/AyerViewModel.kt:1385|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
 docs/legal/data-safety-answer-sheet.md|8fb411801f926b9f|backend/src/hardening.js:150|429002dee99ccf20|problems.push('No moderation provider is configured (GOOGLE_VISION_API_KEY, SIGHTENGINE_API_USER/SEC
 docs/legal/data-safety-answer-sheet.md|8fb411801f926b9f|backend/src/moderationService.js:132|b6c3534085cf0144|export class VisionSafeSearchProvider {
 docs/legal/data-safety-answer-sheet.md|8fb411801f926b9f|backend/src/moderationService.js:196|8495d31737b1baa5|: MODERATION_STATUS.CLEAN;
@@ -735,7 +735,7 @@ docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/java/com/example/util
 docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/res/values-en/strings.xml:1671|2d3a1883db5451ee|<string name="live_moderation_disclosure">While you are live, a frame from your camera is sent every
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/ledgerStore.js:2068|9d1d7c929cad186e|async assertUserCanOperate(uid, { requireAgeVerified = true } = {}) {
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/ledgerStore.js:545|f0e3c75c784a52f7|export function assertAccountActive(user) {
-docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/routes/wallet.js:312|d1da7edadcc53e83|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
+docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/routes/wallet.js:350|d1da7edadcc53e83|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/server.js:2469|9bbba19767bd65a6|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/server.js:2983|c1f01f35c6c864db|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
 docs/legal/evidence-notes.md|133d9f398fc33f30|deploy/backup.sh:21|deb7625f5ecd22a5|KEEP_DAYS="${HUH_BACKUP_KEEP_DAYS:-14}"
@@ -744,11 +744,11 @@ docs/legal/evidence-notes.md|24968ad7f1003bac|app/src/main/java/com/example/data
 docs/legal/evidence-notes.md|24968ad7f1003bac|app/src/main/java/com/example/util/StorageMediaHelper.kt:70|d16222d7f8a027b6|return "private_chats/${chatId.trim()}/${uid.trim()}/${messageId.trim()}.$safeExt"
 docs/legal/evidence-notes.md|24968ad7f1003bac|storage.rules:48-61|2d561a8be36984a8|match /private_chats/{chatId}/{uid}/{fileName} {
 docs/legal/evidence-notes.md|29c21aa7d203931e|backend/migrations/005_broadcast_badges.sql:4|26bd0c3d4343b8b7|ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number TEXT NOT NULL DEFAULT '';
-docs/legal/evidence-notes.md|29c21aa7d203931e|backend/src/ledgerStore.js:7613|d14e0c167033b9d7|async getPublicProfile(uid, { viewerUid = null, viewerIsStaff = false } = {}) {
+docs/legal/evidence-notes.md|29c21aa7d203931e|backend/src/ledgerStore.js:7625|d14e0c167033b9d7|async getPublicProfile(uid, { viewerUid = null, viewerIsStaff = false } = {}) {
 docs/legal/evidence-notes.md|29c21aa7d203931e|backend/src/server.js:1491|929bcec0ef2bacc6|const verifiedPhone = user.phoneVerified === true && user.phoneNumber ? user.phoneNumber : '';
 docs/legal/evidence-notes.md|2accd7cb86011b74|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:138|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
 docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/accountDocuments.js:16-21|2b55d029616d9223|export const ACCOUNT_SCOPED_SUBCOLLECTIONS = Object.freeze([
-docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/ledgerStore.js:11770|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
+docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/ledgerStore.js:11782|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
 docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/profileAnonymize.js:24-31|4ad60029ba26a906|export const PROFILE_FIELDS_TO_REMOVE = Object.freeze([
 docs/legal/evidence-notes.md|2b70277879a0f3ef|app/src/main/java/com/example/util/StreamModerationSampler.kt:37|68ff83580d9150a3|private val intervalMs: Long = 45_000L,
 docs/legal/evidence-notes.md|2b70277879a0f3ef|backend/src/server.js:2147|3236a154cd8abf32|if (method === 'POST' && pathname === '/api/moderation/samples') {
@@ -759,11 +759,11 @@ docs/legal/evidence-notes.md|36ee09e35fbac22c|backend/src/ledgerStore.js:3092|b2
 docs/legal/evidence-notes.md|3ed5afbae9e48207|backend/src/livekitJwt.js:17|3fe6aaab28084dbb|export function signHs256Jwt(payload, apiSecret) {
 docs/legal/evidence-notes.md|3ed5afbae9e48207|backend/src/moderationService.js:66-67|ad6f262149cf70c0|* moderation budget fetch a page of their choosing - and an uploaded payload has to be a real image
 docs/legal/evidence-notes.md|3f66b3b57e31d87c|backend/src/hardening.js:27|e370a6b5466c8c7c|export function getClientIp(req, env = process.env) {
-docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|backend/src/routes/wallet.js:364|cf20e37b73e83eff|'POST /api/wallet/gift': async ({ req, res, user, activeLedger }) => {
+docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|backend/src/routes/wallet.js:402|cf20e37b73e83eff|'POST /api/wallet/gift': async ({ req, res, user, activeLedger }) => {
 docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|backend/src/server.js:219|9ea2a0a6ffcb2edf|'/api/wallet/gift',
 docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/boost.js:6|251d597f3e7c4ae6|export const BOOST_PRICE_COINS = 100;
 docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/boost.js:7|21c630f7d711fa43|export const BOOST_DURATION_MS = 24 * 60 * 60 * 1000;
-docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/routes/wallet.js:330|8b947b19e359b2fc|error: 'BOOST_ALREADY_ACTIVE',
+docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/routes/wallet.js:368|8b947b19e359b2fc|error: 'BOOST_ALREADY_ACTIVE',
 docs/legal/evidence-notes.md|529b9a53febbcd8c|app/build.gradle.kts:306-385|ddb059eb7d92927a|dependencies {
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/accountDocuments.js:16|55af2883999763b2|export const ACCOUNT_SCOPED_SUBCOLLECTIONS = Object.freeze([
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/contentRetention.js:34|67018035508207d1|const OWNED_COLLECTIONS = [
@@ -795,7 +795,7 @@ docs/legal/evidence-notes.md|6b99826d48be7b21|backend/src/moderationService.js:2
 docs/legal/evidence-notes.md|6b99826d48be7b21|backend/src/moderationService.js:329-346|31274ffec23d9de3|verdict: MODERATION_STATUS.CLEAN,
 docs/legal/evidence-notes.md|6c28b9172e3b5026|app/build.gradle.kts:364|3a8fe4e87206d25c|// implementation(libs.play.services.location)
 docs/legal/evidence-notes.md|6c28b9172e3b5026|app/src/main/AndroidManifest.xml:5|42d2a0d9aa47da92|<uses-permission android:name="android.permission.INTERNET" />
-docs/legal/evidence-notes.md|6edc899f59d45aa8|backend/src/ledgerStore.js:6566|ce6d88c585ca5eea|async processVoidedPurchase({ purchaseToken, reason = 'PLAY_STORE_REFUND', actorUid = 'system' }) {
+docs/legal/evidence-notes.md|6edc899f59d45aa8|backend/src/ledgerStore.js:6578|ce6d88c585ca5eea|async processVoidedPurchase({ purchaseToken, reason = 'PLAY_STORE_REFUND', actorUid = 'system' }) {
 docs/legal/evidence-notes.md|6edc899f59d45aa8|backend/src/server.js:4062|e96f3bbaf3928de5|const result = await activeLedger.processVoidedPurchase({
 docs/legal/evidence-notes.md|6f09faa9b2dabe11|backend/src/pushService.js:47|b6c808438a2f9a29|export function buildMessagePreview(text, maxChars = MAX_PREVIEW_CHARS) {
 docs/legal/evidence-notes.md|6f09faa9b2dabe11|backend/src/pushService.js:6|2aef9172e7f897b4|const MAX_PREVIEW_CHARS = 120;
@@ -806,8 +806,8 @@ docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/accountAuthDeletion.js
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/firebaseAdminBridge.js:698|2c623365c7ce50ef|async deleteUser({ uid } = {}) {
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/firebaseAdminBridge.js:706|b272947b92594971|return this.customTransport('accounts:delete', payload);
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/server.js:2079|d496898c86289a7d|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(()
-docs/legal/evidence-notes.md|7544b87d4d9134d9|backend/src/ledgerStore.js:11764|d9f7aacf5691c12e|async deleteUserAccount({ uid }) {
-docs/legal/evidence-notes.md|7544b87d4d9134d9|backend/src/ledgerStore.js:11770|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
+docs/legal/evidence-notes.md|7544b87d4d9134d9|backend/src/ledgerStore.js:11776|d9f7aacf5691c12e|async deleteUserAccount({ uid }) {
+docs/legal/evidence-notes.md|7544b87d4d9134d9|backend/src/ledgerStore.js:11782|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
 docs/legal/evidence-notes.md|7840d0aac10a12ba|backend/src/server.js:176|4a7d9afe542f7dbb|export function resolveFeatureFlags(env = process.env) {
 docs/legal/evidence-notes.md|7ff43d3d2de70d62|backend/src/server.js:178|22aed71dd04e7e49|payoutsEnabled: parseBoolFlag(env.PAYOUTS_ENABLED, false),
 docs/legal/evidence-notes.md|7ff43d3d2de70d62|backend/src/server.js:3490|530c90b4f0577084|assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'مراجعة السحوبات');
@@ -815,7 +815,7 @@ docs/legal/evidence-notes.md|8346a18922c5e0fb|backend/migrations/001_initial_sch
 docs/legal/evidence-notes.md|8346a18922c5e0fb|firestore.rules:690-699|ebac94860a85f3e5|match /reports/{reportId} {
 docs/legal/evidence-notes.md|83fcd81ad82ea250|backend/migrations/001_initial_schema.sql:118|bd0b9384149bb379|CREATE TABLE IF NOT EXISTS age_verifications (
 docs/legal/evidence-notes.md|83fcd81ad82ea250|backend/migrations/001_initial_schema.sql:28-29|0d60bd0c66d5cf93|accepted_terms_at BIGINT,
-docs/legal/evidence-notes.md|873c2271702ea597|backend/src/routes/wallet.js:619|658658ab218da148|error: 'PRICE_CHANGED',
+docs/legal/evidence-notes.md|873c2271702ea597|backend/src/routes/wallet.js:657|658658ab218da148|error: 'PRICE_CHANGED',
 docs/legal/evidence-notes.md|89b86dac278b32c4|backend/src/paidMediaDelivery.js:23|bdd6f09fa171d04f|export const DELIVERED_MEDIA_PREFIX = 'delivered_paid/';
 docs/legal/evidence-notes.md|89b86dac278b32c4|backend/src/paidMediaDelivery.js:490|123980838358beb8|export async function deliverPaidMediaToChat({
 docs/legal/evidence-notes.md|89b86dac278b32c4|storage.rules:66-67|09e5bc346ac22729|match /paid_media/{chatId}/{uid}/{fileName} {
@@ -837,7 +837,7 @@ docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:647|4ead3021a7c98a08|gender?.let { payload["gender"] = it.trim().uppercase() }
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:657|2b1ab353d29f2461|suspend fun updateUserProfileFields(
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/repository/AyerRepository.kt:747|ecdaea128aab7389|countryCode = remoteDoc.countryCode,
-docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/ui/AyerViewModel.kt:1378|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
+docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/ui/AyerViewModel.kt:1385|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:1282|cb5911a072abfcec|if (featureFlags.genderFieldEnabled) {
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/migrations/001_initial_schema.sql:12|765d70a1ad9ccb34|gender TEXT NOT NULL DEFAULT '',
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/migrations/001_initial_schema.sql:4|168fc54929cecaec|CREATE TABLE IF NOT EXISTS users (
@@ -855,7 +855,7 @@ docs/legal/evidence-notes.md|a26e9909846a0ee0|app/src/main/java/com/example/data
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:210|6847d17aa332c20c|function profileHasNoNewPii() {
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:215|e0d70801c74ab1fe|function isSafeUserSelfCreate(data, userId) {
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:329-331|248a86c0ac4203f2|match /private_settings/{docId} {
-docs/legal/evidence-notes.md|a944d740acd36a8c|backend/src/ledgerStore.js:11770|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
+docs/legal/evidence-notes.md|a944d740acd36a8c|backend/src/ledgerStore.js:11782|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
 docs/legal/evidence-notes.md|a9dabc1bb30514db|backend/src/profileAnonymize.js:50|0a1e538be87763fc|await adminBridge.setDocument({
 docs/legal/evidence-notes.md|a9dabc1bb30514db|backend/src/profileAnonymize.js:52|519aecd286f709df|merge: true,
 docs/legal/evidence-notes.md|a9dabc1bb30514db|backend/src/server.js:2092-2094|f89fbb66d8dde6fd|// The profile document stays as the referent every report, moderation record and payout row
@@ -876,7 +876,7 @@ docs/legal/evidence-notes.md|c2b516ee326e964d|app/src/main/java/com/example/data
 docs/legal/evidence-notes.md|c2b516ee326e964d|backend/src/server.js:1495|424d469bc993e0dc|displayName: body.displayName || user.name || '',
 docs/legal/evidence-notes.md|c8cdb7535f2a9936|backend/migrations/001_initial_schema.sql:139|771ba3f4f68da6b1|CREATE TABLE IF NOT EXISTS call_sessions (
 docs/legal/evidence-notes.md|d36fd5228db005c0|app/src/main/java/com/example/data/ChatMediaVerification.kt:72-73|5bcbd7a64e152c6e|internal fun shouldAsk(flagEnabled: Boolean, paidStoragePath: String?): Boolean =
-docs/legal/evidence-notes.md|d36fd5228db005c0|app/src/main/java/com/example/ui/AyerViewModel.kt:3838|2b33b60148f27b21|repository.verifyPaidChatUpload(
+docs/legal/evidence-notes.md|d36fd5228db005c0|app/src/main/java/com/example/ui/AyerViewModel.kt:3848|2b33b60148f27b21|repository.verifyPaidChatUpload(
 docs/legal/evidence-notes.md|d36fd5228db005c0|app/src/main/java/com/example/ui/AyerViewModelAdmin.kt:54-56|02cebbb5f08b7bf8|val result = repository.submitModerationSample(
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/chatMediaClearance.js:223|2e2a9201b0f88d61|export async function verifyChatMediaUpload({
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/chatMediaClearance.js:71|1dd5759a43e5e47c|if (!ids) return { applied: false, reason: 'NO_CHAT_CONTEXT' };
@@ -884,7 +884,7 @@ docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/moderationService.js:4
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/moderationService.js:439|c2ddde5df117421a|const accountCapReached = accountUsage.sampleCount >= this.dailyMaxSamplesPerAccount;
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/moderationService.js:583|b2767d95fe2a701a|export function callerSampleTypeFor(rawType, sampleStream) {
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/moderationService.js:593|30bc38d8a20fe283|return { refusal: { error: 'SAMPLE_STREAM_REQUIRED', message: 'عينة الإطار تحتاج بثاً', sampleType:
-docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/routes/wallet.js:510|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
+docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:190|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2147-2156|f8df289809b8f75d|if (method === 'POST' && pathname === '/api/moderation/samples') {
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2147-2164|b26864a9c5e3eef1|if (method === 'POST' && pathname === '/api/moderation/samples') {
@@ -899,10 +899,10 @@ docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:185|48bc54fd
 docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:224|6eb1dbc166d56b1e|'/api/payouts/request',
 docs/legal/evidence-notes.md|f8c3cd095fe479e8|backend/src/retentionPurge.js:53|17f92364b0807051|dryRun: true,
 docs/legal/evidence-notes.md|f8c3cd095fe479e8|backend/src/retentionPurge.js:54|04a3d813e64b8215|enabled: false,
-docs/legal/evidence-notes.md|fdf699bb3648534e|backend/src/ledgerStore.js:9721|4c88972570f21db2|async submitAgeVerification({ uid, displayName = '', email = '', dob, acceptedTermsAt, acceptedPriva
-docs/legal/evidence-notes.md|fdf699bb3648534e|backend/src/ledgerStore.js:9786|f4a391e5a3f6537a|underage_locked_reason = 'UNDERAGE_SUBMISSION',
-docs/legal/evidence-notes.md|fdf699bb3648534e|backend/src/ledgerStore.js:9789|1e529bfc83606491|age_verification_status = 'REJECTED_UNDERAGE',
-docs/legal/evidence-notes.md|fdf699bb3648534e|backend/src/ledgerStore.js:9806|63813f1e65117426|[uid, user.displayName, user.email, ageCheck.normalizedDob, ageCheck.ageYears, Number(acceptedTermsA
+docs/legal/evidence-notes.md|fdf699bb3648534e|backend/src/ledgerStore.js:9733|4c88972570f21db2|async submitAgeVerification({ uid, displayName = '', email = '', dob, acceptedTermsAt, acceptedPriva
+docs/legal/evidence-notes.md|fdf699bb3648534e|backend/src/ledgerStore.js:9798|f4a391e5a3f6537a|underage_locked_reason = 'UNDERAGE_SUBMISSION',
+docs/legal/evidence-notes.md|fdf699bb3648534e|backend/src/ledgerStore.js:9801|1e529bfc83606491|age_verification_status = 'REJECTED_UNDERAGE',
+docs/legal/evidence-notes.md|fdf699bb3648534e|backend/src/ledgerStore.js:9818|63813f1e65117426|[uid, user.displayName, user.email, ageCheck.normalizedDob, ageCheck.ageYears, Number(acceptedTermsA
 docs/legal/evidence-notes.md|fdf699bb3648534e|firestore.rules:704-717|0093f7378e7c8029|allow create: if isAuthenticated() &&
 docs/legal/evidence-notes.md|fe3d99474cf3c95d|backend/src/authMiddleware.js:70-95|6a725906d1da7a77|const ROLE_PERMISSION_MATRIX = Object.freeze({
 docs/legal/evidence-notes.md|fe3d99474cf3c95d|backend/src/authMiddleware.js:71|c788a617428a2734|[ADMIN_ROLES.SUPER_ADMIN]: new Set(
@@ -912,6 +912,11 @@ docs/legal/owner-facts-needed.md|a56baf6d3a76e4fd|backend/src/accountAuthDeletio
 docs/legal/owner-facts-needed.md|c6ec2a654e78fa4d|backend/src/hardening.js:150|429002dee99ccf20|problems.push('No moderation provider is configured (GOOGLE_VISION_API_KEY, SIGHTENGINE_API_USER/SEC
 docs/legal/owner-facts-needed.md|c6ec2a654e78fa4d|backend/src/moderationService.js:339|6d1aaffa532f1661|const preferred = String(env.MODERATION_PROVIDER || '').trim().toLowerCase();
 docs/legal/README.md|72ea0d7111deb9ab|backend/src/accountAuthDeletion.js:33|6ac443a57d34d251|export async function deleteAuthUserForDeletedAccount({ adminBridge, uid } = {}) {
+docs/PAID_MEDIA_REFUNDS.md|3b0d8e9a581f874a|app/src/main/java/com/example/ui/screens/PrivateChatMessageBubble.kt:605|4d4cdf873ee94829|.clickable { onRequestRefund() }
+docs/PAID_MEDIA_REFUNDS.md|4bc688d3e318e79b|app/src/main/java/com/example/data/local/PaidMediaChargedLedger.kt:54|e7e944a1519096ac|fun merge(entries: List<Entry>, incoming: List<Entry>): List<Entry> {
+docs/PAID_MEDIA_REFUNDS.md|c839d9924b070461|backend/src/routes/wallet.js:291|76011eb8a4e7a6fe|'GET /api/paid-media/recovery': async ({ res, user, activeLedger }) => {
+docs/PAID_MEDIA_REFUNDS.md|eeef2959ef2e418c|backend/src/ledgerStore.js:12090|28fa8ac673bd81e5|async paidMediaChargedPurchases({ buyerUid, limit = PAID_MEDIA_RECOVERY_LIST_LIMIT } = {}) {
+docs/PAID_MEDIA_REFUNDS.md|eeef2959ef2e418c|backend/src/ledgerStore.js:6011|888d7527f2d8a8ff|async paidMediaChargedPurchases({ buyerUid, limit = PAID_MEDIA_RECOVERY_LIST_LIMIT } = {}) {
 docs/PLAY_CONSOLE_FACTS.md|15688f220bcfa623|app/src/main/AndroidManifest.xml:55|35d46416aa2c6d32|android:name="com.example.calls.StreamForegroundService"
 docs/PLAY_CONSOLE_FACTS.md|15688f220bcfa623|app/src/main/java/com/example/calls/StreamForegroundService.kt:95|ce7eda73614c185b|ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
 docs/PLAY_CONSOLE_FACTS.md|23685e56264325db|backend/src/retentionPurge.js:46|2749ae6ef840a85b|export const RETENTION_DEFAULTS = {
@@ -935,28 +940,28 @@ docs/PLAY_CONSOLE_FACTS.md|f2f6185f04084218|app/build.gradle.kts:143|622e744d7f7
 docs/play-internal-track.md|54e2c7b602cbe880|app/build.gradle.kts:146|ac4e3b42815b1e77|applicationId = "com.aistudio.ayer.live"
 docs/play-internal-track.md|d59c793dfd49dfb9|backend/src/playReconciliation.js:41|4b10a6417f5dd382|const pkg = packageName || env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live';
 docs/play-internal-track.md|d59c793dfd49dfb9|backend/src/server.js:864|531956ac9f4c6194|requestId,
-docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|app/src/main/java/com/example/ui/AyerViewModel.kt:3838|2b33b60148f27b21|repository.verifyPaidChatUpload(
-docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|app/src/main/java/com/example/ui/AyerViewModel.kt:3921|566b0851a658f157|mediaStoragePath = tierPaths.last(),
+docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|app/src/main/java/com/example/ui/AyerViewModel.kt:3848|2b33b60148f27b21|repository.verifyPaidChatUpload(
+docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|app/src/main/java/com/example/ui/AyerViewModel.kt:3931|566b0851a658f157|mediaStoragePath = tierPaths.last(),
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/chatMediaClearance.js:263|923866012daddc28|return { cleared: false, code: 'CHAT_MEDIA_VIDEO_NOT_SCORED', status: 409, ...base, reason: 'VIDEO_N
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/hardening.js:155-156|57e968a1638c6a16|if (String(env.CHAT_MEDIA_MODERATION_ENABLED || '').trim().toLowerCase() === 'true' && !hasModeratio
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/routes/wallet.js:248-249|af01a0f6c05e9d48|'POST /api/paid-media/refund': serializePurchase(async ({ res, user, activeLedger }, body) => {
-docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/routes/wallet.js:507|ede1281bf8f99797|const stagesAlreadyPaid = Number(inFlight?.exists ? inFlight.fields?.chargedStages || 0 : 0);
-docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/routes/wallet.js:510|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
+docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/routes/wallet.js:545|ede1281bf8f99797|const stagesAlreadyPaid = Number(inFlight?.exists ? inFlight.fields?.chargedStages || 0 : 0);
+docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/server.js:182|32886a4afaac96ab|takedownRefundEnabled: parseBoolFlag(env.PAID_MEDIA_TAKEDOWN_REFUND_ENABLED, false),
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/server.js:3199|66f969f3e855484c|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/server.js:4335|265d415546bbf3ac|if (featureFlags.takedownRefundEnabled && hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUT
 docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|GiftCatalogMapper.kt:57-61|2924bf71f188d76b|fun animationResourceName(gift: GiftItem): String? {
 docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|GiftSoundPlayer.kt:21|9bb813b3f83678ae|val resId = context.resources.getIdentifier(name, "raw", context.packageName)
 docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|LiveGiftAnimationOverlay.kt:348-350|cfc2201174ff8be5|val animRes = remember(gift.id, gift.animationKey) {
-docs/RELEASE_BUILD_CONFIG.md|6963a9d4eb0e1a30|proguard-rules.pro:40-48|a7ea560a6d3d124c|
-docs/RELEASE_BUILD_CONFIG.md|7319318f8abfadef|Models.kt:619-621|2a5333dcaa82ea31|@Keep
-docs/RELEASE_BUILD_CONFIG.md|7319318f8abfadef|proguard-rules.pro:9-16|7967e96ce6d5d95e|}
-docs/RELEASE_BUILD_CONFIG.md|741efe16f6e4b449|github/workflows/ci.yml:374-376|031704557430425b|- name: R8 release build (enforced)
+docs/RELEASE_BUILD_CONFIG.md|6963a9d4eb0e1a30|proguard-rules.pro:40-46|2ba74e9c1f348b60|
+docs/RELEASE_BUILD_CONFIG.md|741efe16f6e4b449|github/workflows/ci.yml:169-171|24f710f0b44039a1|- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+docs/RELEASE_BUILD_CONFIG.md|74b3567c1c5325cb|Models.kt:619-621|2a5333dcaa82ea31|@Keep
+docs/RELEASE_BUILD_CONFIG.md|74b3567c1c5325cb|proguard-rules.pro:9-16|7967e96ce6d5d95e|}
+docs/RELEASE_BUILD_CONFIG.md|9cad73e35a5e6378|proguard-rules.pro:27-37|a9b16a57f24f1656|@retrofit2.http.* <methods>;
 docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|app/build.gradle.kts:357-358|fb0bd5c9642df802|implementation(libs.firebase.appcheck.playintegrity)
 docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|AppCheckInitializer.kt:28-51|4d8741c4bd33c691|if (BuildConfig.DEBUG) {
 docs/RELEASE_BUILD_CONFIG.md|a44f699178c1960a|CallBackendApi.kt:256-259|8ec2f005dc64eda1|level = if (com.example.BuildConfig.DEBUG) {
 docs/RELEASE_BUILD_CONFIG.md|e0e74cb80e86daf1|app/build.gradle.kts:109-112|d48e32e8cfbdcdd9|val url = System.getenv("CALL_BACKEND_URL") ?: envProps.getProperty("CALL_BACKEND_URL") ?: ""
-docs/RELEASE_BUILD_CONFIG.md|f63a79528a58f305|proguard-rules.pro:27-37|a9b16a57f24f1656|@retrofit2.http.* <methods>;
 docs/RELEASE_DEVICE_CHECKS.md|17e7a27bbf544af6|app/src/main/java/com/example/util/AyerNotificationManager.kt:426|c912015d4570de8e|.setOnlyAlertOnce(true)
 docs/RELEASE_DEVICE_CHECKS.md|3dce507c514d0415|CallForegroundService.kt:221-225|2788b1f8cf81f9c6|}
 docs/RELEASE_DEVICE_CHECKS.md|47ce564edf542ebd|backend/src/callEngine.js:52|bf63d148dcb12792|maxCallDurationMinutes: 30,
