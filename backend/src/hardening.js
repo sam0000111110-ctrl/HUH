@@ -218,10 +218,18 @@ export function compressPayload(body, { acceptEncoding = '', thresholdBytes = CO
   return { body: compressed, encoding: 'gzip', savedBytes: raw.length - compressed.length };
 }
 
-/** Weak ETag for a response body: stable for identical bytes, cheap to compare. */
+/**
+ * Weak ETag for a response body: stable for identical bytes, cheap to compare.
+ *
+ * A cache validator, and nothing else: the digest is computed per response, returned to the client
+ * that already has the body it describes, never stored, and no authorisation decision reads it. That
+ * is why the algorithm's strength buys nothing here, and why it is still SHA-256 rather than SHA-1 -
+ * a weak hash in a scan is a high-severity alert every run, and an alert everybody has learned to
+ * dismiss is worth less than the twelve bytes this costs.
+ */
 export function weakEtag(body) {
   const raw = Buffer.isBuffer(body) ? body : Buffer.from(String(body ?? ''), 'utf8');
-  const digest = crypto.createHash('sha1').update(raw).digest('base64url');
+  const digest = crypto.createHash('sha256').update(raw).digest('base64url');
   return `W/"${raw.length.toString(36)}-${digest}"`;
 }
 
