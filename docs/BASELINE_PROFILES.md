@@ -52,6 +52,16 @@ Two DSL details on AGP 9 that the AndroidX documentation still shows the old way
   build already puts on the classpath through `com.android.application`. Asking for a version as
   well fails with "the plugin is already on the classpath with an unknown version".
 
+What was generated: `baseline-prof.txt` and `startup-prof.txt`, 17,691 lines and 1,773,601 bytes
+each, from one journey - launch to the first screen. They are identical because that journey is a
+startup journey, so every rule in it is also a startup rule; a later journey that is not part of
+startup would go into the baseline profile only, and the two files would differ.
+
+One thing the profile does not do on its own: the release APK already carried 13,963 bytes of
+baseline profile before this change, from the libraries the app depends on. AGP merges theirs into
+every release APK. The app's own adds about 1.7 MB on top of that, which is what
+`build-without-profile` measures when it builds the same APK with the app's profile deleted.
+
 Applying the plugin to `:app` also creates a `nonMinifiedRelease` build type. That variant is what
 the generator and the benchmarks run against: the profile has to be collected from a profileable,
 non-debuggable build, and the profile is mapped back onto the minified release build through R8's
@@ -92,8 +102,39 @@ The workflow runs the same task and publishes a table (min, median, max per test
 `baseline-profile/measured` branch. An emulator is not a phone: the numbers say what the profile does
 on that image, and a phone will differ in size. A measurement on a real device needs the device.
 
+### What the emulator actually measured
+
+Run https://github.com/sam0000111110-ctrl/HUH/actions/runs/49136461092, Pixel 6 API 34 aosp image,
+software GPU, ten cold starts per mode, time to initial display in milliseconds:
+
+| Test | min | median | max |
+|---|---|---|---|
+| `startupNoCompilation` (no profile compiled) | 1706.96 | 1826.61 | 2141.66 |
+| `startupWithBaselineProfile` (profile compiled) | 1521.82 | 1855.65 | 1938.87 |
+
+Read plainly: **on this emulator the profile did not make first launch faster.** The median went the
+wrong way by 29 ms (1.6%), the best run improved by 185 ms, and the spread inside each mode - 417 ms
+between the fastest and slowest cold start - is more than ten times the difference between the two
+medians. Nothing here shows a gain, and nothing here shows a loss either; the measurement cannot
+separate them.
+
+Why that is expected, and what it would take to answer the question:
+
+- These are emulator numbers with a software GPU. The startup path on that image is dominated by
+  work a baseline profile does not touch - process start, I/O, Firebase initialization - so a profile
+  that precompiles the app's own methods has little to move. A phone has a real GPU, faster storage
+  and a different dexopt state.
+- Answering it needs a physical device: `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest`
+  on a phone with the same module and the same two tests. Same APK, same iterations, and the same
+  honest comparison.
+- The profile is shipped regardless. It costs nothing at runtime, it is what the platform uses to
+  compile the app at install, and the measurement above is a statement about this emulator, not a
+  reason to remove it.
+
 ## What is not covered yet
 
+- The startup gain is unmeasured on real hardware, and on the emulator it did not appear at all
+  (above). That is the open question this change does not answer.
 - The profile covers startup only. Journeys after the first screen are not in it; adding one means
   adding a block to `BaselineProfileGenerator` and measuring that it was worth the space.
 - The generator runs against the `nonMinifiedRelease` variant, which is what the plugin supports.
