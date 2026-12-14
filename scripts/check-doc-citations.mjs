@@ -9,6 +9,20 @@
 // a named identifier appears as code elsewhere in that file. A concept missing from the file's
 // vocabulary is not itself an error. Frozen audit files and reviewed historical citations are exempt.
 //
+// What this proves: an address is stable - the text the row recorded is still where the row says it
+// is. What it does not prove: that the address is the one the sentence is about. A row that names a
+// generic token, cites a command string rather than a symbol, or whose symbol sits one line outside
+// the range can be stable and wrong at the same time.
+//
+// Four shapes are known and deliberately not checked here: a near-miss continuation, which resolves
+// to a real line in the wrong file or block; a command-string citation, which no symbol rule can
+// resolve; a comment-only carrier, which the symbol rule drops before it matches; and a row that
+// satisfies its own rule with a token it names itself. The last is the worst, because it let a
+// wrong address be re-fingerprinted with a fresh hash - it looks checked instead of stale.
+//
+// What catches all four is a person reading the line. The gate's job is to keep that reading from
+// rotting afterwards.
+//
 //   1. The file exists (resolved repo-relative, or by a unique path suffix, because the docs cite
 //      `ui/screens/AgenciesScreen.kt` as well as `app/src/main/java/com/example/ui/...`).
 //   2. The line is inside the file, and so is the end of a range.
