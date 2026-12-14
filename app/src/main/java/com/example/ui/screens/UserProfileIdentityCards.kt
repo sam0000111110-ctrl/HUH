@@ -219,7 +219,7 @@ private fun ProfileNameRow(name: String, ageVerified: Boolean, badges: ProfileBa
 // The card is a layout: 438 lines of it, and it was 450 before the name line moved out. detekt's
 // baseline entry for it is keyed by the whole declaration, so shortening the body is enough to stop
 // the entry matching - which is why this suppression lives in the code and not in that file.
-@Suppress("LongMethod")
+@Suppress("LongMethod", "LongParameterList")
 @Composable
 fun UserIdentityHeaderCard(
     userProfile: UserProfile,
