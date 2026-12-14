@@ -504,6 +504,9 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
       takedownRefundEnabled: false,
       paidVideoEnabled: false,
       agenciesEnabled: false,
+      // The agent program: the badge, platform rewards, an agent-only transfer and the per-agent
+      // payout method. Off until Sam turns it on.
+      agentRewardsEnabled: false,
       // The app keeps a failed write on disk and replays it later. Off until it is turned on.
       offlineWriteQueue: false,
       subscriptionsEnabled: false,

@@ -17,6 +17,9 @@
  * FIRST_PURCHASE_BONUS is the bonus on the first pack an account buys, minted on top of the pack.
  * PLATFORM_ABSORBED_REFUND is the part of a paid-media refund the platform covers when the
  * seller's earnings cannot pay it: those coins are new, not moved from another wallet.
+ * PLATFORM_REWARD is the platform paying an agent for work: new coins, with the reason and the
+ * issuing operator on the row. Leaving it out of this set would report drift on a correct ledger
+ * the first time an agent was paid.
  */
 export const MINT_ENTRY_TYPES = Object.freeze(new Set([
   'PURCHASE',
@@ -24,7 +27,8 @@ export const MINT_ENTRY_TYPES = Object.freeze(new Set([
   'MISSION_REWARD',
   'SUBSCRIPTION_GRANT',
   'FIRST_PURCHASE_BONUS',
-  'PLATFORM_ABSORBED_REFUND'
+  'PLATFORM_ABSORBED_REFUND',
+  'PLATFORM_REWARD'
 ]));
 
 /** REFUND_CLAWBACK takes back a purchase; SUBSCRIPTION_CLAWBACK takes back a membership grant. */
@@ -150,6 +154,10 @@ export function createLedgerReconciler() {
       if (entry.entryType === 'GIFT_SENT') bump(freeReplayByUid, entry.uid, -num(meta.fundedFreeCoins));
       // HOLD_RESERVE is a POINTS debit above, so its free part is already counted once.
       if (entry.entryType === 'HOLD_RELEASE') bump(freeReplayByUid, entry.uid, num(meta.freeCoins));
+      // A transfer between accounts carries its free part with it: the sender's row takes it out
+      // (a POINTS debit, counted above) and the recipient's row puts it back, so the free pool
+      // follows the coins instead of turning into paid coins on arrival.
+      if (entry.entryType === 'AGENT_TRANSFER_IN') bump(freeReplayByUid, entry.uid, num(meta.freeCoins));
       // A capture spends coins that left the free pool when the hold was taken, so it is not a free
       // pool event: counting it here would subtract the same coins twice.
       if (entry.entryType === 'MATCH_REFUND') bump(freeReplayByUid, entry.uid, num(meta.freeCoins));

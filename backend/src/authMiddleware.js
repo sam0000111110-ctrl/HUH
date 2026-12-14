@@ -64,7 +64,11 @@ export const ADMIN_PERMISSIONS = Object.freeze({
   CONTENT_PURGE_REQUEUE: 'CONTENT_PURGE_REQUEUE',
   // The send-coins switch. Super admin only through the matrix below: it decides whether an account
   // can turn earned coins into money at all, which is a stronger thing than reviewing a withdrawal.
-  COIN_TRANSFER_ADMIN: 'COIN_TRANSFER_ADMIN'
+  COIN_TRANSFER_ADMIN: 'COIN_TRANSFER_ADMIN',
+  // The agent program: issuing a reward, and recording how one agent is paid. Minting coins for an
+  // account is a stronger power than reviewing a withdrawal, so it is super admin only through the
+  // matrix below - a finance operator who approves payouts does not thereby create coins.
+  AGENT_REWARDS_ADMIN: 'AGENT_REWARDS_ADMIN'
 });
 
 const ROLE_PERMISSION_MATRIX = Object.freeze({
@@ -121,6 +125,7 @@ export const MONEY_ADMIN_PERMISSIONS = Object.freeze([
   ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL,
   ADMIN_PERMISSIONS.BILLING_VOID,
   ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN,
+  ADMIN_PERMISSIONS.AGENT_REWARDS_ADMIN,
   ADMIN_PERMISSIONS.ECONOMY_CONFIG_WRITE
 ]);
 
@@ -140,6 +145,7 @@ const PERMISSION_GROUPS = Object.freeze({
   PAYOUTS_IBAN_REVEAL: 'MONEY',
   BILLING_VOID: 'MONEY',
   COIN_TRANSFER_ADMIN: 'MONEY',
+  AGENT_REWARDS_ADMIN: 'MONEY',
   ECONOMY_CONFIG_WRITE: 'MONEY',
   ECONOMY_CONFIG_READ: 'ECONOMY',
   CALLS_READ: 'OPERATIONS',

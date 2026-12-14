@@ -19,6 +19,24 @@ import { DEFAULT_GIFT_CATALOG, giftPriceForUser, normalizeGiftCatalog, publicGif
 import { DEFAULT_RANK_TIERS, DEFAULT_RANK_WEIGHTS, LEADERBOARD_LIMITS, RANK_LIMITS, computeRankScore, giftDiscountPercentForIndex, resolveRankTier, validateRankTiers } from './ranks.js';
 import { BOOST_ENTRY_TYPE, BOOST_ENTRY_TYPES, SUBSCRIPTION_BOOST_ENTRY_TYPE, boostExpiryFrom } from './boost.js';
 import {
+  AGENT_PAYOUT_METHODS,
+  AGENT_REWARD_ENTRY_TYPE,
+  AGENT_REWARD_REASONS,
+  AGENT_TRANSFER_IN_ENTRY_TYPE,
+  AGENT_TRANSFER_OUT_ENTRY_TYPE,
+  MAX_REWARD_COINS,
+  MAX_REWARD_GIFTS,
+  MAX_TRANSFER_COINS,
+  normalizeAgentPayoutMethod,
+  normalizeRewardNote,
+  normalizeRewardReason,
+  publicAgentTransfer,
+  publicGiftGrant,
+  publicRewardIssuance,
+  resolveAccountBadge,
+  resolveAgentRewardsEnabled
+} from './agentRewards.js';
+import {
   assertCanChangeUserStatus,
   assertCanResolveReport,
   normalizeModerationResolution,
@@ -991,6 +1009,15 @@ export class MemoryLedgerStore {
     this.deviceDailyClaims = new Map(); // `${deviceHash}:${dayKey}` -> { lastDailyClaimMs, freeCoinsClaimed }
     this.userDailyFreeCoins = new Map(); // `${uid}:${dayKey}` -> number
     this.dailyActivityCounters = new Map(); // `${uid}:${dayKey}:${activityType}` -> number
+    // The agent program. An issuance is the provenance row the ledger entry points at; a gift grant
+    // is a gift the platform handed an agent and the agent has not passed on; a coin transfer is one
+    // agent-to-account move. They sit beside the ledger, not in it: a gift is not a coin, and the
+    // supply arithmetic must not see one as the other.
+    this.agentRewardIssuances = new Map(); // `${uid}|${clientKey}` -> issuance
+    this.agentGiftGrants = new Map(); // grantId -> grant
+    this.agentGiftTransferKeys = new Map(); // `${agentUid}|${clientKey}` -> grantId
+    this.agentCoinTransfers = new Map(); // `${fromUid}|${clientKey}` -> transfer
+    this.agentPayoutMethods = new Map(); // uid -> { method, label, note, setBy, setAtMs }
     this._lockChain = Promise.resolve();
   }
 
@@ -1823,9 +1850,13 @@ export class MemoryLedgerStore {
       const inputs = this._rankInputsFor(uid);
       const rank = resolveRankTier(computeRankScore(inputs, this.rankWeights), this.rankTiers);
       const received = this.giftEvents.filter((e) => e.recipientUid === uid && isPublicGiftEvent(e));
+      // The badge a screen renders beside the name. Derived here, from the account row and the
+      // program flag, so every caller reads one answer instead of matching on a display string.
+      const badge = resolveAccountBadge(user, { enabled: this._agentRewardsEnabledSync() });
       return {
         uid,
         displayName: user.displayName || '',
+        ...(badge ? { badge } : {}),
         rank: {
           tier: rank.tier,
           name: rank.name,
@@ -2622,6 +2653,411 @@ export class MemoryLedgerStore {
     });
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // The agent program: a badge, a platform reward, an agent-only transfer, and the payout route an
+  // operator records for one agent. See docs/AGENT_REWARDS.md for the decision this implements.
+  // ---------------------------------------------------------------------------------------------
+
+  _agentRewardsEnabledSync() {
+    return resolveAgentRewardsEnabled(this.env);
+  }
+
+  /**
+   * The program's own switch, read by the store and not only by the routes.
+   *
+   * A route can be forgotten; a store method is what a test and a future caller reach. Off is the
+   * shipped state, and off has to be today's behaviour - no mint, no move, no badge - so the refusal
+   * lives here too.
+   */
+  _requireAgentRewardsSync() {
+    if (this._agentRewardsEnabledSync()) return;
+    throw new CallEngineError(
+      'FEATURE_DISABLED',
+      'ميزة الوكلاء متوقفة مؤقتاً (AGENT_REWARDS_ENABLED) حتى يشغّلها المالك.',
+      503,
+      { feature: 'AGENT_REWARDS_ENABLED' }
+    );
+  }
+
+  /**
+   * The account must be an agent. This is the whole of "a normal user cannot": a user's coins stay
+   * inside their own account, and the refusal is a code of its own so the client can say why.
+   */
+  _assertAgentAccountSync(user) {
+    if (!user || user.deletedAt) {
+      throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+    }
+    if (user.isAgent !== true) {
+      throw new CallEngineError(
+        'AGENT_ONLY',
+        'هذه الميزة للحسابات الوكيلة فقط: عملات المستخدم تبقى داخل حسابه.',
+        403,
+        { badge: null }
+      );
+    }
+  }
+
+  /**
+   * The target of a reward must be an agent. A different code from the caller check above: here the
+   * account being paid is the wrong kind, and the panel has to be able to say that rather than
+   * telling the operator they are not an agent.
+   */
+  _assertRewardTargetSync(user) {
+    if (!user || user.deletedAt) {
+      throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+    }
+    if (user.isAgent !== true) {
+      throw new CallEngineError('REWARD_TARGET_NOT_AGENT', 'المكافأة تُصرف لحساب وكيل فقط', 409);
+    }
+  }
+
+  /**
+   * The platform paying an agent for work. A mint, with the reason on the row.
+   *
+   * `PLATFORM_REWARD` is in reconcileLedger's MINT_ENTRY_TYPES, so the supply check expects exactly
+   * this many new coins and nothing else. The issuance row it points at is the provenance: who paid,
+   * why, and on whose authority.
+   */
+  async issueAgentReward({ actorUid = '', uid, coins = 0, giftId = null, giftQuantity = 0, reasonCode, note = '', idempotencyKey }) {
+    return this._withLock(() => {
+      this._requireAgentRewardsSync();
+      const targetUid = String(uid || '').trim();
+      if (!targetUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+      const { user, wallet } = this._ensureUserSync({ uid: targetUid });
+      this._assertRewardTargetSync(user);
+
+      const reason = normalizeRewardReason(reasonCode);
+      if (!reason) {
+        throw new CallEngineError('INVALID_REWARD_REASON', 'سبب المكافأة غير معروف', 400, { allowed: AGENT_REWARD_REASONS });
+      }
+      const amount = Number(coins || 0);
+      if (!Number.isInteger(amount) || amount < 0) {
+        throw new CallEngineError('INVALID_REWARD_COINS', 'عدد العملات يجب أن يكون عدداً صحيحاً غير سالب', 400);
+      }
+      if (amount > MAX_REWARD_COINS) {
+        throw new CallEngineError('REWARD_TOO_LARGE', `أقصى مكافأة واحدة ${MAX_REWARD_COINS} عملة`, 400, { maxCoins: MAX_REWARD_COINS });
+      }
+      const quantity = Number(giftQuantity || 0);
+      if (!Number.isInteger(quantity) || quantity < 0) {
+        throw new CallEngineError('INVALID_REWARD_GIFT_QUANTITY', 'عدد الهدايا يجب أن يكون عدداً صحيحاً غير سالب', 400);
+      }
+      if (quantity > MAX_REWARD_GIFTS) {
+        throw new CallEngineError('REWARD_GIFT_QUANTITY_TOO_LARGE', `أقصى عدد هدايا في مكافأة واحدة ${MAX_REWARD_GIFTS}`, 400, { maxGifts: MAX_REWARD_GIFTS });
+      }
+      const wantedGiftId = String(giftId || '').trim();
+      if ((quantity > 0) !== Boolean(wantedGiftId)) {
+        throw new CallEngineError('INVALID_REWARD_GIFT', 'الهدية ومعرّفها يُذكران معاً أو لا يُذكران', 400);
+      }
+      if (amount === 0 && quantity === 0) {
+        throw new CallEngineError('EMPTY_REWARD', 'المكافأة تحتاج عملات أو هدايا', 400);
+      }
+      // The catalog is the price authority: a gift id the platform does not sell is refused here,
+      // exactly as it would be at a send.
+      const gift = wantedGiftId ? this._resolveGiftForPrice({ giftId: wantedGiftId, coinsCost: null }) : null;
+
+      const key = String(idempotencyKey || '').trim();
+      if (!key) throw new CallEngineError('IDEMPOTENCY_KEY_REQUIRED', 'طلب المكافأة يحتاج مفتاح إعادة محاولة', 400);
+      const seen = this.agentRewardIssuances.get(`${targetUid}|${key}`);
+      if (seen) {
+        // A different reward under the same key is a client bug, not a retry, and answering with the
+        // first one would hide it.
+        if (Number(seen.coins) !== amount
+          || Number(seen.giftQuantity) !== quantity
+          || String(seen.giftId || '') !== String(gift ? gift.giftId : '')) {
+          throw new CallEngineError('IDEMPOTENCY_KEY_REUSED', 'مفتاح إعادة المحاولة استُخدم بمكافأة مختلفة', 409, { issuanceId: seen.id });
+        }
+        return { issuance: publicRewardIssuance(seen), grants: [], wallet: { ...wallet }, duplicate: true };
+      }
+
+      const nowMs = this.now();
+      const trimmedNote = normalizeRewardNote(note);
+      const issuanceId = `rew_${crypto.randomUUID()}`;
+
+      if (amount > 0) {
+        wallet.pointsBalance += amount;
+        wallet.totalAccumulatedPoints += amount;
+        wallet.updatedAtMs = nowMs;
+        this._appendLedgerSync({
+          uid: targetUid,
+          entryType: AGENT_REWARD_ENTRY_TYPE,
+          bucket: 'POINTS',
+          delta: amount,
+          balanceAfter: wallet.pointsBalance,
+          idempotencyKey: `agent_reward:${targetUid}:${key}`,
+          referenceId: issuanceId,
+          description: `مكافأة من المنصة (${reason}) +${amount} نقطة`,
+          // freeCoins is 0 on purpose: a reward for work is not a free daily coin, and the free-pool
+          // replay reads this field. Nothing here is withdrawable either - the reward lands in the
+          // spendable balance, not in an earnings bucket.
+          metadata: { issuanceId, reasonCode: reason, issuedBy: String(actorUid || ''), note: trimmedNote, freeCoins: 0 }
+        });
+      }
+
+      const grants = [];
+      for (let i = 0; i < quantity; i += 1) {
+        const grant = {
+          id: `agg_${crypto.randomUUID()}`,
+          agentUid: targetUid,
+          giftId: gift.giftId,
+          giftName: gift.name || '',
+          coinsValue: Number(gift.coinsCost) || 0,
+          issuanceId,
+          status: 'HELD',
+          transferredToUid: null,
+          transferredAtMs: null,
+          transferKey: null,
+          createdAtMs: nowMs
+        };
+        this.agentGiftGrants.set(grant.id, grant);
+        grants.push(grant);
+      }
+
+      const issuance = {
+        id: issuanceId,
+        uid: targetUid,
+        coins: amount,
+        giftId: gift ? gift.giftId : null,
+        giftName: gift ? (gift.name || '') : '',
+        giftQuantity: quantity,
+        reasonCode: reason,
+        note: trimmedNote,
+        actorUid: String(actorUid || ''),
+        clientKey: key,
+        createdAtMs: nowMs
+      };
+      this.agentRewardIssuances.set(`${targetUid}|${key}`, issuance);
+      this._auditSync({
+        actorUid: String(actorUid || ''),
+        action: 'AGENT_REWARD_ISSUED',
+        targetId: targetUid,
+        details: { issuanceId, coins: amount, giftId: gift ? gift.giftId : null, giftQuantity: quantity, reasonCode: reason, note: trimmedNote }
+      });
+      return { issuance: publicRewardIssuance(issuance), grants: grants.map(publicGiftGrant), wallet: { ...wallet }, duplicate: false };
+    });
+  }
+
+  /**
+   * An agent passing coins to another account.
+   *
+   * Not a sale: there is no price and no seller on the row, and the app never describes one. Supply
+   * does not change - both halves are POINTS rows - so this cannot mint, and the coins land in the
+   * recipient's spendable balance, never in an earnings bucket, so nothing here becomes cash.
+   *
+   * The free part travels as free. Without that, an agent could move daily-bonus coins into an
+   * account where they read as paid, and a gift from that account would pay its host a withdrawable
+   * share funded by coins the platform gave away - the one conversion the free-first rule exists to
+   * stop.
+   */
+  async transferAgentCoins({ uid, recipientUid, coins, note = '', idempotencyKey }) {
+    return this._withLock(() => {
+      this._requireAgentRewardsSync();
+      const fromUid = String(uid || '').trim();
+      const toUid = String(recipientUid || '').trim();
+      const sender = this._ensureUserSync({ uid: fromUid });
+      this._assertAgentAccountSync(sender.user);
+      if (!toUid) throw new CallEngineError('INVALID_RECIPIENT', 'مستلم التحويل مطلوب', 400);
+      if (toUid === fromUid) throw new CallEngineError('INVALID_RECIPIENT', 'لا يمكن تحويل العملات إلى الحساب نفسه', 400);
+      if (toUid === PLATFORM_TREASURY_UID) {
+        // Sending to the platform is the send-coins route, which prices the move and closes the
+        // payout route behind it. This one is between accounts.
+        throw new CallEngineError('INVALID_RECIPIENT', 'استخدم خيار إرسال الكوينز للتحويل إلى المنصة', 400);
+      }
+      const recipient = this.users.get(toUid);
+      if (!recipient || recipient.deletedAt) {
+        throw new CallEngineError('RECIPIENT_NOT_FOUND', 'المستلم غير موجود', 404);
+      }
+      const amount = Number(coins);
+      if (!Number.isInteger(amount) || amount <= 0) {
+        throw new CallEngineError('INVALID_COIN_TRANSFER_AMOUNT', 'مبلغ التحويل يجب أن يكون عدداً صحيحاً أكبر من صفر', 400);
+      }
+      if (amount > MAX_TRANSFER_COINS) {
+        throw new CallEngineError('TRANSFER_TOO_LARGE', `أقصى تحويل واحد ${MAX_TRANSFER_COINS} عملة`, 400, { maxCoins: MAX_TRANSFER_COINS });
+      }
+      const key = String(idempotencyKey || '').trim();
+      if (!key) throw new CallEngineError('IDEMPOTENCY_KEY_REQUIRED', 'طلب التحويل يحتاج مفتاح إعادة محاولة', 400);
+      const seen = this.agentCoinTransfers.get(`${fromUid}|${key}`);
+      if (seen) {
+        if (Number(seen.coins) !== amount || seen.toUid !== toUid) {
+          throw new CallEngineError('IDEMPOTENCY_KEY_REUSED', 'مفتاح إعادة المحاولة استُخدم بتحويل مختلف', 409, { transferId: seen.id });
+        }
+        return { transfer: publicAgentTransfer(seen), duplicate: true, senderWallet: { ...sender.wallet } };
+      }
+      if (sender.wallet.pointsBalance < amount) {
+        throw new CallEngineError('INSUFFICIENT_COINS', 'رصيد النقاط غير كافٍ للتحويل', 402, {
+          balance: sender.wallet.pointsBalance,
+          requested: amount
+        });
+      }
+
+      const nowMs = this.now();
+      const fundedFree = Math.min(sender.wallet.freeCoinsRemaining || 0, amount);
+      sender.wallet.pointsBalance -= amount;
+      sender.wallet.freeCoinsRemaining -= fundedFree;
+      sender.wallet.updatedAtMs = nowMs;
+      const recipientWallet = this._ensureUserSync({ uid: toUid }).wallet;
+      recipientWallet.pointsBalance += amount;
+      recipientWallet.freeCoinsRemaining += fundedFree;
+      recipientWallet.updatedAtMs = nowMs;
+
+      const transferId = `agtx_${crypto.randomUUID()}`;
+      const trimmedNote = normalizeRewardNote(note);
+      this._appendLedgerSync({
+        uid: fromUid,
+        entryType: AGENT_TRANSFER_OUT_ENTRY_TYPE,
+        bucket: 'POINTS',
+        delta: -amount,
+        balanceAfter: sender.wallet.pointsBalance,
+        idempotencyKey: `agent_transfer_out:${fromUid}:${key}`,
+        referenceId: transferId,
+        description: `تحويل عملات إلى حساب (+${amount} للمستلم)`,
+        metadata: { transferId, toUid, freeCoins: fundedFree, note: trimmedNote }
+      });
+      this._appendLedgerSync({
+        uid: toUid,
+        entryType: AGENT_TRANSFER_IN_ENTRY_TYPE,
+        bucket: 'POINTS',
+        delta: amount,
+        balanceAfter: recipientWallet.pointsBalance,
+        idempotencyKey: `agent_transfer_in:${fromUid}:${key}`,
+        referenceId: transferId,
+        description: `عملات محوّلة من وكيل (+${amount} نقطة)`,
+        metadata: { transferId, fromUid, freeCoins: fundedFree, note: trimmedNote }
+      });
+
+      const transfer = { id: transferId, fromUid, toUid, coins: amount, note: trimmedNote, clientKey: key, createdAtMs: nowMs };
+      this.agentCoinTransfers.set(`${fromUid}|${key}`, transfer);
+      this._auditSync({
+        actorUid: fromUid,
+        action: 'AGENT_COINS_TRANSFERRED',
+        targetId: toUid,
+        details: { transferId, coins: amount, freeCoins: fundedFree }
+      });
+      return { transfer: publicAgentTransfer(transfer), duplicate: false, senderWallet: { ...sender.wallet } };
+    });
+  }
+
+  /** An agent passing on a gift the platform gave it. The gift moves; no coin moves. */
+  async transferAgentGift({ uid, grantId, recipientUid, idempotencyKey }) {
+    return this._withLock(() => {
+      this._requireAgentRewardsSync();
+      const fromUid = String(uid || '').trim();
+      const toUid = String(recipientUid || '').trim();
+      const sender = this._ensureUserSync({ uid: fromUid });
+      this._assertAgentAccountSync(sender.user);
+      const key = String(idempotencyKey || '').trim();
+      if (!key) throw new CallEngineError('IDEMPOTENCY_KEY_REQUIRED', 'طلب التحويل يحتاج مفتاح إعادة محاولة', 400);
+      const alreadyGrantId = this.agentGiftTransferKeys.get(`${fromUid}|${key}`);
+      if (alreadyGrantId) {
+        const prior = this.agentGiftGrants.get(alreadyGrantId);
+        if (!prior || prior.transferredToUid !== toUid) {
+          throw new CallEngineError('IDEMPOTENCY_KEY_REUSED', 'مفتاح إعادة المحاولة استُخدم بتحويل مختلف', 409, { grantId: alreadyGrantId });
+        }
+        return { grant: publicGiftGrant(prior), duplicate: true };
+      }
+      if (!toUid) throw new CallEngineError('INVALID_RECIPIENT', 'مستلم الهدية مطلوب', 400);
+      if (toUid === fromUid) throw new CallEngineError('INVALID_RECIPIENT', 'لا يمكن إرسال الهدية إلى الحساب نفسه', 400);
+      const recipient = this.users.get(toUid);
+      if (!recipient || recipient.deletedAt) {
+        throw new CallEngineError('RECIPIENT_NOT_FOUND', 'المستلم غير موجود', 404);
+      }
+      const grant = this.agentGiftGrants.get(String(grantId || '').trim());
+      if (!grant || grant.agentUid !== fromUid) {
+        throw new CallEngineError('GIFT_GRANT_NOT_FOUND', 'لا توجد هدية بهذا المعرّف في حسابك', 404);
+      }
+      if (grant.status !== 'HELD') {
+        throw new CallEngineError('GIFT_GRANT_ALREADY_TRANSFERRED', 'هذه الهدية أُرسلت بالفعل', 409, { transferredToUid: grant.transferredToUid });
+      }
+      grant.status = 'TRANSFERRED';
+      grant.transferredToUid = toUid;
+      grant.transferredAtMs = this.now();
+      grant.transferKey = key;
+      this.agentGiftTransferKeys.set(`${fromUid}|${key}`, grant.id);
+      this._auditSync({
+        actorUid: fromUid,
+        action: 'AGENT_GIFT_TRANSFERRED',
+        targetId: toUid,
+        details: { grantId: grant.id, giftId: grant.giftId, issuanceId: grant.issuanceId }
+      });
+      return { grant: publicGiftGrant(grant), duplicate: false };
+    });
+  }
+
+  /** How this agent is paid, as the operator set it. Null until an operator sets one. */
+  async getAgentPayoutMethod(uid) {
+    return this._withLock(() => {
+      this._requireAgentRewardsSync();
+      const record = this.agentPayoutMethods.get(String(uid || '').trim());
+      return record ? { ...record } : null;
+    });
+  }
+
+  /**
+   * The payout route for one agent, set in the admin panel.
+   *
+   * The money still leaves through the manual payout that already exists; this is the record of
+   * which route was promised to this agent, so the operator paying by hand does not have to
+   * remember. A reason is required for the same reason a destination change needs one: nobody can
+   * reconstruct afterwards why an account was paid one way rather than another.
+   */
+  async setAgentPayoutMethod({ actorUid = '', uid, method, label = '', note = '', reason }) {
+    return this._withLock(() => {
+      this._requireAgentRewardsSync();
+      const targetUid = String(uid || '').trim();
+      const { user } = this._ensureUserSync({ uid: targetUid });
+      if (!user || user.deletedAt) throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+      if (user.isAgent !== true) {
+        throw new CallEngineError('PAYOUT_METHOD_TARGET_NOT_AGENT', 'طريقة السحب تُسجّل لحساب وكيل فقط', 409);
+      }
+      const normalized = normalizeAgentPayoutMethod(method);
+      if (!normalized) {
+        throw new CallEngineError('INVALID_PAYOUT_METHOD', 'طريقة السحب غير معروفة', 400, { allowed: AGENT_PAYOUT_METHODS });
+      }
+      const why = String(reason || '').trim();
+      if (!why) {
+        throw new CallEngineError('PAYOUT_METHOD_REASON_REQUIRED', 'سبب تحديد طريقة السحب مطلوب', 400);
+      }
+      const record = {
+        uid: targetUid,
+        method: normalized,
+        label: String(label || '').trim().slice(0, 120),
+        note: normalizeRewardNote(note),
+        setBy: String(actorUid || ''),
+        setAtMs: this.now()
+      };
+      this.agentPayoutMethods.set(targetUid, record);
+      // The label may hold a phone number or an account nickname, so the audit row records that one
+      // was set, not what it says.
+      this._auditSync({
+        actorUid: String(actorUid || ''),
+        action: 'AGENT_PAYOUT_METHOD_SET',
+        targetId: targetUid,
+        details: { method: normalized, hasLabel: record.label !== '', reason: why }
+      });
+      return { ...record };
+    });
+  }
+
+  /** What an account's wallet says about the program. Absent while the flag is off. */
+  _agentRewardsViewSync(uid, user) {
+    if (!this._agentRewardsEnabledSync()) return null;
+    const held = [];
+    const received = [];
+    for (const grant of this.agentGiftGrants.values()) {
+      if (grant.agentUid === uid && grant.status === 'HELD') held.push(publicGiftGrant(grant));
+      if (grant.status === 'TRANSFERRED' && grant.transferredToUid === uid) received.push(publicGiftGrant(grant));
+    }
+    const byNewest = (a, b) => (b.transferredAtMs || b.createdAtMs || 0) - (a.transferredAtMs || a.createdAtMs || 0);
+    return {
+      // Whether this account may pass coins and gifts on. The server refuses either way; this is
+      // what the client renders, and it is the account's own state, never the request's.
+      canTransfer: user.isAgent === true,
+      heldGiftCount: held.length,
+      heldGifts: held.sort(byNewest).slice(0, 20),
+      receivedGiftCount: received.length,
+      receivedGifts: received.sort(byNewest).slice(0, 20)
+    };
+  }
+
   async getWalletSummary(uid, limit = 50) {
     return this._withLock(() => {
       const { user, wallet } = this._ensureUserSync({ uid });
@@ -2635,11 +3071,16 @@ export class MemoryLedgerStore {
           timestamp: e.createdAtMs
         }));
       const coinTransfer = this._coinTransferOptionSync(uid, user, wallet);
+      const badge = resolveAccountBadge(user, { enabled: this._agentRewardsEnabledSync() });
+      const agentRewards = this._agentRewardsViewSync(uid, user);
       return {
         user: this._publicUser(user),
         wallet: { ...wallet },
         // Absent, not false: an account without the switch gets no key at all.
         ...(coinTransfer ? { coinTransfer } : {}),
+        ...(badge ? { badge } : {}),
+        // Absent while the program is off, so an old client sees exactly today's payload.
+        ...(agentRewards ? { agentRewards } : {}),
         // The same number createPayoutRequest checks before it accepts a request: earnings that
         // have finished the settlement hold. The buckets alone include earnings that are still
         // settling, which is why the client must not derive "withdrawable" from them alone.
@@ -8184,7 +8625,10 @@ export class PostgresLedgerStore {
 
   async getPublicProfile(uid, { viewerUid = null, viewerIsStaff = false } = {}) {
     return this._withTx(async (c) => {
-      const userRes = await c.query(`SELECT uid, display_name, profile_visibility FROM users WHERE uid = $1`, [uid]);
+      const userRes = await c.query(
+        `SELECT uid, display_name, profile_visibility, is_agent, deleted_at FROM users WHERE uid = $1`,
+        [uid]
+      );
       const profileRow = userRes.rows[0];
       if (isProfileHiddenFrom(profileRow && { uid: profileRow.uid, profileVisibility: profileRow.profile_visibility }, { viewerUid, viewerIsStaff })) {
         throw new CallEngineError('PROFILE_HIDDEN', 'هذا الحساب اختار إخفاء ملفه الشخصي', 403);
@@ -8201,9 +8645,16 @@ export class PostgresLedgerStore {
          FROM gift_events WHERE recipient_uid = $1 AND ${GIFT_EVENT_PUBLIC_SQL} ORDER BY created_at DESC LIMIT 10`,
         [uid]
       );
+      // The same derivation the memory store publishes: one badge per account, computed from the
+      // account row and the program flag, so a screen never matches on a display string.
+      const badge = resolveAccountBadge(
+        profileRow && { isAgent: profileRow.is_agent === true, deletedAt: profileRow.deleted_at },
+        { enabled: this._agentRewardsEnabledSync() }
+      );
       return {
         uid,
         displayName: userRes.rows[0]?.display_name || '',
+        ...(badge ? { badge } : {}),
         rank: {
           tier: rank.tier,
           name: rank.name,
@@ -9110,6 +9561,448 @@ export class PostgresLedgerStore {
     };
   }
 
+  // ---- the agent program, against Postgres ------------------------------------------------
+
+  _agentRewardsEnabledSync() {
+    return resolveAgentRewardsEnabled(this.env);
+  }
+
+  _mapGiftGrant(row) {
+    return {
+      id: row.id,
+      agentUid: row.agent_uid,
+      giftId: row.gift_id,
+      giftName: row.gift_name || '',
+      coinsValue: Number(row.coins_value || 0),
+      status: row.status,
+      issuanceId: row.issuance_id || null,
+      transferredToUid: row.transferred_to_uid || null,
+      transferredAtMs: row.transferred_at ? new Date(row.transferred_at).getTime() : null,
+      transferKey: row.transfer_key || null,
+      createdAtMs: row.created_at ? new Date(row.created_at).getTime() : null
+    };
+  }
+
+  _mapRewardIssuance(row) {
+    return {
+      id: row.id,
+      uid: row.uid,
+      coins: Number(row.coins || 0),
+      giftId: row.gift_id || null,
+      giftName: row.gift_name || '',
+      giftQuantity: Number(row.gift_quantity || 0),
+      reasonCode: row.reason_code,
+      note: row.note || '',
+      actorUid: row.actor_uid || '',
+      createdAtMs: row.created_at ? new Date(row.created_at).getTime() : null
+    };
+  }
+
+  async issueAgentReward({ actorUid = '', uid, coins = 0, giftId = null, giftQuantity = 0, reasonCode, note = '', idempotencyKey }) {
+    if (!this._agentRewardsEnabledSync()) {
+      throw new CallEngineError('FEATURE_DISABLED', 'ميزة الوكلاء متوقفة مؤقتاً (AGENT_REWARDS_ENABLED) حتى يشغّلها المالك.', 503, { feature: 'AGENT_REWARDS_ENABLED' });
+    }
+    const targetUid = String(uid || '').trim();
+    if (!targetUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    const reason = normalizeRewardReason(reasonCode);
+    if (!reason) {
+      throw new CallEngineError('INVALID_REWARD_REASON', 'سبب المكافأة غير معروف', 400, { allowed: AGENT_REWARD_REASONS });
+    }
+    const amount = Number(coins || 0);
+    if (!Number.isInteger(amount) || amount < 0) {
+      throw new CallEngineError('INVALID_REWARD_COINS', 'عدد العملات يجب أن يكون عدداً صحيحاً غير سالب', 400);
+    }
+    if (amount > MAX_REWARD_COINS) {
+      throw new CallEngineError('REWARD_TOO_LARGE', `أقصى مكافأة واحدة ${MAX_REWARD_COINS} عملة`, 400, { maxCoins: MAX_REWARD_COINS });
+    }
+    const quantity = Number(giftQuantity || 0);
+    if (!Number.isInteger(quantity) || quantity < 0) {
+      throw new CallEngineError('INVALID_REWARD_GIFT_QUANTITY', 'عدد الهدايا يجب أن يكون عدداً صحيحاً غير سالب', 400);
+    }
+    if (quantity > MAX_REWARD_GIFTS) {
+      throw new CallEngineError('REWARD_GIFT_QUANTITY_TOO_LARGE', `أقصى عدد هدايا في مكافأة واحدة ${MAX_REWARD_GIFTS}`, 400, { maxGifts: MAX_REWARD_GIFTS });
+    }
+    const wantedGiftId = String(giftId || '').trim();
+    if ((quantity > 0) !== Boolean(wantedGiftId)) {
+      throw new CallEngineError('INVALID_REWARD_GIFT', 'الهدية ومعرّفها يُذكران معاً أو لا يُذكران', 400);
+    }
+    if (amount === 0 && quantity === 0) {
+      throw new CallEngineError('EMPTY_REWARD', 'المكافأة تحتاج عملات أو هدايا', 400);
+    }
+    const key = String(idempotencyKey || '').trim();
+    if (!key) throw new CallEngineError('IDEMPOTENCY_KEY_REQUIRED', 'طلب المكافأة يحتاج مفتاح إعادة محاولة', 400);
+    const trimmedNote = normalizeRewardNote(note);
+
+    return this._withTx(async (c) => {
+      const replay = await c.query(
+        `SELECT * FROM agent_reward_issuances WHERE uid = $1 AND client_request_key = $2 LIMIT 1`,
+        [targetUid, key]
+      );
+      if (replay.rowCount > 0) {
+        const row = replay.rows[0];
+        if (Number(row.coins) !== amount || Number(row.gift_quantity) !== quantity || String(row.gift_id || '') !== wantedGiftId) {
+          throw new CallEngineError('IDEMPOTENCY_KEY_REUSED', 'مفتاح إعادة المحاولة استُخدم بمكافأة مختلفة', 409, { issuanceId: row.id });
+        }
+        return { issuance: this._mapRewardIssuance(row), grants: [], duplicate: true };
+      }
+      const target = await c.query(`SELECT uid, is_agent, deleted_at FROM users WHERE uid = $1`, [targetUid]);
+      if (target.rowCount === 0 || target.rows[0].deleted_at) {
+        throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+      }
+      if (target.rows[0].is_agent !== true) {
+        throw new CallEngineError('REWARD_TARGET_NOT_AGENT', 'المكافأة تُصرف لحساب وكيل فقط', 409);
+      }
+      // The catalog read goes through the same resolver the send path uses, so a gift id the
+      // platform does not sell is refused here too.
+      const catalogRes = await c.query(
+        `SELECT gift_id, name_ar, coins_cost, is_active FROM gift_catalog WHERE gift_id = $1`,
+        [wantedGiftId]
+      );
+      let gift = null;
+      if (wantedGiftId) {
+        const row = catalogRes.rows[0];
+        if (!row) throw new CallEngineError('UNKNOWN_GIFT_ID', 'معرف الهدية غير معتمد في كتالوج الخادم', 400);
+        if (row.is_active === false) throw new CallEngineError('GIFT_UNAVAILABLE', 'هذه الهدية غير متاحة حالياً', 400);
+        gift = { giftId: row.gift_id, name: row.name_ar, coinsCost: Number(row.coins_cost) };
+      }
+      const issuanceId = `rew_${crypto.randomUUID()}`;
+      const nowMs = this.now();
+      if (amount > 0) {
+        const upd = await c.query(
+          `UPDATE wallet_accounts
+              SET points_balance = points_balance + $2,
+                  total_accumulated_points = total_accumulated_points + $2,
+                  updated_at = NOW()
+            WHERE uid = $1
+            RETURNING *`,
+          [targetUid, amount]
+        );
+        if (upd.rowCount === 0) {
+          // A wallet row is created by the first credit; an agent with none gets one here so the
+          // reward has somewhere to land instead of failing on a missing row.
+          const { wallet } = await this._ensureUserTx(c, { uid: targetUid });
+          const again = await c.query(
+            `UPDATE wallet_accounts
+                SET points_balance = points_balance + $2,
+                    total_accumulated_points = total_accumulated_points + $2,
+                    updated_at = NOW()
+              WHERE uid = $1
+              RETURNING *`,
+            [targetUid, amount]
+          );
+          if (again.rowCount === 0) throw new CallEngineError('WALLET_NOT_FOUND', 'لا يوجد محفظة لهذا الحساب', 409, { balance: wallet.pointsBalance });
+        }
+        const after = this._mapWallet((upd.rowCount > 0 ? upd : await c.query(`SELECT * FROM wallet_accounts WHERE uid = $1`, [targetUid])).rows[0]);
+        await c.query(
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'PLATFORM_REWARD','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+          [crypto.randomUUID(), targetUid, amount, after.pointsBalance, `agent_reward:${targetUid}:${key}`, issuanceId,
+            `مكافأة من المنصة (${reason}) +${amount} نقطة`,
+            JSON.stringify({ issuanceId, reasonCode: reason, issuedBy: String(actorUid || ''), note: trimmedNote, freeCoins: 0 }),
+            this.now()]
+        );
+      }
+      const grants = [];
+      for (let i = 0; i < quantity; i += 1) {
+        const inserted = await c.query(
+          `INSERT INTO agent_gift_grants (id, agent_uid, gift_id, gift_name, coins_value, issuance_id, status, created_at)
+           VALUES ($1,$2,$3,$4,$5,$6,'HELD', to_timestamp($7::double precision/1000))
+           RETURNING *`,
+          [`agg_${crypto.randomUUID()}`, targetUid, gift.giftId, gift.name || '', Number(gift.coinsCost) || 0, issuanceId, nowMs]
+        );
+        grants.push(this._mapGiftGrant(inserted.rows[0]));
+      }
+      const ins = await c.query(
+        `INSERT INTO agent_reward_issuances
+           (id, uid, coins, gift_id, gift_quantity, reason_code, note, actor_uid, client_request_key, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, to_timestamp($10::double precision/1000))
+         RETURNING *`,
+        [issuanceId, targetUid, amount, gift ? gift.giftId : null, quantity, reason, trimmedNote, String(actorUid || ''), key, nowMs]
+      );
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'AGENT_REWARD_ISSUED',$2,$3)`,
+        [String(actorUid || ''), targetUid, JSON.stringify({ issuanceId, coins: amount, giftId: gift ? gift.giftId : null, giftQuantity: quantity, reasonCode: reason, note: trimmedNote })]
+      );
+      return { issuance: this._mapRewardIssuance(ins.rows[0]), grants, duplicate: false };
+    });
+  }
+
+  async transferAgentCoins({ uid, recipientUid, coins, note = '', idempotencyKey }) {
+    if (!this._agentRewardsEnabledSync()) {
+      throw new CallEngineError('FEATURE_DISABLED', 'ميزة الوكلاء متوقفة مؤقتاً (AGENT_REWARDS_ENABLED) حتى يشغّلها المالك.', 503, { feature: 'AGENT_REWARDS_ENABLED' });
+    }
+    const fromUid = String(uid || '').trim();
+    const toUid = String(recipientUid || '').trim();
+    if (!toUid) throw new CallEngineError('INVALID_RECIPIENT', 'مستلم التحويل مطلوب', 400);
+    if (toUid === fromUid) throw new CallEngineError('INVALID_RECIPIENT', 'لا يمكن تحويل العملات إلى الحساب نفسه', 400);
+    if (toUid === PLATFORM_TREASURY_UID) {
+      throw new CallEngineError('INVALID_RECIPIENT', 'استخدم خيار إرسال الكوينز للتحويل إلى المنصة', 400);
+    }
+    const amount = Number(coins);
+    if (!Number.isInteger(amount) || amount <= 0) {
+      throw new CallEngineError('INVALID_COIN_TRANSFER_AMOUNT', 'مبلغ التحويل يجب أن يكون عدداً صحيحاً أكبر من صفر', 400);
+    }
+    if (amount > MAX_TRANSFER_COINS) {
+      throw new CallEngineError('TRANSFER_TOO_LARGE', `أقصى تحويل واحد ${MAX_TRANSFER_COINS} عملة`, 400, { maxCoins: MAX_TRANSFER_COINS });
+    }
+    const key = String(idempotencyKey || '').trim();
+    if (!key) throw new CallEngineError('IDEMPOTENCY_KEY_REQUIRED', 'طلب التحويل يحتاج مفتاح إعادة محاولة', 400);
+    const trimmedNote = normalizeRewardNote(note);
+
+    const readTransfer = async (q) => {
+      const prior = await q(`SELECT * FROM agent_coin_transfers WHERE from_uid = $1 AND client_request_key = $2 LIMIT 1`, [fromUid, key]);
+      if (prior.rowCount === 0) return null;
+      const row = prior.rows[0];
+      if (Number(row.coins) !== amount || row.to_uid !== toUid) {
+        throw new CallEngineError('IDEMPOTENCY_KEY_REUSED', 'مفتاح إعادة المحاولة استُخدم بتحويل مختلف', 409, { transferId: row.id });
+      }
+      return { transfer: publicAgentTransfer({ id: row.id, fromUid: row.from_uid, toUid: row.to_uid, coins: Number(row.coins), note: row.note || '', createdAtMs: row.created_at ? new Date(row.created_at).getTime() : null }), duplicate: true };
+    };
+    const already = await readTransfer((sql, params) => this.pool.query(sql, params));
+    if (already) return already;
+
+    try {
+      return await this._withTx(async (c) => {
+        const replay = await readTransfer((sql, params) => c.query(sql, params));
+        if (replay) return replay;
+        const senderRes = await c.query(`SELECT uid, is_agent, deleted_at FROM users WHERE uid = $1`, [fromUid]);
+        if (senderRes.rowCount === 0 || senderRes.rows[0].deleted_at) {
+          throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+        }
+        if (senderRes.rows[0].is_agent !== true) {
+          throw new CallEngineError('AGENT_ONLY', 'هذه الميزة للحسابات الوكيلة فقط: عملات المستخدم تبقى داخل حسابه.', 403, { badge: null });
+        }
+        const recipientRes = await c.query(`SELECT uid, deleted_at FROM users WHERE uid = $1`, [toUid]);
+        if (recipientRes.rowCount === 0 || recipientRes.rows[0].deleted_at) {
+          throw new CallEngineError('RECIPIENT_NOT_FOUND', 'المستلم غير موجود', 404);
+        }
+        await this._ensureUserTx(c, { uid: fromUid });
+        await this._ensureUserTx(c, { uid: toUid });
+        // Both rows are locked in one statement, ordered by uid, so two transfers between the same
+        // pair cannot deadlock and neither can read a balance the other is about to change.
+        const locked = await c.query(
+          `SELECT uid, points_balance, free_coins_remaining FROM wallet_accounts
+            WHERE uid IN ($1,$2) ORDER BY uid FOR UPDATE`,
+          [fromUid, toUid]
+        );
+        const senderRow = locked.rows.find((r) => r.uid === fromUid);
+        const balance = Number(senderRow?.points_balance || 0);
+        if (balance < amount) {
+          throw new CallEngineError('INSUFFICIENT_COINS', 'رصيد النقاط غير كافٍ للتحويل', 402, { balance, requested: amount });
+        }
+        const fundedFree = Math.min(Number(senderRow?.free_coins_remaining || 0), amount);
+        const outRes = await c.query(
+          `UPDATE wallet_accounts
+              SET points_balance = points_balance - $2,
+                  free_coins_remaining = free_coins_remaining - $3,
+                  updated_at = NOW()
+            WHERE uid = $1 RETURNING *`,
+          [fromUid, amount, fundedFree]
+        );
+        const inRes = await c.query(
+          `UPDATE wallet_accounts
+              SET points_balance = points_balance + $2,
+                  free_coins_remaining = free_coins_remaining + $3,
+                  updated_at = NOW()
+            WHERE uid = $1 RETURNING *`,
+          [toUid, amount, fundedFree]
+        );
+        const afterOut = this._mapWallet(outRes.rows[0]);
+        const afterIn = this._mapWallet(inRes.rows[0]);
+        const transferId = `agtx_${crypto.randomUUID()}`;
+        const nowMs = this.now();
+        await c.query(
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'AGENT_TRANSFER_OUT','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+          [crypto.randomUUID(), fromUid, -amount, afterOut.pointsBalance, `agent_transfer_out:${fromUid}:${key}`, transferId,
+            `تحويل عملات إلى حساب (+${amount} للمستلم)`, JSON.stringify({ transferId, toUid, freeCoins: fundedFree, note: trimmedNote }), this.now()]
+        );
+        await c.query(
+          `INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+           VALUES ($1,$2,'AGENT_TRANSFER_IN','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))`,
+          [crypto.randomUUID(), toUid, amount, afterIn.pointsBalance, `agent_transfer_in:${fromUid}:${key}`, transferId,
+            `عملات محوّلة من وكيل (+${amount} نقطة)`, JSON.stringify({ transferId, fromUid, freeCoins: fundedFree, note: trimmedNote }), this.now()]
+        );
+        const ins = await c.query(
+          `INSERT INTO agent_coin_transfers (id, from_uid, to_uid, coins, note, client_request_key, created_at)
+           VALUES ($1,$2,$3,$4,$5,$6, to_timestamp($7::double precision/1000))
+           RETURNING *`,
+          [transferId, fromUid, toUid, amount, trimmedNote, key, nowMs]
+        );
+        await c.query(
+          `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'AGENT_COINS_TRANSFERRED',$2,$3)`,
+          [fromUid, toUid, JSON.stringify({ transferId, coins: amount, freeCoins: fundedFree })]
+        );
+        return {
+          transfer: publicAgentTransfer({ id: ins.rows[0].id, fromUid, toUid, coins: amount, note: trimmedNote, createdAtMs: nowMs }),
+          duplicate: false,
+          senderWallet: afterOut
+        };
+      });
+    } catch (err) {
+      if (err && err.code === '23505') {
+        const again = await readTransfer((sql, params) => this.pool.query(sql, params));
+        if (again) return again;
+      }
+      throw err;
+    }
+  }
+
+  async transferAgentGift({ uid, grantId, recipientUid, idempotencyKey }) {
+    if (!this._agentRewardsEnabledSync()) {
+      throw new CallEngineError('FEATURE_DISABLED', 'ميزة الوكلاء متوقفة مؤقتاً (AGENT_REWARDS_ENABLED) حتى يشغّلها المالك.', 503, { feature: 'AGENT_REWARDS_ENABLED' });
+    }
+    const fromUid = String(uid || '').trim();
+    const toUid = String(recipientUid || '').trim();
+    const key = String(idempotencyKey || '').trim();
+    if (!key) throw new CallEngineError('IDEMPOTENCY_KEY_REQUIRED', 'طلب التحويل يحتاج مفتاح إعادة محاولة', 400);
+    if (!toUid) throw new CallEngineError('INVALID_RECIPIENT', 'مستلم الهدية مطلوب', 400);
+    if (toUid === fromUid) throw new CallEngineError('INVALID_RECIPIENT', 'لا يمكن إرسال الهدية إلى الحساب نفسه', 400);
+    return this._withTx(async (c) => {
+      const senderRes = await c.query(`SELECT uid, is_agent, deleted_at FROM users WHERE uid = $1`, [fromUid]);
+      if (senderRes.rowCount === 0 || senderRes.rows[0].deleted_at) {
+        throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+      }
+      if (senderRes.rows[0].is_agent !== true) {
+        throw new CallEngineError('AGENT_ONLY', 'هذه الميزة للحسابات الوكيلة فقط: عملات المستخدم تبقى داخل حسابه.', 403, { badge: null });
+      }
+      const replay = await c.query(
+        `SELECT * FROM agent_gift_grants WHERE agent_uid = $1 AND transfer_key = $2 LIMIT 1`,
+        [fromUid, key]
+      );
+      if (replay.rowCount > 0) {
+        const row = replay.rows[0];
+        if (row.transferred_to_uid !== toUid) {
+          throw new CallEngineError('IDEMPOTENCY_KEY_REUSED', 'مفتاح إعادة المحاولة استُخدم بتحويل مختلف', 409, { grantId: row.id });
+        }
+        return { grant: this._mapGiftGrant(row), duplicate: true };
+      }
+      const recipientRes = await c.query(`SELECT uid, deleted_at FROM users WHERE uid = $1`, [toUid]);
+      if (recipientRes.rowCount === 0 || recipientRes.rows[0].deleted_at) {
+        throw new CallEngineError('RECIPIENT_NOT_FOUND', 'المستلم غير موجود', 404);
+      }
+      const grantRes = await c.query(
+        `SELECT * FROM agent_gift_grants WHERE id = $1 AND agent_uid = $2 FOR UPDATE`,
+        [String(grantId || '').trim(), fromUid]
+      );
+      if (grantRes.rowCount === 0) {
+        throw new CallEngineError('GIFT_GRANT_NOT_FOUND', 'لا توجد هدية بهذا المعرّف في حسابك', 404);
+      }
+      const grant = grantRes.rows[0];
+      if (grant.status !== 'HELD') {
+        throw new CallEngineError('GIFT_GRANT_ALREADY_TRANSFERRED', 'هذه الهدية أُرسلت بالفعل', 409, { transferredToUid: grant.transferred_to_uid });
+      }
+      const upd = await c.query(
+        `UPDATE agent_gift_grants
+            SET status = 'TRANSFERRED', transferred_to_uid = $2, transferred_at = NOW(), transfer_key = $3
+          WHERE id = $1 AND status = 'HELD'
+          RETURNING *`,
+        [grant.id, toUid, key]
+      );
+      if (upd.rowCount === 0) {
+        throw new CallEngineError('GIFT_GRANT_ALREADY_TRANSFERRED', 'هذه الهدية أُرسلت بالفعل', 409);
+      }
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'AGENT_GIFT_TRANSFERRED',$2,$3)`,
+        [fromUid, toUid, JSON.stringify({ grantId: grant.id, giftId: grant.gift_id, issuanceId: grant.issuance_id })]
+      );
+      return { grant: this._mapGiftGrant(upd.rows[0]), duplicate: false };
+    });
+  }
+
+  async getAgentPayoutMethod(uid) {
+    if (!this._agentRewardsEnabledSync()) {
+      throw new CallEngineError('FEATURE_DISABLED', 'ميزة الوكلاء متوقفة مؤقتاً (AGENT_REWARDS_ENABLED) حتى يشغّلها المالك.', 503, { feature: 'AGENT_REWARDS_ENABLED' });
+    }
+    const res = await this.pool.query(`SELECT * FROM agent_payout_methods WHERE uid = $1`, [String(uid || '').trim()]);
+    if (res.rowCount === 0) return null;
+    const row = res.rows[0];
+    return {
+      uid: row.uid,
+      method: row.method,
+      label: row.label || '',
+      note: row.note || '',
+      setBy: row.set_by || '',
+      setAtMs: row.set_at ? new Date(row.set_at).getTime() : null
+    };
+  }
+
+  async setAgentPayoutMethod({ actorUid = '', uid, method, label = '', note = '', reason }) {
+    if (!this._agentRewardsEnabledSync()) {
+      throw new CallEngineError('FEATURE_DISABLED', 'ميزة الوكلاء متوقفة مؤقتاً (AGENT_REWARDS_ENABLED) حتى يشغّلها المالك.', 503, { feature: 'AGENT_REWARDS_ENABLED' });
+    }
+    const targetUid = String(uid || '').trim();
+    const normalized = normalizeAgentPayoutMethod(method);
+    if (!normalized) {
+      throw new CallEngineError('INVALID_PAYOUT_METHOD', 'طريقة السحب غير معروفة', 400, { allowed: AGENT_PAYOUT_METHODS });
+    }
+    const why = String(reason || '').trim();
+    if (!why) {
+      throw new CallEngineError('PAYOUT_METHOD_REASON_REQUIRED', 'سبب تحديد طريقة السحب مطلوب', 400);
+    }
+    const trimmedLabel = String(label || '').trim().slice(0, 120);
+    const trimmedNote = normalizeRewardNote(note);
+    return this._withTx(async (c) => {
+      const target = await c.query(`SELECT uid, is_agent, deleted_at FROM users WHERE uid = $1`, [targetUid]);
+      if (target.rowCount === 0 || target.rows[0].deleted_at) {
+        throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
+      }
+      if (target.rows[0].is_agent !== true) {
+        throw new CallEngineError('PAYOUT_METHOD_TARGET_NOT_AGENT', 'طريقة السحب تُسجّل لحساب وكيل فقط', 409);
+      }
+      const res = await c.query(
+        `INSERT INTO agent_payout_methods (uid, method, label, note, set_by, set_at)
+         VALUES ($1,$2,$3,$4,$5,NOW())
+         ON CONFLICT (uid) DO UPDATE
+           SET method = EXCLUDED.method, label = EXCLUDED.label, note = EXCLUDED.note,
+               set_by = EXCLUDED.set_by, set_at = NOW()
+         RETURNING *`,
+        [targetUid, normalized, trimmedLabel, trimmedNote, String(actorUid || '')]
+      );
+      await c.query(
+        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'AGENT_PAYOUT_METHOD_SET',$2,$3)`,
+        [String(actorUid || ''), targetUid, JSON.stringify({ method: normalized, hasLabel: trimmedLabel !== '', reason: why })]
+      );
+      const row = res.rows[0];
+      return {
+        uid: row.uid,
+        method: row.method,
+        label: row.label || '',
+        note: row.note || '',
+        setBy: row.set_by || '',
+        setAtMs: row.set_at ? new Date(row.set_at).getTime() : null
+      };
+    });
+  }
+
+  /** The program's view of one wallet, against Postgres. Null while the flag is off. */
+  async _agentRewardsViewTx(c, uid, user) {
+    if (!this._agentRewardsEnabledSync()) return null;
+    const held = await c.query(
+      `SELECT * FROM agent_gift_grants WHERE agent_uid = $1 AND status = 'HELD' ORDER BY created_at DESC LIMIT 20`,
+      [uid]
+    );
+    const heldCount = await c.query(
+      `SELECT COUNT(*)::int AS n FROM agent_gift_grants WHERE agent_uid = $1 AND status = 'HELD'`,
+      [uid]
+    );
+    const received = await c.query(
+      `SELECT * FROM agent_gift_grants WHERE transferred_to_uid = $1 AND status = 'TRANSFERRED' ORDER BY transferred_at DESC LIMIT 20`,
+      [uid]
+    );
+    const receivedCount = await c.query(
+      `SELECT COUNT(*)::int AS n FROM agent_gift_grants WHERE transferred_to_uid = $1 AND status = 'TRANSFERRED'`,
+      [uid]
+    );
+    return {
+      canTransfer: user.isAgent === true,
+      heldGiftCount: Number(heldCount.rows[0]?.n || 0),
+      heldGifts: held.rows.map((r) => publicGiftGrant(this._mapGiftGrant(r))),
+      receivedGiftCount: Number(receivedCount.rows[0]?.n || 0),
+      receivedGifts: received.rows.map((r) => publicGiftGrant(this._mapGiftGrant(r)))
+    };
+  }
+
   async getWalletSummary(uid, limit = 50) {
     return this._withTx(async (c) => {
       const { user, wallet } = await this._ensureUserTx(c, { uid });
@@ -9120,9 +10013,14 @@ export class PostgresLedgerStore {
       const availability = await this._earningsAvailabilityTx(c, uid, wallet);
       const config = await this._getEconomyConfigTx(c);
       const rate = Number(config.coinTransferCoinsPerUsd);
+      const badge = resolveAccountBadge(user, { enabled: this._agentRewardsEnabledSync() });
+      const agentRewards = await this._agentRewardsViewTx(c, uid, user);
       return {
         user,
         wallet,
+        ...(badge ? { badge } : {}),
+        // Absent while the program is off, so an old client sees exactly today's payload.
+        ...(agentRewards ? { agentRewards } : {}),
         // Absent, not false: an account without the switch gets no key at all.
         ...(user.coinTransferEnabled === true
           ? {

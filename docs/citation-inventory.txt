@@ -25,6 +25,16 @@
 1|1|docs/account-deletion.md|ea1519525146515c|7. `deleteFriendsForDeletedUser` (``) deletes both copies of a friendship, because one of them lives in the other person
 1|1|docs/account-deletion.md|ebe441800520142b|9. `anonymizeProfileForDeletedUser` (``) keeps the `users/{uid}` document as the referent every report, moderation recor
 2|2|docs/account-deletion.md|f136516e66d6c6cf|| 2 | `FirebaseAuth.currentUser.delete()` | `` | `RecentLoginRequired` → failure with "تتطلب سياسة الأمان إعادة تسجيل ال
+1|1|docs/AGENT_REWARDS.md|009e138061849045|`` Postgres) writes one `PLATFORM_REWARD` ledger entry and one `agent_reward_issuances` row the
+2|2|docs/AGENT_REWARDS.md|019b5f2c24651313|(``, ``) need it and the flag.
+2|2|docs/AGENT_REWARDS.md|1e1c39b7aeb5ebb9|(`` names both entry types, `` is the Postgres insert) writes `AGENT_TRANSFER_OUT` and
+1|1|docs/AGENT_REWARDS.md|2a9ee4e6911450c8|account. It rides on the public profile (`` memory,
+2|2|docs/AGENT_REWARDS.md|3e04ac00e3dead25|`transferAgentGift` (`` memory, `` Postgres) moves a held gift to another account and
+1|1|docs/AGENT_REWARDS.md|67bed836e28ad762|- **A reward is a mint with a reason.** `issueAgentReward` (`` memory,
+1|1|docs/AGENT_REWARDS.md|789a591af2f178b9|- **One flag, off by default.** `AGENT_REWARDS_ENABLED` (``) turns the
+1|1|docs/AGENT_REWARDS.md|9c33e3318f154770|`MINT_ENTRY_TYPES` (``), which is the supply arithmetic: the
+1|1|docs/AGENT_REWARDS.md|d1e7f319b68395c3|(``) is a money permission and super-admin only through the matrix:
+1|1|docs/AGENT_REWARDS.md|eef68ee2b31051f0|`` Postgres) and on the wallet summary, so a screen renders what the server says rather than
 1|1|docs/API_CHANGES.md|180f242655afa3b0|- **قبول صداقة مقبولة بالفعل:** الاستجابة `200 OK` بالشكل `{ "ok": true, "targetUid": "...", "duplicate": true, "status"
 2|1|docs/API_CHANGES.md|803adba71677fd0a|* `MODERATION_ADMIN`: مراجعة طلبات +18 والبلاغات وعينات الإشراف الآلي، إدارة `status`، والإيقاف الطارئ للبث. وقدرته على 
 3|3|docs/API_CHANGES.md|f1cefda8e1859aad|- **إعادة البدء لنفس المستقبل والمكالمة الأولى ما زالت `DIALING`:** الاستجابة `200 OK` بنفس شكل البدء الأول: `call.callI
