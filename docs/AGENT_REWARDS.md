@@ -65,7 +65,7 @@ The reward has a reason code, not an amount owed; the transfer has a recipient, 
   `AGENT_TRANSFER_IN` - two POINTS rows that net to zero, so the supply check sees no mint. The
   caller is read from the account row, never from the request: a normal account gets
   `403 AGENT_ONLY`, which is the whole of "a user's coins stay inside their own account".
-  `transferAgentGift` (`backend/src/ledgerStore.js:2815` memory, `backend/src/ledgerStore.js:2815` Postgres) moves a held gift to another account and
+  `transferAgentGift` (`backend/src/ledgerStore.js:2815` memory, `backend/src/ledgerStore.js:9540` Postgres) moves a held gift to another account and
   records it as `TRANSFERRED` with the account it went to.
 - **Free coins travel as free coins.** The transfer draws free-first, like a spend, and credits the
   recipient's free pool with what it took. Without that, an agent could move daily-bonus coins into an
