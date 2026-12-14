@@ -1,0 +1,23 @@
+-- 055: the per-agent payout method is retired.
+--
+-- The owner decided it on 14 December 2026, the same day it was built: there is no withdrawal in
+-- the app at all. An agent transfers coins to the admin account like any other user, and he settles
+-- the money with the agent himself, outside the app, because of Play. A row recording which route
+-- one agent was promised therefore describes nothing: the route is not the platform's to record, and
+-- the money never leaves through it.
+--
+-- What this does, and what it deliberately does not:
+--
+--   * agent_payout_methods: the rows are cleared. Nothing reads or writes the table any more - the
+--     admin route, both store methods, the code set and the audit action went with the decision.
+--   * The table itself is NOT dropped, for the reason 054 gives for payout_destinations: the deploy
+--     path is this migration set, so a drop is a one-way door. A rollback to the build before this
+--     one still carries the route, and against a dropped table that route answers 500 instead of
+--     the record it used to keep. The owner's decision does not need that door closed today.
+--   * audit_logs is left alone: append-only by trigger, and a row that names a method set in the
+--     past is history, not a live store.
+--
+-- Idempotent: a DELETE is a no-op the second time it runs, and this adds no structure at all. A
+-- deploy that has already applied it and one that never wrote a row both end in the same state.
+
+DELETE FROM agent_payout_methods;

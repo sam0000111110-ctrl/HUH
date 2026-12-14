@@ -117,19 +117,6 @@ test('paying an agent is a super-admin route: a finance operator cannot mint coi
     const body = await issued.json();
     assert.equal(body.issuance.coins, 100);
     assert.equal(body.issuance.reasonCode, 'STREAM');
-
-    const payoutMethod = await fetch(`${base}/api/admin/users/agent_1/payout-method`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer super_tok' },
-      body: JSON.stringify({ method: 'BANK_TRANSFER', label: 'CIB', reason: 'the agent asked for the bank' })
-    });
-    assert.equal(payoutMethod.status, 200);
-    assert.equal((await payoutMethod.json()).method, 'BANK_TRANSFER');
-
-    const readBack = await fetch(`${base}/api/admin/users/agent_1/payout-method`, {
-      headers: { Authorization: 'Bearer super_tok' }
-    });
-    assert.equal((await readBack.json()).payoutMethod.method, 'BANK_TRANSFER');
   } finally {
     await new Promise((r) => server.close(r));
   }

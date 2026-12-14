@@ -1,11 +1,11 @@
-// The agent program: a badge, platform-issued rewards, an agent-only transfer, and the payout
-// method an operator records for one agent.
+// The agent program: a badge, platform-issued rewards, and an agent-only transfer. There is no
+// withdrawal in the app: an agent transfers coins to the admin account like any other user, and he
+// settles the money with the agent himself, outside the app.
 //
 // Sam's model, given on 14 December 2026 (WhatsApp, quoted in full in docs/AGENT_REWARDS.md): an
 // agent earns coins and gifts from the platform as pay for work - streams, activities, invitations,
 // other tasks - or buys them like any user; the agent may pass them to other accounts; a normal
-// user may not, because a user's coins stay inside their own account; he pays agents out himself,
-// manually, and sets each agent's withdrawal method per agent.
+// user may not, because a user's coins stay inside their own account.
 //
 // The line this file exists to keep: nothing here sells anything. There is no price, no purchase,
 // and no seller field on a transfer. An agent distributes what it holds; the platform does not run
@@ -39,21 +39,6 @@ export const MAX_TRANSFER_COINS = 1_000_000;
 
 /** One gift issuance is a handful of gifts, not a warehouse. */
 export const MAX_REWARD_GIFTS = 100;
-
-/**
- * How an operator pays one agent, recorded per agent.
- *
- * A closed set, because the field is a label the panel and the runbook both read: "bank transfer",
- * "cash to a wallet", "InstaPay", "something else, described in the note". The money leaves through
- * the manual payout that already exists; this row only says which route this agent was promised.
- */
-export const AGENT_PAYOUT_METHODS = Object.freeze(['BANK_TRANSFER', 'WALLET_CASH', 'INSTAPAY', 'OTHER']);
-
-/** The method code, or null when the value is not one of the four. */
-export function normalizeAgentPayoutMethod(raw) {
-  const value = String(raw ?? '').trim().toUpperCase();
-  return AGENT_PAYOUT_METHODS.includes(value) ? value : null;
-}
 
 /** The badge other screens read. A kind, never a display string the client has to match on. */
 export const ACCOUNT_BADGE = Object.freeze({ AGENT: 'AGENT' });

@@ -265,39 +265,13 @@ test('the wallet view answers what an agent holds and what it received', async (
   assert.equal(view.heldGifts[0].giftId, 'gift_crown');
 });
 
-test('the payout method is recorded for an agent and refused for an account that is not one', async () => {
-  let written = null;
-  const { store } = storeWith([
-    ['FROM users WHERE uid = $1', () => ({ rowCount: 1, rows: [userRow()] })],
-    ['INSERT INTO agent_payout_methods', (params) => {
-      written = params;
-      return { rowCount: 1, rows: [{ uid: params[0], method: params[1], label: params[2], note: params[3], set_by: params[4], set_at: new Date(NOW).toISOString() }] };
-    }]
-  ]);
-  const set = await store.setAgentPayoutMethod({ actorUid: 'admin_a', uid: 'agent_1', method: 'wallet_cash', label: 'Vodafone', reason: 'asked' });
-  assert.equal(set.method, 'WALLET_CASH');
-  assert.equal(written[1], 'WALLET_CASH');
-
-  const notAgent = storeWith([['FROM users WHERE uid = $1', () => ({ rowCount: 1, rows: [userRow({ is_agent: false })] })]]).store;
-  await assert.rejects(
-    () => notAgent.setAgentPayoutMethod({ actorUid: 'admin_a', uid: 'agent_1', method: 'BANK_TRANSFER', reason: 'asked' }),
-    (err) => err.code === 'PAYOUT_METHOD_TARGET_NOT_AGENT' && err.statusCode === 409
-  );
-  await assert.rejects(
-    () => notAgent.setAgentPayoutMethod({ actorUid: 'admin_a', uid: 'agent_1', method: 'PAYPAL', reason: 'asked' }),
-    (err) => err.code === 'INVALID_PAYOUT_METHOD'
-  );
-});
-
 test('with the flag off every Postgres entry point refuses before it reads a row', async () => {
   const pool = scriptedPool([]);
   const store = new PostgresLedgerStore({ pool, env: { NODE_ENV: 'test', BANK_ENCRYPTION_KEY: 'k'.repeat(32) }, nowProvider: () => NOW });
   for (const call of [
     () => store.issueAgentReward({ actorUid: 'a', uid: 'agent_1', coins: 1, reasonCode: 'STREAM', idempotencyKey: 'k' }),
     () => store.transferAgentCoins({ uid: 'agent_1', recipientUid: 'user_1', coins: 1, idempotencyKey: 'k' }),
-    () => store.transferAgentGift({ uid: 'agent_1', grantId: 'agg_1', recipientUid: 'user_1', idempotencyKey: 'k' }),
-    () => store.setAgentPayoutMethod({ actorUid: 'a', uid: 'agent_1', method: 'BANK_TRANSFER', reason: 'x' }),
-    () => store.getAgentPayoutMethod('agent_1')
+    () => store.transferAgentGift({ uid: 'agent_1', grantId: 'agg_1', recipientUid: 'user_1', idempotencyKey: 'k' })
   ]) {
     await assert.rejects(call, (err) => err.code === 'FEATURE_DISABLED' && err.statusCode === 503);
   }

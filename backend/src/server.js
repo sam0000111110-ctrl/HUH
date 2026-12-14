@@ -183,9 +183,9 @@ export function resolveFeatureFlags(env = process.env) {
     // Paid in-chat video. Off, and closed even when on until PAID_VIDEO_MIN_PRICE_COINS is set.
     paidVideoEnabled: parseBoolFlag(env.PAID_VIDEO_ENABLED, false),
     agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
-    // The agent program: the badge, platform rewards, an agent-only transfer and the per-agent
-    // payout method. Off until Sam turns it on, and off is today's behaviour - no badge, no mint,
-    // no transfer, and the routes answer 503 rather than half-working.
+    // The agent program: the badge, platform rewards and an agent-only transfer. Off until Sam
+    // turns it on, and off is today's behaviour - no badge, no mint, no transfer, and the routes
+    // answer 503 rather than half-working.
     agentRewardsEnabled: parseBoolFlag(env.AGENT_REWARDS_ENABLED, false),
     // The app keeps a failed write on disk and replays it later. Off by default.
     offlineWriteQueue: parseBoolFlag(env.OFFLINE_WRITE_QUEUE_ENABLED, false),
@@ -3735,38 +3735,6 @@ export function createCallServer({
             reasonCode: result.issuance ? result.issuance.reasonCode : null
           });
           return sendJson(res, result.duplicate ? 200 : 201, result);
-        }
-
-        // How one agent is paid, recorded per agent. The money still leaves through the manual
-        // payout that already exists; this is the route an operator promised this agent.
-        const agentPayoutMethodMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/payout-method$/);
-        if (agentPayoutMethodMatch && (method === 'GET' || method === 'POST')) {
-          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.AGENT_REWARDS_ADMIN);
-          assertFeatureEnabled(featureFlags.agentRewardsEnabled, 'AGENT_REWARDS_ENABLED', 'مكافآت الوكلاء');
-          const methodTargetUid = decodeURIComponent(agentPayoutMethodMatch[1]);
-          if (method === 'GET') {
-            return sendJson(res, 200, {
-              uid: methodTargetUid,
-              payoutMethod: await activeLedger.getAgentPayoutMethod(methodTargetUid)
-            });
-          }
-          const body = await readJsonBody(req);
-          // The route records which way this agent is paid, and nothing about where the money
-          // lands: a free-text label here is where a wallet number or an account nickname used to
-          // go, and the platform holds no bank detail. A body that carries one is ignored.
-          const result = await activeLedger.setAgentPayoutMethod({
-            actorUid: user.uid,
-            uid: methodTargetUid,
-            method: body.method,
-            reason: body.reason
-          });
-          logger.warn('security_event', {
-            event: 'AGENT_PAYOUT_METHOD_SET',
-            actorUid: user.uid,
-            targetUid: methodTargetUid,
-            method: result.method
-          });
-          return sendJson(res, 200, result);
         }
 
         // The identity line under a ban (H48). An operator acts on a uid they typed, and a uid

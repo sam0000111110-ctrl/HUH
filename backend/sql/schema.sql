@@ -257,12 +257,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS agent_coin_transfers_client_key
 CREATE INDEX IF NOT EXISTS agent_coin_transfers_to_uid
   ON agent_coin_transfers (to_uid, created_at DESC);
 
+-- Retired. Migration 054 emptied the label and note (a wallet route in this market is a phone
+-- number, so free text there was an account identifier with a friendlier name), and 055 cleared the
+-- rows: the owner's decision on 14 December 2026 is that the app has no withdrawal at all, an agent
+-- transfers coins to the admin account like any other user, and he settles the money outside the
+-- app. Nothing reads or writes this table. It stays because a drop is a one-way door on a rollback,
+-- the same reason 054 kept payout_destinations.
 CREATE TABLE IF NOT EXISTS agent_payout_methods (
     uid TEXT PRIMARY KEY REFERENCES users(uid) ON DELETE CASCADE,
     method TEXT NOT NULL CHECK (method IN ('BANK_TRANSFER', 'WALLET_CASH', 'INSTAPAY', 'OTHER')),
-    -- Emptied by migration 054 and never written again. A wallet route in this market is a phone
-    -- number, so a free-text label here was an account identifier with a friendlier name. The row
-    -- keeps the method and the reason an operator set it; where the money goes is not on it.
     label TEXT NOT NULL DEFAULT '',
     note TEXT NOT NULL DEFAULT '',
     set_by TEXT NOT NULL DEFAULT '',
