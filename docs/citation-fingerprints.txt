@@ -189,8 +189,8 @@ docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/walle
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/server.js:194|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/server.js:3360|66f969f3e855484c|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
 docs/legal/data-safety-answer-sheet.md|1dc0f5d70db364e1|app/src/main/java/com/example/ui/screens/LoginScreen.kt:466|0ce30d6f1f6112ed|.signInWithCredential(GoogleAuthProvider.getCredential(token, null))
-docs/legal/data-safety-answer-sheet.md|30c5057741dadc59|app/build.gradle.kts:364|3a8fe4e87206d25c|// implementation(libs.play.services.location)
-docs/legal/data-safety-answer-sheet.md|30c5057741dadc59|app/src/main/AndroidManifest.xml:5-16|627fc333c808ff1f|<uses-permission android:name="android.permission.INTERNET" />
+docs/legal/data-safety-answer-sheet.md|2297aa553081621c|app/build.gradle.kts:364|3a8fe4e87206d25c|// implementation(libs.play.services.location)
+docs/legal/data-safety-answer-sheet.md|2297aa553081621c|app/src/main/AndroidManifest.xml:5-16|627fc333c808ff1f|<uses-permission android:name="android.permission.INTERNET" />
 docs/legal/data-safety-answer-sheet.md|6830044e1efc67fe|backend/src/livekitJwt.js:17|3fe6aaab28084dbb|export function signHs256Jwt(payload, apiSecret) {
 docs/legal/data-safety-answer-sheet.md|7666d4e7c3354da0|app/src/main/java/com/example/data/repository/AyerRepository.kt:1432-1456|9f0289f90fe60c6e|
 docs/legal/data-safety-answer-sheet.md|7fc8d81c071e64d1|app/src/main/java/com/example/ui/AyerViewModel.kt:1409|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
@@ -223,6 +223,7 @@ docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/routes/wallet.js:350|d
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/server.js:2628|39f01372940c292c|if (method === 'POST' && pathname === '/api/match/join') {
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/server.js:3144|c1f01f35c6c864db|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
 docs/legal/evidence-notes.md|133d9f398fc33f30|deploy/backup.sh:21|deb7625f5ecd22a5|KEEP_DAYS="${HUH_BACKUP_KEEP_DAYS:-14}"
+docs/legal/evidence-notes.md|13625ea07c362694|backend/src/ledgerStore.js:795|08c914c57186ddd0|const AGENCY_INVITE_TTL_DAYS = 14;
 docs/legal/evidence-notes.md|1d0e94e0848a8545|app/src/main/java/com/example/ai/AiTranslationService.kt:79|988108a6bb4b00a7|Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
 docs/legal/evidence-notes.md|24968ad7f1003bac|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:844-857|0011a7725ef747f0|if (fs == null || authUid == null || myUid.isBlank() || friendUid.isBlank() || authUid != myUid) {
 docs/legal/evidence-notes.md|24968ad7f1003bac|app/src/main/java/com/example/util/StorageMediaHelper.kt:70|d16222d7f8a027b6|return "private_chats/${chatId.trim()}/${uid.trim()}/${messageId.trim()}.$safeExt"
@@ -238,6 +239,9 @@ docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/profileAnonymize.js:24
 docs/legal/evidence-notes.md|2b70277879a0f3ef|app/src/main/java/com/example/util/StreamModerationSampler.kt:37|68ff83580d9150a3|private val intervalMs: Long = 45_000L,
 docs/legal/evidence-notes.md|2b70277879a0f3ef|backend/src/server.js:2308|3236a154cd8abf32|if (method === 'POST' && pathname === '/api/moderation/samples') {
 docs/legal/evidence-notes.md|2c3fecbacf2bb03e|app/src/main/AndroidManifest.xml:22|9271850a78dbe5bc|android:allowBackup="false"
+docs/legal/evidence-notes.md|2dd7e3a64c783ce0|backend/src/ledgerStore.js:13297|d9f7aacf5691c12e|async deleteUserAccount({ uid }) {
+docs/legal/evidence-notes.md|2dd7e3a64c783ce0|backend/src/ledgerStore.js:13311|0e28f1657fb991c9|`UPDATE agency_invites SET state = 'CANCELLED', decided_at = NOW()
+docs/legal/evidence-notes.md|2dd7e3a64c783ce0|backend/src/ledgerStore.js:13318|22cd561100136c0e|`UPDATE agency_invites
 docs/legal/evidence-notes.md|2f7c2a3d1e9bfa7d|backend/migrations/003_wp3_pg_parity_ledger_immutability_and_calls.sql:37-45|d1e22bd493e50c61|RETURNS TRIGGER AS $$
 docs/legal/evidence-notes.md|36ee09e35fbac22c|backend/migrations/002_wp2_wp1_economy_and_holds.sql:33|95cc1664ef03f791|CREATE TABLE IF NOT EXISTS daily_device_claims (
 docs/legal/evidence-notes.md|36ee09e35fbac22c|backend/src/ledgerStore.js:3520|b22c88f885fbfa02|async claimDailyBonus({ uid, deviceId = null }) {
@@ -249,7 +253,17 @@ docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|backend/src/server.js:223|9ea2a0a6
 docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/boost.js:6|251d597f3e7c4ae6|export const BOOST_PRICE_COINS = 100;
 docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/boost.js:7|21c630f7d711fa43|export const BOOST_DURATION_MS = 24 * 60 * 60 * 1000;
 docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/routes/wallet.js:368|8b947b19e359b2fc|error: 'BOOST_ALREADY_ACTIVE',
+docs/legal/evidence-notes.md|4bc1ca33b13c94ad|backend/migrations/052_agency_invite_contact_retention.sql:19|ece68524e3d9608b|ALTER TABLE agency_invites ADD COLUMN IF NOT EXISTS contact_cleared_at TIMESTAMPTZ;
+docs/legal/evidence-notes.md|4bc1ca33b13c94ad|backend/migrations/052_agency_invite_contact_retention.sql:23|dd5c31d1e238cddb|ALTER TABLE agency_invites ADD COLUMN IF NOT EXISTS invitee_contact_hash TEXT;
+docs/legal/evidence-notes.md|4bc1ca33b13c94ad|backend/src/ledgerStore.js:12482|1804d4aa15f2c4fe|async clearDecidedInviteContacts({ olderThanMs = 0 } = {}) {
+docs/legal/evidence-notes.md|4bc1ca33b13c94ad|backend/src/retentionPurge.js:338|beda2c5f63560314|async function purgeInviteContacts({ query, config, now, summary }) {
+docs/legal/evidence-notes.md|4bc1ca33b13c94ad|backend/src/retentionPurge.js:62|a644408208824718|agencyInviteContactDays: 30,
 docs/legal/evidence-notes.md|529b9a53febbcd8c|app/build.gradle.kts:306-385|ddb059eb7d92927a|dependencies {
+docs/legal/evidence-notes.md|52e8dd56ed5ff4df|backend/migrations/051_agency_invites.sql:18|a79b0a1ffd4a88ea|CREATE TABLE IF NOT EXISTS agency_invites (
+docs/legal/evidence-notes.md|52e8dd56ed5ff4df|backend/migrations/051_agency_invites.sql:24|944884b8f87d004f|invitee_phone TEXT NOT NULL DEFAULT '',
+docs/legal/evidence-notes.md|52e8dd56ed5ff4df|backend/migrations/051_agency_invites.sql:25|4e1af615ef5081ed|invitee_email TEXT NOT NULL DEFAULT '',
+docs/legal/evidence-notes.md|52e8dd56ed5ff4df|backend/src/ledgerStore.js:12307|2725d461e2c2575b|async createSubAgentInvite({ agentUid, inviteePhone = '', inviteeEmail = '', commissionPercent = nul
+docs/legal/evidence-notes.md|52e8dd56ed5ff4df|backend/src/ledgerStore.js:12361|08533dfdf117b4b3|`INSERT INTO agency_invites
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/accountDocuments.js:16|55af2883999763b2|export const ACCOUNT_SCOPED_SUBCOLLECTIONS = Object.freeze([
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/contentRetention.js:34|67018035508207d1|const OWNED_COLLECTIONS = [
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/friendCleanup.js:12|8196a304af2dc0c8|export async function deleteFriendsForDeletedUser({ adminBridge, uid } = {}) {
@@ -382,6 +396,9 @@ docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:1947-1948|66
 docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:228|6eb1dbc166d56b1e|'/api/payouts/request',
 docs/legal/evidence-notes.md|f8c3cd095fe479e8|backend/src/retentionPurge.js:57|1fd668d18abbc8be|streamRecordMonths: 12,
 docs/legal/evidence-notes.md|f8c3cd095fe479e8|backend/src/retentionPurge.js:65|04a3d813e64b8215|enabled: false,
+docs/legal/evidence-notes.md|fd8b15434fa66def|backend/src/ledgerStore.js:12406|72cf105640fa2626|async listMySubAgentInvites({ uid }) {
+docs/legal/evidence-notes.md|fd8b15434fa66def|backend/src/pushService.js:419|ff5b42a44223f05a|async notifyAgencyInvite({ inviteId, recipientUid, inviterName = '', commissionPercent = null } = {}
+docs/legal/evidence-notes.md|fd8b15434fa66def|backend/src/server.js:838|3d069f426a10d856|const deliverAgencyInvite = async ({ ledger, invite, inviterName = '' } = {}) => {
 docs/legal/evidence-notes.md|fdf699bb3648534e|backend/src/ledgerStore.js:10726|8d867337f836af04|const parentUid = agMemRes.rows[0]?.parent_agent_uid || null;
 docs/legal/evidence-notes.md|fdf699bb3648534e|backend/src/ledgerStore.js:10835|6b6552e5dabed636|giftId: catalogGift.giftId,
 docs/legal/evidence-notes.md|fdf699bb3648534e|backend/src/ledgerStore.js:10982|4c88972570f21db2|async submitAgeVerification({ uid, displayName = '', email = '', dob, acceptedTermsAt, acceptedPriva

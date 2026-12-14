@@ -45,6 +45,8 @@ Columns match the form's questions in the order it asks them.
 | Personal info | Email address | Yes | No | No | Required | Account management, App functionality |
 | Personal info | User IDs | Yes | No | No | Required | App functionality, Account management |
 | Personal info | Phone number | Yes | No | No | Optional | Account management |
+| Personal info | Phone number (of a person you invite to your agency, not your own) | **Only when the agency program is on** (it ships off) | No | No | Optional | Account management |
+| Personal info | Email address (of a person you invite to your agency, not your own) | **Only when the agency program is on** (it ships off) | No | No | Optional | Account management |
 | Personal info | Other info (date of birth, country) | Yes | No | No | Required (country is an optional field) | Account management, Fraud prevention, security and compliance |
 | Financial info | Purchase history | Yes | No | No | Optional | App functionality, Account management |
 | Financial info | User payment info | **No** while withdrawals are off | n/a | n/a | n/a | see section 4 |
@@ -63,6 +65,7 @@ What each row is, in the app:
 
 - **Name, email, user ID**: from Google sign-in. The name and profile photo are on the readable profile; email and date of birth are kept in a private document only the account and administrators can read.
 - **Phone number**: typed by the user in the profile, optional, stored on our server, cleared when the account is deleted, never shown on the public profile.
+- **Invited agent contact**: with the agency program on, a manager types one person's phone number or email address to invite them to the agency. It leaves the manager's device and is stored on our server in the invitation record, which is the only place it lives: it is used to address the invitation and to match it to the account that signs up with that contact, and it is not shown to anyone else. It is erased 30 days after the invitation is accepted, declined, cancelled or expires, and what stays is a hash of the contact, not the contact. The person is not sent an SMS or an email; if they already have a HUH account with that verified contact, the invitation reaches them as an app notification. The form's two rows above carry the same answer, because an invitation uses one or the other.
 - **Other info**: date of birth and the 18+ declaration (required to use the app), and country (an optional profile field). A gender control exists in the app behind `GENDER_FIELD_ENABLED` (default off, section 8), and the write path exists with it, so while the flag is off nothing is written and the column stays empty; the field is read from `users/{uid}` and `users.gender` and sent as `userGender` in a match request when present (`app/src/main/java/com/example/ui/AyerViewModel.kt:1409`). This row names date of birth and country while the flag is off; if the flag is turned on, a record holds a gender and the row gains it.
 - **Purchase history**: coins bought through Google Play, gifts, spends, refunds, and the ledger behind them.
 - **Other in-app messages**: private chat text, stream chat, message text sent to Google Gemini for translation when the user asks for it or while automatic translation is on (on by default in match chats, switchable).
@@ -94,7 +97,7 @@ Every feature below ships off, and the answers above assume they stay off for th
 | Paid video (`PAID_VIDEO_ENABLED`) | off | as above |
 | Daily missions (`MISSION_REWARDS_ENABLED`) | off | no change to data types |
 | VIP subscription (`SUBSCRIPTIONS_ENABLED`) | off | Purchase history gains a subscription; no new type |
-| Agencies (`AGENCIES_ENABLED`) | off | no change to data types |
+| Agencies (`AGENCIES_ENABLED`) | off | **Two data types are added when it is on, both about a person who is not the user**: Personal info → Phone number and Personal info → Email address. An agency manager types one of them to invite someone, and it is stored on our server in the invitation record until the invitation is decided, then erased 30 days later. Enter both as Optional, Account management, not shared. Nothing else in the form changes |
 | Chat-image scanning (built and wired, behind a switch that ships off) | off | Photos gains a processor transfer like the stream frames, and the same Shared question applies: Conditional until that provider's terms are read. The switch is `CHAT_MEDIA_MODERATION_ENABLED`, default false (`backend/src/server.js:194`), and the route it gates is `POST /api/chat/media-verify` (`:3360`). It scores an image and never a video: with the switch on a paid video cannot be bought (`PAID_VIDEO_NOT_MODERATED`, `backend/src/routes/wallet.js:548`), so no video is collected for scoring |
 
 ## 5. Where the code cannot settle the answer
@@ -110,7 +113,7 @@ These are open questions, not guesses. Each one changes an answer above if it go
 
 ## 6. Do not declare
 
-Precise or approximate location (no location permission in `app/src/main/AndroidManifest.xml:5-16` and no geolocation code; the SDK is still commented out at `app/build.gradle.kts:364`), contacts, SMS or MMS, calendar, health and fitness, files and documents, web browsing history, installed apps, advertising ID, ID documents or selfies, and bank details: the app and its backend do not collect or store them, whatever the state of the withdrawals switch.
+Precise or approximate location (no location permission in `app/src/main/AndroidManifest.xml:5-16` and no geolocation code; the SDK is still commented out at `app/build.gradle.kts:364`), contacts (we never read the address book; the one phone number or email an agency manager types to invite a person is declared in section 2), SMS or MMS, calendar, health and fitness, files and documents, web browsing history, installed apps, advertising ID, ID documents or selfies, and bank details: the app and its backend do not collect or store them, whatever the state of the withdrawals switch.
 
 ## 7. The rest of App content
 
