@@ -437,6 +437,10 @@ fun UserProfileScreen(
     val boostPriceCoins by viewModel.boostPriceCoins.collectAsStateWithLifecycle()
     val myBadgeStatus by viewModel.myBadgeStatus.collectAsStateWithLifecycle()
     val myAgentBadge by viewModel.myAgentBadge.collectAsStateWithLifecycle()
+    val agentRewards by viewModel.agentRewards.collectAsStateWithLifecycle()
+    val agentFreeCoins by viewModel.freeCoinsRemaining.collectAsStateWithLifecycle()
+    val agentFriends by viewModel.friendsList.collectAsStateWithLifecycle()
+    var showAgentTransfer by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshMyBadgeStatus()
@@ -640,6 +644,18 @@ fun UserProfileScreen(
                         onReportUserClick = {
                             showReportUserBottomSheet = true
                         }
+                    )
+                }
+            }
+
+            // The agent program's own surface: reachable only for an account the server calls an
+            // agent, and only while it says this account may pass things on. Nothing here prices a
+            // coin or a gift; the agent distributes what it holds.
+            if (com.example.ui.components.AgentBadge.visibleFor(myAgentBadge) && agentRewards?.canTransfer == true) {
+                item {
+                    AgentTransferEntryCard(
+                        onClick = { showAgentTransfer = true },
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
             }
@@ -1411,6 +1427,21 @@ fun UserProfileScreen(
         // H153: no onSave. The dialog used to report "published" for text nothing stored.
         CreateNewHighlightDialog(
             onDismiss = { showNewHighlightDialog = false }
+        )
+    }
+
+    // The agent transfer sheet. It is only reachable from the card above, which is itself only
+    // rendered for an account the server calls an agent.
+    if (showAgentTransfer) {
+        AgentTransferSheet(
+            viewModel = viewModel,
+            wallet = AgentTransferWallet(
+                balanceCoins = userProfile.pointsBalance,
+                freeCoinsRemaining = agentFreeCoins,
+                heldGifts = agentRewards?.heldGifts.orEmpty()
+            ),
+            friends = agentFriends,
+            onDismiss = { showAgentTransfer = false }
         )
     }
 }

@@ -27,16 +27,16 @@ only test call sites counts as having no reader.
 
 | Flag | Read in production at | What it changes |
 | --- | --- | --- |
-| `graceHangup` | `backend/src/server.js:1147,1071`; `AyerViewModel.kt:2724,2741` | A transient peer or room loss waits instead of ending the call |
+| `graceHangup` | `backend/src/server.js:1147,1071`; `AyerViewModel.kt:2727,2741` | A transient peer or room loss waits instead of ending the call |
 | `incomingCallUi` | `backend/src/server.js:767`; `CallReliabilityRuntime.kt:39` | Answer/decline notification, ring ack and push retries |
 | `telemetry` | `backend/src/callTelemetry.js:186`; `CallTelemetry.kt:38` | Per-call timeline and quality samples |
 | `stateMachine` | `backend/src/callStateMachine.js:81-84` | Server-authoritative call state, zombie sweep, rejoin window |
 | `fastDeathDetection` | `CallLiveKitEngine.kt:290`; `CallMediaHealth.kt:93` | Heartbeat and packet-stall detection |
 | `recoveryLadder` | `CallLiveKitEngine.kt` (Reconnecting branch), `CallReconnectController.kt`, `CallReconnectSource.kt` | Acts on the staged plan instead of only logging it: at the rebuild and rejoin stages it asks the server for a fresh token (`POST /api/calls/:id/reconnect-token`) and rejoins the same room, bounded by `maxAttempts` and the breaker, and ends the call with `RECOVERY_EXHAUSTED` when the stages run out. Off: the runtime logs and no rejoin is attempted |
 | `networkChangeTrigger` | `CallLiveKitEngine.kt:286-287` (`CallNetworkWatcher.start`); `CallNetworkWatcher.kt:43` | A network change starts recovery immediately |
-| `honestConnected` | `AyerViewModel.kt:2812` | "Connected" only once media is confirmed both ways |
-| `startupSpeed` | `backend/src/callPrewarm.js:25`; `CallPrewarm` in `AyerViewModel.kt:2693`, `AyerFirebaseMessagingService.kt:84` | Pre-warmed token; callee prepares on ring |
-| `interruptions` | `AyerViewModel.kt:2905` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
+| `honestConnected` | `AyerViewModel.kt:2815` | "Connected" only once media is confirmed both ways |
+| `startupSpeed` | `backend/src/callPrewarm.js:25`; `CallPrewarm` in `AyerViewModel.kt:2696`, `AyerFirebaseMessagingService.kt:84` | Pre-warmed token; callee prepares on ring |
+| `interruptions` | `AyerViewModel.kt:2908` | GSM call, headset unplug and mic loss mute or pause instead of ending the call |
 | `admissionControl` | `backend/src/server.js:722` | Refuses a NEW call with 503 once the concurrent cap is reached |
 | `streamHostGrace` | `backend/src/server.js` (`setStreamHostGrace`), `realtimeEngine.js` webhook branch and `sweepPendingHostLeave` | A host's leave from a live room is recorded instead of ending the broadcast; the 15 s sweeper ends it only after `streamHostGraceMs`. Off: the leave ends the stream immediately |
 | `streamTokenRefresh` | `backend/src/server.js` (`setStreamTokenRefresh`, `POST /api/streams/:id/token`), `realtimeEngine.js` `refreshStreamToken` | A fresh LiveKit token for the host or a counted viewer of a live room, for broadcasts longer than the one hour a participant token lasts. Off: the route is absent and the engine mints nothing |

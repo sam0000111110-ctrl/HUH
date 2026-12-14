@@ -202,7 +202,95 @@ data class WalletSummaryResponseDto(
      * invitee learns they were invited without opening a screen they have no reason to know about yet.
      * Empty on a server build that predates invites, and empty when nothing is pending.
      */
-    val pendingAgencyInvites: List<AgencyInviteDto> = emptyList()
+    val pendingAgencyInvites: List<AgencyInviteDto> = emptyList(),
+    /**
+     * The badge the server publishes for this account, or null. It is absent while the agent program
+     * is off, which is why "no badge" and "not read yet" are the same answer here.
+     */
+    val badge: AccountBadgeDto? = null,
+    /**
+     * What this account may pass on, and what it holds. Null on a server build that predates the
+     * program; the transfer screen is unreachable without it.
+     */
+    val agentRewards: AgentRewardsDto? = null
+)
+
+/**
+ * A gift the platform gave an agent, and what became of it.
+ *
+ * `status` is HELD until the agent passes it on, then TRANSFERRED. `coinsValue` is the catalog value
+ * at issue time: what the gift is worth in the app, not a price anyone pays for it.
+ */
+@Keep
+@JsonClass(generateAdapter = true)
+data class AgentGiftGrantDto(
+    val id: String = "",
+    // Null when the issuance carried coins and no catalog gift.
+    val giftId: String? = null,
+    val giftName: String = "",
+    val coinsValue: Int = 0,
+    val status: String = "",
+    val receivedFromUid: String? = null,
+    val transferredToUid: String? = null,
+    val createdAtMs: Long = 0,
+    // Null while the grant is still held.
+    val transferredAtMs: Long? = null
+)
+
+/** What the wallet says about the agent program: whether this account may pass things on, and what it holds. */
+@Keep
+@JsonClass(generateAdapter = true)
+data class AgentRewardsDto(
+    val canTransfer: Boolean = false,
+    val heldGiftCount: Int = 0,
+    val heldGifts: List<AgentGiftGrantDto> = emptyList(),
+    val receivedGiftCount: Int = 0,
+    val receivedGifts: List<AgentGiftGrantDto> = emptyList()
+)
+
+/** One agent-to-account coin move, as the server recorded it. No price, no seller. */
+@Keep
+@JsonClass(generateAdapter = true)
+data class AgentCoinTransferDto(
+    val id: String = "",
+    val fromUid: String = "",
+    val toUid: String = "",
+    val coins: Int = 0,
+    // Null when the sender left the note out.
+    val note: String? = null,
+    val createdAtMs: Long = 0
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class AgentTransferRequestDto(
+    val recipientUid: String = "",
+    val coins: Int = 0,
+    val note: String? = null,
+    // One key per tap, like the payout request: a resend of this tap reuses it.
+    val idempotencyKey: String = ""
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class AgentGiftTransferRequestDto(
+    val grantId: String = "",
+    val recipientUid: String = "",
+    val idempotencyKey: String = ""
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class AgentTransferResponseDto(
+    val transfer: AgentCoinTransferDto? = null,
+    val duplicate: Boolean = false
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class AgentGiftTransferResponseDto(
+    val grant: AgentGiftGrantDto? = null,
+    val duplicate: Boolean = false
 )
 
 @Keep
@@ -1194,6 +1282,25 @@ interface BackendPlatformApi {
         @Header("Authorization") bearerToken: String,
         @Body body: AuthSyncRequestDto
     ): Response<WalletSummaryResponseDto>
+
+    /**
+     * Passing coins to another account. Agents only: the server refuses every other account with
+     * AGENT_ONLY, and there is no price on this call - it is not a purchase.
+     */
+    @POST("api/agent/transfer")
+    suspend fun transferAgentCoins(
+        @Header("Authorization") bearerToken: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: AgentTransferRequestDto
+    ): Response<AgentTransferResponseDto>
+
+    /** Passing on a gift the platform gave this account. Same account rule as the coins above. */
+    @POST("api/agent/gift-transfer")
+    suspend fun transferAgentGift(
+        @Header("Authorization") bearerToken: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: AgentGiftTransferRequestDto
+    ): Response<AgentGiftTransferResponseDto>
 
     @GET("api/wallet/summary")
     suspend fun getWalletSummary(
