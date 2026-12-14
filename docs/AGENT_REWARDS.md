@@ -1,39 +1,20 @@
 # The agent program: a badge, a reward, a transfer
 
-This file is the record of a decision, not a feature note. Sam described the feature on 14 December
-2026 between 09:14 and 09:33 on WhatsApp, in three messages, and the code below was built to what he
-said. Every quote is copied from the message record in full, in the order he wrote it, with the time.
+This file is the record of a decision, not a feature note.
 
-## What he asked for
+## The decision
 
-> انا بفكر ان الوكلاء افتحلهم ميزة انهم يقدرو يبيعو الهدايا يعني يرسلوها الي حسابات تاني مجانيبقي او
-> اخدو منهم فلوي المهم اني اعطيه شارة انه وكيل او موثوق وكدة مع ميزة اني بسحبلهم انا مانيول ومن لوحة
-> الادمن بحدد طريقه السحب لكل وكيل فهمتني
->
-> 14 December 2026, 09:14
-
-> الهدايا والعملات هو بيربحها مني لانه نفذ المطلوب بثات او نشاطات او دعوات وكدة والعملات دي والهدايا
-> بيقدر يرسلها للناس والمفروض ياخد فلوسها بس مش هانقول كدة هو ياخد او مايخدش مليش دعوة انا فهمتني
-> ولما يكون وكيل كبير انا بخليه يسحب مباشر مني
->
-> 14 December 2026, 09:18
-
-> ايوة والمنتج من المنصة بيدخل للوكلاء او مشتريات من المستخدميين المستخدميين مش بيقدرو يستخدموهم غير
-> داخل حساب المشتري انما الوكيل بيحصل اما بالشراء او ب (بث / نشاط / دعوة) او المهام الاخري ويمكنه
-> تحويلهم الي حسابات اخري
->
-> 14 December 2026, 09:33
-
-Read together: an agent earns coins and gifts from the platform as pay for work - streams, activities,
-invitations, other tasks - or buys them like any user; the agent may pass them to other accounts; a
-normal user may not, because a user's coins are used inside their own account.
+The owner took it on 14 December 2026: an agent earns coins and gifts from the platform as pay for
+work - streams, activities, invitations, other tasks - or buys them like any user; the agent may pass
+them to other accounts; a normal user may not, because a user's coins are used inside their own
+account.
 
 ## The model now
 
-The first message also asked for a withdrawal method per agent, set from the admin panel. That was
-built, and he removed it the same day. The model is: there is no withdrawal in the app at all. An
-agent transfers coins to the admin account like any other user, and he settles the money with the
-agent himself, outside the app, because of Play.
+A per-agent withdrawal method was built the same day and then dropped, because it has nothing to
+describe: there is no withdrawal in the app at all. An agent transfers coins to the admin account
+like any other user, and he settles the money with the agent himself, outside the app, because of
+Play.
 
 What that leaves in the code is the transfer, agent to any account and agent to the admin account.
 `agent_payout_methods` is empty and nothing reads or writes it (`055_retire_agent_payout_methods.sql`
