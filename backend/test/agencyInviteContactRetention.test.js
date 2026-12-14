@@ -337,20 +337,26 @@ test('Postgres nulls a digest past the money window, keeps a newer one, and keep
   const oldId = `agin_hash_old_${tag}`;
   const newerId = `agin_hash_new_${tag}`;
   const hash = 'e'.repeat(64);
+  // `accepted_uid` is not decoration: migration 051's `agency_invites_decision_consistent` refuses an
+  // ACCEPTED row without one, so a fixture that leaves it out describes a row the schema does not
+  // allow. There is no foreign key on the column on purpose (the record has to outlive the account),
+  // so a plain uid is a row the database accepts - and this half is the only thing that would have
+  // said so, because the in-memory store has no constraints to violate.
+  const acceptedUid = `agin_accepted_${tag}`;
   await pgPool.query(
     `INSERT INTO agency_invites
        (id, agency_id, inviter_uid, invitee_phone, invitee_email, commission_percent, state, created_at, expires_at,
-        decided_at, contact_cleared_at, invitee_contact_hash)
+        decided_at, accepted_uid, contact_cleared_at, invitee_contact_hash)
      VALUES ($1,'ag_1','agent_1','','',20,'DECLINED', NOW() - INTERVAL '6 years', NOW() - INTERVAL '6 years',
-             NOW() - INTERVAL '6 years', NOW() - INTERVAL '6 years', $3),
+             NOW() - INTERVAL '6 years', NULL, NOW() - INTERVAL '6 years', $3),
             ($2,'ag_1','agent_1','','',15,'ACCEPTED', NOW() - INTERVAL '1 year', NOW() - INTERVAL '1 year',
-             NOW() - INTERVAL '1 year', NOW() - INTERVAL '1 year', $3)`,
-    [oldId, newerId, hash]
+             NOW() - INTERVAL '1 year', $4, NOW() - INTERVAL '1 year', $3)`,
+    [oldId, newerId, hash, acceptedUid]
   );
 
   const config = resolveRetentionConfig({});
   const read = () => pgPool.query(
-    `SELECT state, commission_percent, contact_cleared_at, invitee_contact_hash FROM agency_invites WHERE id = ANY($1::text[]) ORDER BY id`,
+    `SELECT state, commission_percent, accepted_uid, contact_cleared_at, invitee_contact_hash FROM agency_invites WHERE id = ANY($1::text[]) ORDER BY id`,
     [[oldId, newerId]]
   );
   const before = (await read()).rows;
@@ -368,6 +374,7 @@ test('Postgres nulls a digest past the money window, keeps a newer one, and keep
   const after = (await read()).rows;
   assert.equal(after[0].invitee_contact_hash, null, 'the digest of a contact erased six years ago is gone');
   assert.equal(after[1].invitee_contact_hash, hash, 'a digest inside the money window is kept');
+  assert.equal(after[1].accepted_uid, acceptedUid, 'and the row is still the accepted offer the schema requires it to be');
   // The row is the record of what was offered: only the digest column moved.
   assert.equal(after[0].state, before[0].state);
   assert.equal(after[0].commission_percent, before[0].commission_percent);
