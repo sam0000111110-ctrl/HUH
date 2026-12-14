@@ -12,6 +12,7 @@ each one, Arabic included, before the next release.
 | `nm_mission_ready_text_no_amount` | Daily-mission notification body, when the push carried no coin amount | de, en, es, fr, hi, in, pt, ru, tr | أكملت %1$s بنجاح! اضغط لاستلام مكافأتك 💎 |
 | `nm_mission_ready_big_no_amount` | Same notification, expanded body | de, en, es, fr, hi, in, pt, ru, tr | أكملت %1$s بنجاح! اضغط لاستلام مكافأة المهمة اليومية ورصيد فوري في محفظتك. |
 | `pchat_delivery_failed` | Private chat, in the seller's own bubble for a paid file the backend recorded as not delivered | de, en, es, fr, hi, in, pt, ru, tr | تعذّر إيصال هذا الملف. |
+| `badge_agent` | Profile identity header and private chat header, the chip beside the name | de, en, es, fr, hi, in, pt, ru, tr | وكيل |
 
 Scope: only the keys added by the client fixers during this wave. Any string another fixer adds
 belongs in this table, marked the same way, rather than shipping as if a speaker had written it.

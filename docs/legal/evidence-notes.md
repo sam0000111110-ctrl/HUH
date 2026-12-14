@@ -19,7 +19,7 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 | Paid media withheld until paid, then copied to the buyer | `storage.rules:66-67` (nobody reads `paid_media/` from a client), `backend/src/paidMediaDelivery.js:23` (`DELIVERED_MEDIA_PREFIX`), `backend/src/paidMediaDelivery.js:490` (`deliverPaidMediaToChat`), `storage.rules:89-92` (buyer and seller read, nobody writes) |
 | Stream chat and gifts | `firestore.rules:631-687` (`streams` and the messages under them), `backend/migrations/008_gift_catalog_and_ranks.sql:26` (`gift_events`) |
 | One camera frame every 45 seconds while live | `app/src/main/java/com/example/util/StreamModerationSampler.kt:37` (`intervalMs = 45_000L`), `backend/src/server.js:2306` (`POST /api/moderation/samples`) |
-| The broadcaster is told and must agree first, and the answer is kept so it is asked once | `app/src/main/java/com/example/util/ModerationDisclosure.kt:28` (`hasAccepted`) and `:31` (`recordAccepted`, keyed by uid), `app/src/main/res/values-en/strings.xml:1698` (`live_moderation_disclosure`, the sentence shown), `app/src/main/java/com/example/ui/screens/LiveStreamBrowse.kt:590` (`disclosureAlreadyAccepted`, so the box appears only while the account has not answered) and `:610` (records the answer), `app/src/main/java/com/example/util/StreamModerationSampler.kt:71` (no acceptance, no frames) |
+| The broadcaster is told and must agree first, and the answer is kept so it is asked once | `app/src/main/java/com/example/util/ModerationDisclosure.kt:28` (`hasAccepted`) and `:31` (`recordAccepted`, keyed by uid), `app/src/main/res/values-en/strings.xml:1699` (`live_moderation_disclosure`, the sentence shown), `app/src/main/java/com/example/ui/screens/LiveStreamBrowse.kt:590` (`disclosureAlreadyAccepted`, so the box appears only while the account has not answered) and `:610` (records the answer), `app/src/main/java/com/example/util/StreamModerationSampler.kt:71` (no acceptance, no frames) |
 | Only the result of a check is kept, not the image | `backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25` (`moderation_samples` has no image column) |
 | Call records | `backend/migrations/001_initial_schema.sql:139` (`call_sessions`), `backend/src/callEngine.js` |
 | Calls and streams are not recorded | no recording or egress code exists in `backend/src` (the only mention is the note at `backend/src/moderationService.js:66-67` that a server-side frame would need it); media is carried by LiveKit (`backend/src/livekitJwt.js:17`, `app/src/main/java/com/example/calls/CallLiveKitEngine.kt`) |
@@ -64,14 +64,14 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 | No cash-out: withdrawals and agencies off | `backend/src/server.js:178` (`payoutsEnabled`) and `:185` (`agenciesEnabled`) default false, `:228` (`/api/payouts/request` in the money-route list) and `:1947-1948` (the handler refuses while off) |
 | A banned account cannot spend | `backend/src/ledgerStore.js:563` (`assertAccountActive`), reached through `:2211` (`assertUserCanOperate`, the wallet path at `backend/src/routes/wallet.js:350`), and on the call and match paths at `backend/src/server.js:3142` (`/api/calls/initiate`) and `:2628` (`/api/match/join`) |
 | The stream can be ended automatically by the check | `backend/src/moderationService.js:126` (`PROHIBITED_TEXT_SIGNALS`), `backend/src/moderationService.js:522` (`shouldTerminateStream`), `backend/src/server.js:2341` (the sample route and its answer, `shouldTerminateStream` at 2127) |
-| The broadcaster is told before frames are sent | `app/src/main/java/com/example/util/ModerationDisclosure.kt:28`, `app/src/main/res/values-en/strings.xml:1679` |
+| The broadcaster is told before frames are sent | `app/src/main/java/com/example/util/ModerationDisclosure.kt:28`, `app/src/main/res/values-en/strings.xml:1680` |
 | Features that ship off | `backend/src/server.js:176` (`resolveFeatureFlags`) |
 
 ## Account deletion page
 
 | Claim | Evidence |
 |---|---|
-| In-app path | `app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:832-836` (the delete action, with reauthentication), `app/src/main/res/values-en/strings.xml:863` (button label), `:867-869` (confirmation and its label), `app/src/main/java/com/example/util/AccountDeletionReauth.kt:28` |
+| In-app path | `app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:832-836` (the delete action, with reauthentication), `app/src/main/res/values-en/strings.xml:864` (button label), `:868-870` (confirmation and its label), `app/src/main/java/com/example/util/AccountDeletionReauth.kt:28` |
 | What is deleted, what is kept | the deletion rows in the Privacy Policy table above |
 | Other people see "deleted account" | `backend/src/ledgerStore.js:12710` (`display_name='حساب محذوف'`) |
 | Deletion by email | there is no such inbox yet: `[[PRIVACY EMAIL]]` is an owner fact |

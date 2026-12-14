@@ -744,7 +744,7 @@ docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/java/com/example/ui/s
 docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/java/com/example/util/ModerationDisclosure.kt:28|26c61d8dea374fd8|fun hasAccepted(context: Context, uid: String): Boolean =
 docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/java/com/example/util/ModerationDisclosure.kt:31|f7c2312f8043bdc8|fun recordAccepted(context: Context, uid: String) {
 docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/java/com/example/util/StreamModerationSampler.kt:71|58855211114f1457|if (!disclosureAccepted) {
-docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/res/values-en/strings.xml:1698|2d3a1883db5451ee|<string name="live_moderation_disclosure">While you are live, a frame from your camera is sent every
+docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/res/values-en/strings.xml:1699|2d3a1883db5451ee|<string name="live_moderation_disclosure">While you are live, a frame from your camera is sent every
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/ledgerStore.js:2211|9d1d7c929cad186e|async assertUserCanOperate(uid, { requireAgeVerified = true } = {}) {
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/ledgerStore.js:563|f0e3c75c784a52f7|export function assertAccountActive(user) {
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/routes/wallet.js:350|d1da7edadcc53e83|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
@@ -788,7 +788,7 @@ docs/legal/evidence-notes.md|5972866b15422bd5|backend/src/server.js:1783|980d43e
 docs/legal/evidence-notes.md|5972866b15422bd5|firestore.rules:716|1bad76d4665fb9fa|request.resource.data.ageYears is int &&
 docs/legal/evidence-notes.md|5972866b15422bd5|firestore.rules:716-717|edec47efb451a0c2|request.resource.data.ageYears is int &&
 docs/legal/evidence-notes.md|6710d552bedf7599|app/src/main/java/com/example/util/ModerationDisclosure.kt:28|26c61d8dea374fd8|fun hasAccepted(context: Context, uid: String): Boolean =
-docs/legal/evidence-notes.md|6710d552bedf7599|app/src/main/res/values-en/strings.xml:1679|cb78cb80582457f2|<string name="chat_thread_load_failed">Couldn\'t load this conversation. Check your connection and t
+docs/legal/evidence-notes.md|6710d552bedf7599|app/src/main/res/values-en/strings.xml:1680|cb78cb80582457f2|<string name="chat_thread_load_failed">Couldn\'t load this conversation. Check your connection and t
 docs/legal/evidence-notes.md|68f88b574fd55b36|backend/src/moderationService.js:147|a5957635f1cae4a4|const imageSpec = imageBase64
 docs/legal/evidence-notes.md|68f88b574fd55b36|backend/src/moderationService.js:337|f62e1114ed729031|export function resolveModerationProvider({ env = process.env, fetchImpl = globalThis.fetch, customP
 docs/legal/evidence-notes.md|695a8af83f54ab78|AgenciesScreen.kt:139|bc2212e22bd39c12|ScreenCapture.acquire(activity)
@@ -839,8 +839,8 @@ docs/legal/evidence-notes.md|8a2454626a8aafdc|app/src/main/java/com/example/ui/s
 docs/legal/evidence-notes.md|8d5c06ebdf0fb9b9|app/src/main/res/xml/network_security_config.xml:3|09efb0989ac1b299|<base-config cleartextTrafficPermitted="false">
 docs/legal/evidence-notes.md|8df3f861a6ce86f3|app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:832-836|f0988cf2b7661ee7|onDeleteAccount = {
 docs/legal/evidence-notes.md|8df3f861a6ce86f3|app/src/main/java/com/example/util/AccountDeletionReauth.kt:28|37bee3b80f0efd75|object AccountDeletionReauth {
-docs/legal/evidence-notes.md|8df3f861a6ce86f3|app/src/main/res/values-en/strings.xml:863|09ad5feea5390d1f|<string name="up_reserved_payout">Reserved for payout: %1$d</string>
-docs/legal/evidence-notes.md|8df3f861a6ce86f3|app/src/main/res/values-en/strings.xml:867-869|063470f6722e622f|<string name="up_agencies_paused">Agencies temporarily paused</string>
+docs/legal/evidence-notes.md|8df3f861a6ce86f3|app/src/main/res/values-en/strings.xml:864|09ad5feea5390d1f|<string name="up_reserved_payout">Reserved for payout: %1$d</string>
+docs/legal/evidence-notes.md|8df3f861a6ce86f3|app/src/main/res/values-en/strings.xml:868-870|063470f6722e622f|<string name="up_agencies_paused">Agencies temporarily paused</string>
 docs/legal/evidence-notes.md|8e39869d9ffc1274|app/src/main/res/values/strings.xml:1701|d6c4f1519602be7c|<string name="live_moderation_disclosure">أثناء البث تُرسل صورة من كاميرتك كل فترة إلى خدمة مراجعة ا
 docs/legal/evidence-notes.md|8e39869d9ffc1274|ModerationDisclosure.kt:28|26c61d8dea374fd8|fun hasAccepted(context: Context, uid: String): Boolean =
 docs/legal/evidence-notes.md|8e39869d9ffc1274|StreamModerationSampler.kt:37|68ff83580d9150a3|private val intervalMs: Long = 45_000L,
@@ -936,7 +936,7 @@ docs/PLAY_CONSOLE_FACTS.md|23685e56264325db|backend/src/retentionPurge.js:46|274
 docs/PLAY_CONSOLE_FACTS.md|23685e56264325db|deploy/backup.sh:21|deb7625f5ecd22a5|KEEP_DAYS="${HUH_BACKUP_KEEP_DAYS:-14}"
 docs/PLAY_CONSOLE_FACTS.md|2a60b6bf4e982b3a|app/build.gradle.kts:147|beb6fb9174445de6|minSdk = 24
 docs/PLAY_CONSOLE_FACTS.md|431fa1813f3bd38a|app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:832|34906849da2144ed|onDeleteAccount = {
-docs/PLAY_CONSOLE_FACTS.md|431fa1813f3bd38a|app/src/main/res/values-en/strings.xml:854-860|aa3f5b62ff775f0c|<string name="up_agency_section">Agency affiliation and host management</string>
+docs/PLAY_CONSOLE_FACTS.md|431fa1813f3bd38a|app/src/main/res/values-en/strings.xml:855-861|aa3f5b62ff775f0c|<string name="up_agency_section">Agency affiliation and host management</string>
 docs/PLAY_CONSOLE_FACTS.md|46fb34c4711cebb7|app/src/main/AndroidManifest.xml:51|9d39940e09a5c0af|android:name="com.example.calls.CallForegroundService"
 docs/PLAY_CONSOLE_FACTS.md|46fb34c4711cebb7|app/src/main/java/com/example/calls/CallForegroundService.kt:131|4c9fdf506fa0187b|ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
 docs/PLAY_CONSOLE_FACTS.md|4a8764adcb8ead65|backend/src/accountDocuments.js:16|55af2883999763b2|export const ACCOUNT_SCOPED_SUBCOLLECTIONS = Object.freeze([
