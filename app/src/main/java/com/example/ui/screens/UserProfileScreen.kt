@@ -1435,9 +1435,11 @@ fun UserProfileScreen(
     if (showAgentTransfer) {
         AgentTransferSheet(
             viewModel = viewModel,
-            balanceCoins = userProfile.pointsBalance,
-            freeCoinsRemaining = agentFreeCoins,
-            heldGifts = agentRewards?.heldGifts.orEmpty(),
+            wallet = AgentTransferWallet(
+                balanceCoins = userProfile.pointsBalance,
+                freeCoinsRemaining = agentFreeCoins,
+                heldGifts = agentRewards?.heldGifts.orEmpty()
+            ),
             friends = agentFriends,
             onDismiss = { showAgentTransfer = false }
         )

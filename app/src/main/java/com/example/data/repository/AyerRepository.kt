@@ -1547,6 +1547,18 @@ open class AyerRepository(
     }
 
     /**
+     * Why a transfer cannot be attempted at all, in the app's own words.
+     *
+     * No client, no signed-in session and an empty recipient are the same three cases for a coin
+     * move and a gift move, so they are decided once here rather than twice in the two callers.
+     */
+    private fun agentTransferRefusal(api: BackendPlatformApi?, bearer: String?): AyerError = when {
+        api == null -> AyerError(R.string.err_finance_server_unavailable)
+        bearer == null -> AyerError(R.string.err_login_invalid)
+        else -> AyerError(R.string.agent_transfer_err_recipient_invalid)
+    }
+
+    /**
      * Passes coins to another account. Agents only, and the server is the one that decides that: a
      * normal account answers AGENT_ONLY whatever this client thinks it is.
      *
@@ -1555,10 +1567,12 @@ open class AyerRepository(
      * that does not exist.
      */
     suspend fun transferAgentCoins(recipientUid: String, coins: Int, note: String?): Result<com.example.data.remote.AgentTransferResponseDto> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_finance_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_invalid))
+        val api = platformApi
+        val bearer = getBearerHeader()
         val target = recipientUid.trim()
-        if (target.isBlank()) return Result.failure(AyerError(R.string.agent_transfer_err_recipient_invalid))
+        if (api == null || bearer == null || target.isBlank()) {
+            return Result.failure(agentTransferRefusal(api, bearer))
+        }
         return try {
             val res = api.transferAgentCoins(
                 bearer,
@@ -1585,10 +1599,12 @@ open class AyerRepository(
 
     /** Passes on a gift the platform gave this account. The grant moves; no coin moves. */
     suspend fun transferAgentGift(grantId: String, recipientUid: String): Result<com.example.data.remote.AgentGiftTransferResponseDto> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_finance_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_invalid))
+        val api = platformApi
+        val bearer = getBearerHeader()
         val target = recipientUid.trim()
-        if (target.isBlank()) return Result.failure(AyerError(R.string.agent_transfer_err_recipient_invalid))
+        if (api == null || bearer == null || target.isBlank()) {
+            return Result.failure(agentTransferRefusal(api, bearer))
+        }
         return try {
             val res = api.transferAgentGift(
                 bearer,

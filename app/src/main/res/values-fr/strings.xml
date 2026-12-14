@@ -1801,10 +1801,10 @@
     <string name="agent_transfer_err_agent_only">Réservé aux comptes agents.</string>
     <string name="agent_transfer_err_insufficient">Votre solde est insuffisant.</string>
     <string name="agent_transfer_err_recipient_unknown">Aucun compte avec cet ID.</string>
-    <string name="agent_transfer_err_recipient_invalid">Cet ID de destinataire n'est pas valide.</string>
+    <string name="agent_transfer_err_recipient_invalid">Cet ID de destinataire n\'est pas valide.</string>
     <string name="agent_transfer_err_disabled">Cette fonction est désactivée.</string>
-    <string name="agent_transfer_err_gift_gone">Ce cadeau n'est plus sur votre compte.</string>
-    <string name="agent_transfer_err_amount">Ce montant n'est pas valide.</string>
-    <string name="agent_transfer_err_retry">La nouvelle tentative portait un autre montant. Rouvrez l'écran.</string>
-    <string name="agent_transfer_err_generic">Le transfert n'a pas abouti. Réessayez.</string>
+    <string name="agent_transfer_err_gift_gone">Ce cadeau n\'est plus sur votre compte.</string>
+    <string name="agent_transfer_err_amount">Ce montant n\'est pas valide.</string>
+    <string name="agent_transfer_err_retry">La nouvelle tentative portait un autre montant. Rouvrez l\'écran.</string>
+    <string name="agent_transfer_err_generic">Le transfert n\'a pas abouti. Réessayez.</string>
 </resources>

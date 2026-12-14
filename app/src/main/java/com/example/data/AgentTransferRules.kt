@@ -40,9 +40,7 @@ object AgentTransferRules {
      */
     fun amountFor(raw: String, balance: Int): Int? {
         val parsed = raw.trim().toIntOrNull() ?: return null
-        if (parsed <= 0) return null
-        if (balance <= 0) return null
-        return if (parsed > balance) null else parsed
+        return parsed.takeIf { it > 0 && balance > 0 && it <= balance }
     }
 
     /** The free part of a transfer, so the screen can say plainly what travels as free coins. */

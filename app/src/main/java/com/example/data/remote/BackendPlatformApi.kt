@@ -227,14 +227,16 @@ data class WalletSummaryResponseDto(
 @JsonClass(generateAdapter = true)
 data class AgentGiftGrantDto(
     val id: String = "",
-    val giftId: String = "",
+    // Null when the issuance carried coins and no catalog gift.
+    val giftId: String? = null,
     val giftName: String = "",
     val coinsValue: Int = 0,
     val status: String = "",
     val receivedFromUid: String? = null,
     val transferredToUid: String? = null,
     val createdAtMs: Long = 0,
-    val transferredAtMs: Long = 0
+    // Null while the grant is still held.
+    val transferredAtMs: Long? = null
 )
 
 /** What the wallet says about the agent program: whether this account may pass things on, and what it holds. */
@@ -256,7 +258,8 @@ data class AgentCoinTransferDto(
     val fromUid: String = "",
     val toUid: String = "",
     val coins: Int = 0,
-    val note: String = "",
+    // Null when the sender left the note out.
+    val note: String? = null,
     val createdAtMs: Long = 0
 )
 
