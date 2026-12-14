@@ -10,14 +10,14 @@
 1|1|docs/account-deletion.md|3f7ef44714a055bb|**G4. messages, chat media and stream content survive deletion.** Closed by `contentRetention.js`, which the server runs
 1|1|docs/account-deletion.md|4ff128500e0ac7ae|1. `activeLedger.getAccountDeletionMoneySummary` (``) reads what the account still holds while it exists, so the person 
 9|9|docs/account-deletion.md|53cb2e8955efbb76|**G2. Firestore failures are ignored.** Closed, and the sentence it used to carry has no referent: the app's flow makes 
-5|5|docs/account-deletion.md|5aaef2bafa6a4e3c|**G9. the purge queue is drained by a timer in the server process, and a row can park for a human.** The queue is draine
 1|1|docs/account-deletion.md|5f9e2adacc2eaa98|| 3 | clear the local session: stop Firestore observers, empty the Room user/transaction/notification tables, reset enga
+1|1|docs/account-deletion.md|6fa6e91bbc47fdd8|10. `markAccessRevoked` with `'DELETED'` (``, in the delete route) writes the revocation mark on the surviving profile d
 3|3|docs/account-deletion.md|7115a7dcc6875404|**G3. a recent-login failure leaves the account half-deleted.** Closed. The re-authentication runs **before** anything i
+5|5|docs/account-deletion.md|745359bbba865ef3|**G9. the purge queue is drained by a timer in the server process, and a row can park for a human.** The queue is draine
 2|2|docs/account-deletion.md|79ad117dd2efe6a8|3. `activeLedger.deleteUserAccount` (`` for Postgres, `` for the in-memory store) is a **soft** delete: sets `deleted_at
 1|1|docs/account-deletion.md|7fed6266b8df47c7|| 3 | Confirm calls `onDeleteAccount()` → `viewModel.deleteAccountPermanently()` | `` |
 1|1|docs/account-deletion.md|a3c516d40cf6860d|2. `terminateAllUserRealtimeSessions` (``) drops the user's live streams and calls.
 1|1|docs/account-deletion.md|c84402b45598f387|8. `deleteAccountScopedDocuments` (``) deletes the identity subcollections the client sweep used to cover - `private_set
-2|2|docs/account-deletion.md|d541e1dcd08320e2|10. `markAccessRevoked` with `'DELETED'` (``, defined at ``) writes the revocation mark on the surviving profile documen
 1|1|docs/account-deletion.md|d657be3f3a94c9a6|| 1 | Profile tab, account card, a red text button "حذف الحساب وجميع البيانات نهائياً" (`up_delete_account`), testTag `b
 5|5|docs/account-deletion.md|da6262d518c5b1df|`AyerViewModel.deleteAccountPermanently` (``) re-authenticates first (``, the `reauthenticate` parameter it is handed at
 1|1|docs/account-deletion.md|dbaced5daacf34fa|On success the ViewModel logs the user out and shows `vm_account_deleted` (``).
@@ -26,12 +26,12 @@
 1|1|docs/account-deletion.md|ebe441800520142b|9. `anonymizeProfileForDeletedUser` (``) keeps the `users/{uid}` document as the referent every report, moderation recor
 2|2|docs/account-deletion.md|f136516e66d6c6cf|| 2 | `FirebaseAuth.currentUser.delete()` | `` | `RecentLoginRequired` → failure with "تتطلب سياسة الأمان إعادة تسجيل ال
 1|1|docs/AGENT_REWARDS.md|009e138061849045|`` Postgres) writes one `PLATFORM_REWARD` ledger entry and one `agent_reward_issuances` row the
-2|2|docs/AGENT_REWARDS.md|019b5f2c24651313|(``, ``) need it and the flag.
 2|2|docs/AGENT_REWARDS.md|1e1c39b7aeb5ebb9|(`` names both entry types, `` is the Postgres insert) writes `AGENT_TRANSFER_OUT` and
 1|1|docs/AGENT_REWARDS.md|2a9ee4e6911450c8|account. It rides on the public profile (`` memory,
 2|2|docs/AGENT_REWARDS.md|3e04ac00e3dead25|`transferAgentGift` (`` memory, `` Postgres) moves a held gift to another account and
 1|1|docs/AGENT_REWARDS.md|67bed836e28ad762|- **A reward is a mint with a reason.** `issueAgentReward` (`` memory,
 1|1|docs/AGENT_REWARDS.md|789a591af2f178b9|- **One flag, off by default.** `AGENT_REWARDS_ENABLED` (``) turns the
+1|1|docs/AGENT_REWARDS.md|94b371feca3f16fd|(``) needs it and the flag. It is the only route that does: the
 1|1|docs/AGENT_REWARDS.md|9c33e3318f154770|`MINT_ENTRY_TYPES` (``), which is the supply arithmetic: the
 1|1|docs/AGENT_REWARDS.md|d1e7f319b68395c3|(``) is a money permission and super-admin only through the matrix:
 1|1|docs/AGENT_REWARDS.md|eef68ee2b31051f0|`` Postgres) and on the wallet summary, so a screen renders what the server says rather than
@@ -249,20 +249,18 @@
 1|1|docs/DEPLOY_RUNBOOK.md|0f0134ffdc0fd89e|### 1a. Required in production (``)
 1|1|docs/DEPLOY_RUNBOOK.md|118f5598b9c3a0f7|| `LIVEKIT_URL` | LiveKit websocket endpoint | Must start with `wss://` (``) |
 1|1|docs/DEPLOY_RUNBOOK.md|16608b1693919a66|Off by default. With it on, a token minted before a sign-out is refused with `401 TOKEN_REVOKED`. The app already reads 
-3|3|docs/DEPLOY_RUNBOOK.md|1c83dd8555035f54|`FINANCE_ADMIN`, not `SUPER_ADMIN`, is the role to give it. `SUPER_ADMIN` holds every permission except `PAYOUTS_IBAN_RE
 2|2|docs/DEPLOY_RUNBOOK.md|2283962533a12ed0|- the FINANCE_ADMIN approves it (`POST /api/admin/payouts/<id>/review`, `{"decision":"APPROVED"}`, `200`), then tries to
 2|2|docs/DEPLOY_RUNBOOK.md|2372bae9bb6af64d|- the other admin's token marks the same request `PAID` and gets `200`. One person cannot approve and pay the same reque
 1|1|docs/DEPLOY_RUNBOOK.md|237a9861b43e5d1d|One more is required in effect: a moderation provider. The server refuses production without `GOOGLE_VISION_API_KEY`, or
-4|4|docs/DEPLOY_RUNBOOK.md|2f3737745974561d|4. Verify three things with that account's own token, in this order. The second and third both need a request that exist
 1|1|docs/DEPLOY_RUNBOOK.md|30563e9a326fb835|- HTTP timeouts: `HTTP_HEADERS_TIMEOUT_MS` and `HTTP_KEEPALIVE_TIMEOUT_MS`, clamped to 5-60s and 1-60s so a bad value ca
 1|1|docs/DEPLOY_RUNBOOK.md|45034f00aca1a37f|| `FIREBASE_PROJECT_ID` | Must match the Android app's Firebase project | Placeholder values rejected (``) |
 1|1|docs/DEPLOY_RUNBOOK.md|47e2bd7d4888b9a5|### 1b. Must stay off in production (`validateProductionEnv`, ``)
 1|1|docs/DEPLOY_RUNBOOK.md|482733ba5ecbc254|What this does not give you: a guard on the last admin. Nothing stops the two admins from demoting each other, and re-ru
 1|1|docs/DEPLOY_RUNBOOK.md|4963dbe8a82a3373|| `DATABASE_URL` | Postgres connection string | The example credentials `ayer_password@localhost` are refused (``) |
-1|1|docs/DEPLOY_RUNBOOK.md|5348344c8a1628bb|- it can reveal an account number: `POST /api/admin/payouts/<request-id>/reveal-iban` answers `200`. That route needs a 
 2|2|docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|The two-person rule on payouts refuses a request its own owner reviews (`403 SELF_APPROVAL_FORBIDDEN`, `` memory and `` 
 2|2|docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|The app does not take a server address at runtime. `` (`dotEnvFile`) reads the repo-root `.env` at configure time and ``
 1|1|docs/DEPLOY_RUNBOOK.md|6bc2ce6877be4fa3|- **Every image sample comes back CLEAN** - no moderation key and `MODERATION_PROVIDER` is not `heuristic_local` (``).
+4|4|docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|4. Verify three things with that account's own token, in this order. The second and third both need a request that exist
 1|1|docs/DEPLOY_RUNBOOK.md|70ea20760e0643d3|`SELF_APPROVAL_FORBIDDEN` (``) is a different rule - it refuses a reviewer who owns the request - and it fires on a sing
 3|3|docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (``), called at startu
 1|1|docs/DEPLOY_RUNBOOK.md|93c295d4b5b17411|| `LIVEKIT_API_KEY` | LiveKit key | Placeholder values rejected (``) |
@@ -420,7 +418,6 @@
 4|2|docs/FINDINGS_INDEX.md|deb84a4858e8eaa5|| H160 | MEDIUM | `` `wallet_daily_bonus_title` hardcodes "(+10 نقاط)" while the server publishes `dailyBonusCoins` (``)
 8|5|docs/FINDINGS_INDEX.md|df4a7a8b780d11a7|| H155 | MEDIUM | the client derives a money ceiling from a config field the server does not enforce: the commission cei
 1|1|docs/FINDINGS_INDEX.md|e14d11e65c36973f|| H102 | HIGH | resolveWebClientId() looks the Google client id up by name - `context.resources.getIdentifier("default_w
-5|4|docs/FINDINGS_INDEX.md|e2ac68312668dd58|| H47 | MEDIUM | `req.ibanMasked.ifBlank { req.ibanOrAccount }` - when the server has not produced a mask, the admin scr
 1|1|docs/FINDINGS_INDEX.md|e32c57786afec5a2|| H121 | HIGH | a push is addressed to one account, but the payload never named it: `sendToUser` sent `{ ...data, type }
 10|8|docs/FINDINGS_INDEX.md|e547e5419db992a0|| H214 | LOW | the gift debit is one guarded UPDATE (`points_balance >= $1 AND free_coins_remaining >= $3`), and the cod
 2|1|docs/FINDINGS_INDEX.md|e58def26b9fab473|| H33 | MEDIUM | the per-stage price the buyer sees is computed on the device, `Math.round(price * s / 4f)` differences,
@@ -443,7 +440,7 @@
 1|1|docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|The answers above are written for an app that allows users to share images and video in private chat, and the store list
 3|3|docs/legal/data-safety-answer-sheet.md|003677a9060030d1|| Chat-image scanning (built and wired, behind a switch that ships off) | off | Photos gains a processor transfer like t
 1|1|docs/legal/data-safety-answer-sheet.md|1dc0f5d70db364e1|| Account creation | Google sign-in through Firebase Authentication | no other method exists: `` (`signInWithCredential`
-2|2|docs/legal/data-safety-answer-sheet.md|1e5917ec75ce60e7|| Withdrawals (`PAYOUTS_ENABLED`) | off | **User payment info becomes collected**: the route stores account holder name,
+2|2|docs/legal/data-safety-answer-sheet.md|2297aa553081621c|Precise or approximate location (no location permission in `` and no geolocation code; the SDK is still commented out at
 1|1|docs/legal/data-safety-answer-sheet.md|6830044e1efc67fe|LiveKit carries the media between the people in the call or stream. Nothing in the backend records it and no recording f
 1|1|docs/legal/data-safety-answer-sheet.md|7666d4e7c3354da0|6. **Does the user's custom avatar leave the device?** It does not: the picked image stays in the app's local database (
 1|1|docs/legal/data-safety-answer-sheet.md|7fc8d81c071e64d1|- **Other info**: date of birth and the 18+ declaration (required to use the app), and country (an optional profile fiel
@@ -452,25 +449,27 @@
 1|1|docs/legal/data-safety-answer-sheet.md|a537ddc70bad2e83|| Is all of the user data collected by your app encrypted in transit? | **Yes** | HTTPS only; cleartext is refused app-w
 1|1|docs/legal/data-safety-answer-sheet.md|b4be6b7be60f4287|2. **Does Google keep the message text sent for translation?** Yes, for 55 days, and this is settled by the code rather 
 4|4|docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|5. **Is the Firebase sign-in record erased on deletion?** **Yes, and the code does it now.** Deleting an account deletes
-2|2|docs/legal/data-safety-answer-sheet.md|d0f3afa751808354|Precise or approximate location (no location permission in `` and no geolocation code; the SDK is still commented out at
 1|1|docs/legal/evidence-notes.md|00417f5b0e83aa63|| Retention: 5 years money, 30 days deleted row, 12 months calls and stream rows, 180 days moderation | `` (`RETENTION_D
-14|14|docs/legal/evidence-notes.md|09cc123931307f15|| No card details; the bank account number a withdrawal needs is held encrypted and masked, and shown in full only to fi
 6|6|docs/legal/evidence-notes.md|0ca4f774aca39c85|| The broadcaster is told and must agree first, and the answer is kept so it is asked once | `` (`hasAccepted`) and `` (
 5|5|docs/legal/evidence-notes.md|0de20fc5a44d9f31|| A banned account cannot spend | `` (`assertAccountActive`), reached through `` (`assertUserCanOperate`, the wallet pat
 1|1|docs/legal/evidence-notes.md|133d9f398fc33f30|| Backups up to 14 days | `` (`HUH_BACKUP_KEEP_DAYS:-14`) |
+1|1|docs/legal/evidence-notes.md|13625ea07c362694|| An unanswered invitation expires 14 days after it was sent | `` (`AGENCY_INVITE_TTL_DAYS = 14`) |
 1|1|docs/legal/evidence-notes.md|1d0e94e0848a8545|| Which terms govern that retention | `` (`Firebase.ai(backend = GenerativeBackend.googleAI())` selects the Gemini Devel
 3|3|docs/legal/evidence-notes.md|24968ad7f1003bac|| Private messages, images, voice notes | `` (`privateChatId` builds the thread path the listener reads), `` (media path
 4|4|docs/legal/evidence-notes.md|29c21aa7d203931e|| Phone number is optional, stored on our server, cleared on deletion | `` (`phone_number`), `` (`/api/auth/sync` stores
 4|4|docs/legal/evidence-notes.md|2accd7cb86011b74|| Deletion: email and date of birth go too, and the SQL row blanks them | `` (`PROFILE_FIELDS_TO_REMOVE` holds the email
 2|2|docs/legal/evidence-notes.md|2b70277879a0f3ef|| One camera frame every 45 seconds while live | `` (`intervalMs = 45_000L`), `` (`POST /api/moderation/samples`) |
 1|1|docs/legal/evidence-notes.md|2c3fecbacf2bb03e|| The app does not back itself up | `` (`allowBackup="false"`) |
+3|3|docs/legal/evidence-notes.md|2dd7e3a64c783ce0|| Deleting either account erases the contacts on its invitations at once | `` (`deleteUserAccount`) and the two `UPDATE 
 1|1|docs/legal/evidence-notes.md|2f7c2a3d1e9bfa7d|| Ledger is append-only | `` (the trigger that raises on update or delete) |
 2|2|docs/legal/evidence-notes.md|36ee09e35fbac22c|| Free coins are limited per account and per device | `` (`claimDailyBonus`), `` (`daily_device_claims`) |
 2|2|docs/legal/evidence-notes.md|3ed5afbae9e48207|| Calls and streams are not recorded | no recording or egress code exists in `backend/src` (the only mention is the note
 1|1|docs/legal/evidence-notes.md|3f66b3b57e31d87c|| IP address for rate limiting and logs | `` (`getClientIp`), `deploy/Caddyfile:18` (access log) |
 2|2|docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|| Gifts are final; no reversal route exists | `` (`/api/wallet/gift` in the money-route list), `` (the handler); no reve
 3|3|docs/legal/evidence-notes.md|4afc0afa90bead70|| Boost: 24 hours, one at a time | `` (`BOOST_PRICE_COINS`), `` (`BOOST_DURATION_MS`), `` (`BOOST_ALREADY_ACTIVE`) |
+8|8|docs/legal/evidence-notes.md|4fd85394f6a5dbe0|| The contact is erased 30 days after the invitation is decided, and a digest of it stays for 5 years - the money window
 1|1|docs/legal/evidence-notes.md|529b9a53febbcd8c|| No advertising SDK | `` (the whole dependency block) |
+5|5|docs/legal/evidence-notes.md|52e8dd56ed5ff4df|| An agency invitation stores the invitee's phone number or email and nothing else about them, and the inviter types it 
 5|5|docs/legal/evidence-notes.md|582df498ba3255dd|| Deletion: route and what it removes | `` (`DELETE /api/account`), `` (streams, calls, unlocks, messages and their medi
 4|3|docs/legal/evidence-notes.md|5972866b15422bd5|| 18+ app; date of birth collected and enforced | `` (`submitAgeVerification`, called by the POST /api/age-verification/
 2|2|docs/legal/evidence-notes.md|6710d552bedf7599|| The broadcaster is told before frames are sent | ``, `` |
@@ -485,7 +484,6 @@
 5|5|docs/legal/evidence-notes.md|7480ef83e15107a4|| Deletion: the sign-in record is deleted | `` (`DELETE /api/account` calls `deleteAuthUserForDeletedAccount`), `` (dele
 2|2|docs/legal/evidence-notes.md|7544b87d4d9134d9|| Deletion: the account row is anonymised, not removed immediately | `` (`deleteUserAccount`), `` (the `UPDATE users` th
 1|1|docs/legal/evidence-notes.md|7840d0aac10a12ba|| Features that ship off | `` (`resolveFeatureFlags`) |
-3|2|docs/legal/evidence-notes.md|7ff43d3d2de70d62|| Withdrawals off: neither a request nor a destination change is accepted | `` (`payoutsEnabled` on the request route), 
 2|2|docs/legal/evidence-notes.md|8346a18922c5e0fb|| Reports and blocks | `` (`reports`), `` (`user_blocks`) |
 2|2|docs/legal/evidence-notes.md|83fcd81ad82ea250|| Acceptance timestamps | `` (`accepted_terms_at` and the accepted_privacy_at column), `` (`age_verifications` keeps the
 1|1|docs/legal/evidence-notes.md|873c2271702ea597|| Prices come from the server; a changed paid-media price refuses the purchase | `` (`PRICE_CHANGED`), `backend/src/pric
@@ -494,6 +492,7 @@
 1|1|docs/legal/evidence-notes.md|8d5c06ebdf0fb9b9|| HTTPS only | `` |
 4|4|docs/legal/evidence-notes.md|8df3f861a6ce86f3|| In-app path | `` (the delete action, with reauthentication), `` (button label), `` (confirmation and its label), `` |
 4|4|docs/legal/evidence-notes.md|8e39869d9ffc1274|| Videos: one frame every 45 seconds, notice accepted first | ``, ``, ``, `` (`live_moderation_disclosure`) |
+7|7|docs/legal/evidence-notes.md|8e5f03586b2a5bbe|| The invitation reaches the person only as an app notification, and only if they already hold that contact on a verifie
 13|9|docs/legal/evidence-notes.md|90aa0c8270ef659f|| Country and bio, and gender behind a flag. The gender control exists (`ProfileGenderField.kt`, rendered at `` only whe
 1|1|docs/legal/evidence-notes.md|92a41fda3f7a9b74|| Only the result of a check is kept, not the image | `` (`moderation_samples` has no image column) |
 2|2|docs/legal/evidence-notes.md|9393d0b3ad6d5593|| Users can report a person, a message, a stream or a call | `` (`POST /api/reports`), `` (a report is created by its re

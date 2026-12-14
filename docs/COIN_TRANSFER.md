@@ -53,10 +53,10 @@ global flag.
   reach back.
 - **The server reads the account, never the request.** The guard on the payout route is
   `isCoinTransferEnabled` (`backend/src/ledgerStore.js:2402-2403`) called with the authenticated
-  uid (`backend/src/server.js:1966`), which answers `409 PAYOUT_MOVED_TO_COIN_TRANSFER`.
+  uid (`backend/src/server.js:1981`), which answers `409 PAYOUT_MOVED_TO_COIN_TRANSFER`.
   Nothing in the body can claim the switch.
 - **One transaction, and a resend cannot move the coins twice.** `POST /api/coin-transfer`
-  (`backend/src/server.js:1994`) takes an `idempotency-key` header; the Postgres path holds the
+  (`backend/src/server.js:2009`) takes an `idempotency-key` header; the Postgres path holds the
   wallet row `FOR UPDATE` and a unique index on the client key settles a racing resend. The wallet
   payload carries a `coinTransfer` block only for an account whose switch is on - absent, not
   `false`, for every other account.

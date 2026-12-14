@@ -67,7 +67,7 @@ The reward has a reason code, not an amount owed; the transfer has a recipient, 
   (`backend/src/authMiddleware.js:71`) is a money permission and super-admin only through the matrix:
   minting coins for an account is a stronger power than reviewing a withdrawal, so a finance operator
   who approves payouts does not thereby create coins. The reward route
-  (`backend/src/server.js:3709`) needs it and the flag. It is the only route that does: the
+  (`backend/src/server.js:3727`) needs it and the flag. It is the only route that does: the
   per-agent payout route it also guarded is gone, and the permission stays because removing it would
   hand the mint to every finance operator.
 - **The key is the retry.** Every issuance and every transfer takes an idempotency key; the same key
