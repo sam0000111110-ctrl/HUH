@@ -9786,7 +9786,6 @@ export class PostgresLedgerStore {
           [fromUid, toUid]
         );
         const senderRow = locked.rows.find((r) => r.uid === fromUid);
-        const recipientRow = locked.rows.find((r) => r.uid === toUid);
         const balance = Number(senderRow?.points_balance || 0);
         if (balance < amount) {
           throw new CallEngineError('INSUFFICIENT_COINS', 'رصيد النقاط غير كافٍ للتحويل', 402, { balance, requested: amount });
