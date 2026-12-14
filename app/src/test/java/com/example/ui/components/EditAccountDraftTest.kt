@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import com.example.data.model.UserProfile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -47,5 +48,25 @@ class EditAccountDraftTest {
         val payload = editAccountPayload(draft, blankProfile)
         assertEquals("sam", payload.name)
         assertEquals("EG", payload.country)
+    }
+
+    /**
+     * Every value in a draft has to be stated, so no caller can leave the gender out and have an
+     * empty declaration invented for it.
+     *
+     * The cases above pin what the two functions do with the values they are given; this one pins the
+     * shape that keeps a caller from giving no value at all. Kotlin compiles a defaulted constructor
+     * parameter into a second, synthetic constructor carrying a `DefaultConstructorMarker`; with no
+     * defaults there is no such constructor, so this reddens the moment a default comes back.
+     */
+    @Test
+    fun `the draft cannot be built without stating every value`() {
+        val defaulted = EditAccountDraft::class.java.declaredConstructors.filter { constructor ->
+            constructor.parameterTypes.any { it.name == "kotlin.jvm.internal.DefaultConstructorMarker" }
+        }
+        assertTrue(
+            "a defaulted parameter would let a save carry a gender nobody chose: $defaulted",
+            defaulted.isEmpty()
+        )
     }
 }
