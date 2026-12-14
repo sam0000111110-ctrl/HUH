@@ -2,10 +2,12 @@ package com.example.ui
 
 import android.util.Log
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.data.model.LiveStreamRoom
 import com.example.data.model.effectiveAdminRole
+import com.example.data.remote.AgencyInviteDeliveryDto
 import com.example.util.firstWithin
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -228,6 +230,23 @@ internal fun AyerViewModel.saveGiftCatalogFromAdmin(gifts: List<com.example.data
 }
 
 /**
+ * What the inviter is told after an invite is created.
+ *
+ * The two sentences are not two ways of saying the same thing. "The invite went to X" is only true
+ * when a notification actually reached a device, and delivery needs the invitee to already hold that
+ * contact on a verified account: there is no SMS and no email in the backend, so an invitation to
+ * someone who is not a user yet is stored and sent to nobody. In that case the honest sentence is
+ * that it is saved and will be there when they join - which is exactly what happens, because the
+ * invite is surfaced on their sign-in.
+ *
+ * A response that carries no delivery outcome is the old server's answer. It is read as not
+ * delivered, because the claim that it was is the one nothing in that answer supports.
+ */
+@StringRes
+internal fun inviteNoticeRes(delivery: AgencyInviteDeliveryDto?): Int =
+    if (delivery?.delivered == true) R.string.vm_subagent_invited else R.string.vm_subagent_invite_saved
+
+/**
  * Offer a real account a place under this agency.
  *
  * The dialog collects the contact the invite has to reach, not a name: the person is not a user yet,
@@ -241,8 +260,12 @@ internal fun AyerViewModel.inviteSubAgent(phone: String, email: String = "") {
     }
     viewModelScope.launch {
         repository.inviteSubAgent(phone, email)
-            .onSuccess { invite ->
-                _uiNotice.value = msg(R.string.vm_subagent_invited, invite.inviteePhone.ifBlank { invite.inviteeEmail })
+            .onSuccess { created ->
+                val invite = created.invite
+                _uiNotice.value = msg(
+                    inviteNoticeRes(created.delivery),
+                    invite.inviteePhone.ifBlank { invite.inviteeEmail }
+                )
                 loadAgencyInvites()
             }
             .onFailure { err ->

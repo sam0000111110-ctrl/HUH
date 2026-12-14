@@ -85,7 +85,7 @@ Account, chat and media data are in Google Cloud (Firestore and Cloud Storage). 
 | The result of a moderation check on a frame | 180 days, and longer while a report that depends on it is open. We keep the result, not the image |
 | Your database record after you delete your account | 30 days, if nothing else needs it |
 | The record of a payout: amount, route, the decision, and the payment reference | 1 year after the payout is paid, rejected or cancelled |
-| The phone number or email address on an agency invitation | 30 days after the invitation is accepted, declined, cancelled or expires, and at once if either account is deleted. An invitation nobody answers expires 14 days after it is sent, and the 30 days run from then. The invitation record stays, with a hash of the contact instead of the contact |
+| The phone number or email address on an agency invitation | 30 days after the invitation is accepted, declined, cancelled or expires, and at once if either account is deleted. An invitation nobody answers expires 14 days after it is sent, and the 30 days run from then. The invitation record stays, with a hash of the contact instead of the contact, and that hash is deleted 5 years after the contact was, the same period as our money records |
 | The emptied account record that our reports, moderation records and payout rows point at | No fixed period. It holds no name, photo, contact details or date of birth |
 | Database backups | Up to 14 days |
 

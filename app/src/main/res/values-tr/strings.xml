@@ -494,6 +494,7 @@
     <string name="agency_invite_state_cancelled">Geri çekildi</string>
     <string name="agency_invite_contact_removed">İletişim kaldırıldı</string>
     <string name="vm_subagent_invited">Davet %1$s adresine gönderildi</string>
+    <string name="vm_subagent_invite_saved">Davet kaydedildi. %1$s katıldığında görecek.</string>
     <string name="vm_invite_accepted">Davet kabul edildi. Artık alt ajanssınız.</string>
     <string name="vm_invite_accept_failed">Davet kabul edilemedi</string>
     <string name="vm_invite_declined">Davet reddedildi</string>

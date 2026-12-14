@@ -14,6 +14,7 @@ each one, Arabic included, before the next release.
 | `pchat_delivery_failed` | Private chat, in the seller's own bubble for a paid file the backend recorded as not delivered | de, en, es, fr, hi, in, pt, ru, tr | تعذّر إيصال هذا الملف. |
 | `agent_transfer_*` (30 keys) | The agent transfer sheet: recipient, amount, note, the free-coin line, the gift list, the confirmations, and the server refusal codes | de, en, es, fr, hi, in, pt, ru, tr | تحويل عملات أو هدايا (and the rest) |
 | `badge_agent` | Profile identity header and private chat header, the chip beside the name | de, en, es, fr, hi, in, pt, ru, tr | وكيل |
+| `vm_subagent_invite_saved` | Agency screen, the notice after an invite is created for a contact that belongs to no verified account, so nothing was sent and the invite waits for them at sign-up | de, en, es, fr, hi, in, pt, ru, tr | تم حفظ الدعوة، وستظهر لـ %1$s عند الانضمام. |
 
 Scope: only the keys added by the client fixers during this wave. Any string another fixer adds
 belongs in this table, marked the same way, rather than shipping as if a speaker had written it.

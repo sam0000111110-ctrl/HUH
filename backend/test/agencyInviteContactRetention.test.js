@@ -8,7 +8,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MemoryLedgerStore } from '../src/ledgerStore.js';
-import { resolveRetentionConfig, RETENTION_DEFAULTS } from '../src/retentionPurge.js';
+import {
+  purgeInviteContactHashes,
+  resolveRetentionConfig,
+  RETENTION_DEFAULTS
+} from '../src/retentionPurge.js';
 
 process.env.PAYOUT_SETTLEMENT_HOLD_HOURS = '0';
 process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
@@ -143,6 +147,103 @@ test('deleting either account clears the contact immediately, and the row stays'
   assert.equal(sent.state, 'CANCELLED');
 });
 
+// ---------------------------------------------------------------------------------------------
+// The digest's own period.
+//
+// The contact is replaced by a SHA-256 digest, and 052 set no period for it: a digest of a phone
+// number stayed on the row for ever, and a phone number's space is small enough to walk. The window
+// is the money window, because a dispute about who an offer went to is a dispute about the commission
+// it led to. These tests drive the two statements the pass issues, over a table small enough to read.
+// ---------------------------------------------------------------------------------------------
+
+/** The two invite statements, over a tiny table, so what is counted and what changes can be read. */
+function inviteHashTable(rows) {
+  const issued = [];
+  const query = async (sql, params = []) => {
+    const flat = sql.replace(/\s+/g, ' ').trim();
+    issued.push({ sql: flat, params });
+    if (flat.includes('FROM agency_invites') && flat.includes('count(*)')) {
+      const cutoff = Date.parse(params[0]);
+      return { rows: [{ n: rows.filter((r) => r.hash && r.clearedAt && r.clearedAt <= cutoff).length }] };
+    }
+    if (flat.startsWith('UPDATE agency_invites') && flat.includes('SET invitee_contact_hash = NULL')) {
+      const cutoff = Date.parse(params[0]);
+      let cleared = 0;
+      for (const row of rows) {
+        if (row.hash && row.clearedAt && row.clearedAt <= cutoff) {
+          row.hash = null;
+          cleared += 1;
+        }
+      }
+      return { rowCount: cleared, rows: [] };
+    }
+    throw new Error(`unexpected statement: ${flat}`);
+  };
+  return { query, issued, rows };
+}
+
+const YEARS_5 = 5 * 365.25 * DAY_MS;
+
+test('a digest inside the money window stays, one past it is nulled, and the row is not touched', async () => {
+  const config = resolveRetentionConfig({});
+  const rows = [
+    // Decided, contact erased, and the erasure is older than the money window: the digest has no
+    // accounting value left, and it is the only thing this pass removes.
+    { id: 'agin_old', hash: 'a'.repeat(64), clearedAt: NOW - YEARS_5 - DAY_MS, state: 'DECLINED', rate: 20 },
+    // Erased four years ago: still inside the window, so a dispute can still be answered with it.
+    { id: 'agin_recent', hash: 'b'.repeat(64), clearedAt: NOW - 4 * 365.25 * DAY_MS, state: 'ACCEPTED', rate: 15 },
+    // No digest at all (a row whose contact was never erased): nothing to do.
+    { id: 'agin_pending', hash: null, clearedAt: null, state: 'PENDING', rate: 20 }
+  ];
+  const table = inviteHashTable(rows);
+  const summary = { dryRun: false, failed: 0 };
+
+  await purgeInviteContactHashes({ query: table.query, config, now: NOW, summary });
+
+  assert.equal(summary.inviteContactHashes.cleared, 1, 'one digest, and only the one past the window');
+  assert.equal(summary.inviteContactHashes.windowDays, Math.round(config.moneyRetentionYears * 365.25),
+    'the period is the money window, not a second number invented for this table');
+  assert.equal(rows[0].hash, null, 'the digest of a phone number is gone once it is too old to matter');
+  assert.equal(rows[1].hash, 'b'.repeat(64), 'a digest inside the window is kept');
+  assert.equal(rows[2].hash, null);
+  // Nothing else about the rows moved: the record of what was offered is what the inviter's list reads.
+  assert.equal(rows[0].state, 'DECLINED');
+  assert.equal(rows[0].rate, 20);
+  assert.equal(rows[0].clearedAt, NOW - YEARS_5 - DAY_MS, 'the time the contact was erased is the clock, and it stays');
+
+  // Idempotent: the second pass matches nothing, because the condition is on a value that is now NULL.
+  await purgeInviteContactHashes({ query: table.query, config, now: NOW, summary });
+  assert.equal(summary.inviteContactHashes.cleared, 0, 'a second pass changes nothing');
+  assert.equal(rows[1].hash, 'b'.repeat(64));
+});
+
+test('a dry run counts the digests it would null and changes none of them', async () => {
+  const config = resolveRetentionConfig({});
+  const rows = [{ id: 'agin_old', hash: 'c'.repeat(64), clearedAt: NOW - YEARS_5 - DAY_MS }];
+  const table = inviteHashTable(rows);
+  const summary = { dryRun: true, failed: 0 };
+
+  await purgeInviteContactHashes({ query: table.query, config, now: NOW, summary });
+
+  assert.equal(summary.inviteContactHashes.wouldClear, 1, 'the dry run says what a real pass would do');
+  assert.equal(summary.inviteContactHashes.cleared, 0);
+  assert.equal(rows[0].hash, 'c'.repeat(64), 'and it changed nothing');
+  assert.equal(table.issued.some((s) => s.sql.startsWith('UPDATE')), false, 'a dry run issues no write at all');
+});
+
+test('the digest window follows the money window when an operator moves it', async () => {
+  const config = resolveRetentionConfig({ RETENTION_MONEY_YEARS: '2' });
+  const rows = [{ id: 'agin_old', hash: 'd'.repeat(64), clearedAt: NOW - 3 * 365.25 * DAY_MS }];
+  const table = inviteHashTable(rows);
+  const summary = { dryRun: false, failed: 0 };
+
+  await purgeInviteContactHashes({ query: table.query, config, now: NOW, summary });
+
+  assert.equal(summary.inviteContactHashes.windowDays, Math.round(2 * 365.25), 'one number, one place');
+  assert.equal(summary.inviteContactHashes.cleared, 1, 'a shorter money window shortens this one with it');
+  assert.equal(rows[0].hash, null);
+});
+
 test('the retention window is one number, and it is thirty days', () => {
   const config = resolveRetentionConfig({});
   assert.equal(config.agencyInviteContactDays, 30);
@@ -223,6 +324,79 @@ test('Postgres erases a decided invite contact and leaves the row', { skip: skip
   // sets deleted_at - and the failure that sent this here was this line, not the deletion path.
   await pgPool.query(`DELETE FROM wallet_accounts WHERE uid = $1`, [deletedUid]);
   await pgPool.query(`DELETE FROM users WHERE uid = $1`, [deletedUid]);
+});
+
+test('Postgres nulls a digest past the money window, keeps a newer one, and keeps the row', { skip: skipPg, timeout: 180_000 }, async () => {
+  const pg = (await import('pg')).default;
+  const { runMigrations } = await import('../src/migrator.js');
+  if (!pgPool) pgPool = new pg.Pool({ connectionString: URL_DB, max: 1 });
+  if (!pgSchema) pgSchema = runMigrations(pgPool);
+  await pgSchema;
+
+  const tag = Math.random().toString(36).slice(2, 8);
+  const oldId = `agin_hash_old_${tag}`;
+  const newerId = `agin_hash_new_${tag}`;
+  const hash = 'e'.repeat(64);
+  // `accepted_uid` is not decoration: migration 051's `agency_invites_decision_consistent` refuses an
+  // ACCEPTED row without one, so a fixture that leaves it out describes a row the schema does not
+  // allow. There is no foreign key on the column on purpose (the record has to outlive the account),
+  // so a plain uid is a row the database accepts - and this half is the only thing that would have
+  // said so, because the in-memory store has no constraints to violate.
+  const acceptedUid = `agin_accepted_${tag}`;
+  await pgPool.query(
+    `INSERT INTO agency_invites
+       (id, agency_id, inviter_uid, invitee_phone, invitee_email, commission_percent, state, created_at, expires_at,
+        decided_at, accepted_uid, contact_cleared_at, invitee_contact_hash)
+     VALUES ($1,'ag_1','agent_1','','',20,'DECLINED', NOW() - INTERVAL '6 years', NOW() - INTERVAL '6 years',
+             NOW() - INTERVAL '6 years', NULL, NOW() - INTERVAL '6 years', $3),
+            ($2,'ag_1','agent_1','','',15,'ACCEPTED', NOW() - INTERVAL '1 year', NOW() - INTERVAL '1 year',
+             NOW() - INTERVAL '1 year', $4, NOW() - INTERVAL '1 year', $3)`,
+    [oldId, newerId, hash, acceptedUid]
+  );
+
+  const config = resolveRetentionConfig({});
+  // By id, not by position. `agin_hash_new_...` sorts before `agin_hash_old_...`, so a row order read
+  // off the ids is the reverse of the order this test means, and the first CI run asserted each row
+  // against the other's expectation. A map makes the id the only thing that decides which row is which.
+  const read = async () => {
+    const res = await pgPool.query(
+      `SELECT id, state, commission_percent, accepted_uid, contact_cleared_at, invitee_contact_hash
+         FROM agency_invites WHERE id = ANY($1::text[])`,
+      [[oldId, newerId]]
+    );
+    return new Map(res.rows.map((row) => [row.id, row]));
+  };
+  const before = await read();
+
+  // The dry run first: it has to say there is work, and it has to change nothing.
+  const dry = { dryRun: true, failed: 0 };
+  await purgeInviteContactHashes({ query: (sql, params) => pgPool.query(sql, params), config, now: Date.now(), summary: dry });
+  assert.ok(dry.inviteContactHashes.wouldClear >= 1, 'the dry run counts the digest it would null');
+  assert.equal((await read()).get(newerId).invitee_contact_hash, hash, 'and nulls nothing');
+
+  const summary = { dryRun: false, failed: 0 };
+  await purgeInviteContactHashes({ query: (sql, params) => pgPool.query(sql, params), config, now: Date.now(), summary });
+  assert.ok(summary.inviteContactHashes.cleared >= 1, 'the real pass nulls it');
+
+  const after = await read();
+  assert.equal(after.get(oldId).invitee_contact_hash, null, 'the digest of a contact erased six years ago is gone');
+  assert.equal(after.get(newerId).invitee_contact_hash, hash, 'a digest inside the money window is kept');
+  assert.equal(after.get(newerId).accepted_uid, acceptedUid, 'and the row is still the accepted offer the schema requires it to be');
+  // The row is the record of what was offered: only the digest column moved.
+  assert.equal(after.get(oldId).state, before.get(oldId).state);
+  assert.equal(after.get(oldId).commission_percent, before.get(oldId).commission_percent);
+  assert.deepEqual(after.get(oldId).contact_cleared_at, before.get(oldId).contact_cleared_at);
+
+  // Idempotent. The count is not asserted globally here: the database is shared with the rest of the
+  // suite, so what this pins is that a second pass leaves these rows exactly as the first one did.
+  const second = { dryRun: false, failed: 0 };
+  await purgeInviteContactHashes({ query: (sql, params) => pgPool.query(sql, params), config, now: Date.now(), summary: second });
+  const again = await read();
+  for (const id of [oldId, newerId]) {
+    assert.deepEqual(again.get(id), after.get(id), 'a second pass changes nothing');
+  }
+
+  await pgPool.query(`DELETE FROM agency_invites WHERE id = ANY($1::text[])`, [[oldId, newerId]]);
 });
 
 test.after(async () => {

@@ -20,6 +20,9 @@
 //     answer for how long a payout record is kept, and the published retention table says one year.
 //     Only a final state is deleted: a request still in review or approved is an open obligation and
 //     stays, whatever the clock says.
+//   * the phone number or email address on a decided agency invite, 30 days after the decision, and
+//     the digest that replaced it once the row is past the money window. The row itself is never
+//     deleted: it is the record of what was offered, at what rate, and what became of it.
 //
 // Safety rules, in the same spirit as the content purge:
 //
@@ -58,7 +61,10 @@ export const RETENTION_DEFAULTS = {
   moderationEvidenceDays: 180,
   payoutRecordMonths: 12,
   // How long an invite keeps the phone or email somebody typed about another person after the offer
-  // is decided. An undecided invite expires at 14 days and the window runs from there.
+  // is decided. An undecided invite expires at 14 days and the window runs from there. The digest
+  // that replacing the contact leaves behind has its own period, and it is not a second number here:
+  // it is the money window below (moneyRetentionYears), because the only thing a digest is still for
+  // is a dispute about the commission the offer led to.
   agencyInviteContactDays: 30,
   batchSize: 200,
   dryRun: true,
@@ -322,6 +328,14 @@ export async function runRetentionPurge({ query, withTransaction, config, now = 
     summary.failed += 1;
   }
 
+  // The digest the erased contact left behind has a period too, and it is its own pass so that a
+  // failure in the contact window cannot leave the digests in place for another day.
+  try {
+    await purgeInviteContactHashes({ query, config: resolved, now, summary });
+  } catch {
+    summary.failed += 1;
+  }
+
   summary.ok = summary.failed === 0;
   await writeRunLog({ query, summary, dryRun: summary.dryRun });
   return summary;
@@ -367,6 +381,56 @@ async function purgeInviteContacts({ query, config, now, summary }) {
     [cutoff.toISOString()]
   );
   summary.inviteContacts.cleared = Number(cleared?.rowCount || 0);
+}
+
+/**
+ * Null the digest of an erased invite contact once the row is too old to be of any accounting value.
+ *
+ * Migration 052 replaced the contact with a SHA-256 digest so that a later dispute about which person
+ * an offer went to could still be answered. It set no period for the digest, which left a hash of
+ * somebody's phone number on the row for ever - and a phone number's space is small enough to walk,
+ * so a digest of one is still data about a person who never used the app.
+ *
+ * The period is the money window (`moneyRetentionYears`, 5 years), counted from the moment the
+ * contact itself was erased. It is deliberately that number and not a second one: the only thing the
+ * digest is still for is a dispute about the commission an offer led to, which is a money question,
+ * and this file already answers how long a money record is kept. A separate figure here would be a
+ * second answer to the same question and the two could drift apart. Nothing else on the row moves:
+ * the state, the rate and the dates are the record of what was offered and what became of it, and
+ * they are what the inviter's list reads.
+ *
+ * Additive and idempotent: it only ever moves `invitee_contact_hash` from a value to NULL, only on
+ * rows whose contact was already erased and whose erasure is older than the window, so a second pass
+ * matches nothing and no other column is touched. A dry run counts and changes nothing.
+ *
+ * Exported so the two statements can be run against a real database without running the whole pass:
+ * `postgres-money` runs the suite against PostgreSQL, and a window whose SQL only ever ran against a
+ * stand-in is a window nobody has seen the database enforce.
+ */
+export async function purgeInviteContactHashes({ query, config, now, summary }) {
+  const windowDays = config.moneyRetentionYears * YEAR_DAYS;
+  const cutoff = new Date(now - windowDays * DAY_MS);
+  summary.inviteContactHashes = { cleared: 0, wouldClear: 0, windowDays: Math.round(windowDays) };
+  if (summary.dryRun) {
+    const would = await query(
+      `SELECT count(*)::int AS n FROM agency_invites
+        WHERE invitee_contact_hash IS NOT NULL
+          AND contact_cleared_at IS NOT NULL
+          AND contact_cleared_at <= $1`,
+      [cutoff.toISOString()]
+    );
+    summary.inviteContactHashes.wouldClear = Number(would?.rows?.[0]?.n || 0);
+    return;
+  }
+  const cleared = await query(
+    `UPDATE agency_invites
+        SET invitee_contact_hash = NULL
+      WHERE invitee_contact_hash IS NOT NULL
+        AND contact_cleared_at IS NOT NULL
+        AND contact_cleared_at <= $1`,
+    [cutoff.toISOString()]
+  );
+  summary.inviteContactHashes.cleared = Number(cleared?.rowCount || 0);
 }
 
 /** A calendar-month cutoff: 12 months before `now` is the same day last year, not 365 days back. */
@@ -610,7 +674,12 @@ async function writeRunLog({ query, summary, dryRun }) {
     dryRun,
     moneyCutoff: summary.moneyCutoff,
     graceCutoff: summary.graceCutoff,
-    records: summary.records
+    records: summary.records,
+    // The two invite windows run outside `records` because they are not record deletions. Both are
+    // carried here so a dry-run pass says what it would clear: a window whose count is only in the
+    // return value is a window nobody can read before turning the job on.
+    inviteContacts: summary.inviteContacts,
+    inviteContactHashes: summary.inviteContactHashes
   };
   try {
     await query(

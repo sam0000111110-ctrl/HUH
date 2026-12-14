@@ -859,6 +859,18 @@ export function createCallServer({
       commissionPercent: invite.commissionPercent
     });
   };
+  /**
+   * What the create call actually did about delivery, in the answer to it.
+   *
+   * The inviter is told one of two things, and which one is not a guess the app can make: a push
+   * only goes out when the contact belongs to an account that has verified it, and there is no SMS
+   * and no email anywhere in this backend. So the outcome is decided here, where the send happened,
+   * and the answer carries it. The offer stands either way - this says what became of the
+   * notification, not whether the invite exists.
+   */
+  const inviteDeliveryOutcome = (result) => (result?.sent === true
+    ? { delivered: true, reasonCode: 'DELIVERED' }
+    : { delivered: false, reasonCode: String(result?.reason || 'NOT_DELIVERED').slice(0, 40) });
   const countRateLimited = metrics.counter('http_rate_limited_total');
   const appCheck = createAppCheckVerifier({ env, fetchImpl });
   // Said out loud at boot, once, because "App Check is off" is invisible otherwise and the limits it
@@ -1880,10 +1892,12 @@ export function createCallServer({
           inviteeEmail: body.inviteeEmail || '',
           commissionPercent: body.commissionPercent ?? null
         });
-        // The offer stands whether or not this reaches anyone: delivery never decides that.
-        await deliverAgencyInvite({ ledger: activeLedger, invite: created?.invite, inviterName: user.name || '' })
-          .catch(() => {});
-        return sendJson(res, 201, created);
+        // The offer stands whether or not this reaches anyone: delivery never decides that. What it
+        // did is carried back in the answer, because the app has to say which of the two happened.
+        const delivery = await deliverAgencyInvite({
+          ledger: activeLedger, invite: created?.invite, inviterName: user.name || ''
+        }).catch(() => ({ sent: false, reason: 'DELIVERY_FAILED' }));
+        return sendJson(res, 201, { ...created, delivery: inviteDeliveryOutcome(delivery) });
       }
 
       // ----------------------------------------------------------------------------------------
@@ -1909,9 +1923,10 @@ export function createCallServer({
           inviteeEmail: body.inviteeEmail || '',
           commissionPercent: body.commissionPercent ?? null
         });
-        await deliverAgencyInvite({ ledger: activeLedger, invite: created?.invite, inviterName: user.name || '' })
-          .catch(() => {});
-        return sendJson(res, 201, created);
+        const delivery = await deliverAgencyInvite({
+          ledger: activeLedger, invite: created?.invite, inviterName: user.name || ''
+        }).catch(() => ({ sent: false, reason: 'DELIVERY_FAILED' }));
+        return sendJson(res, 201, { ...created, delivery: inviteDeliveryOutcome(delivery) });
       }
 
       const inviteAcceptMatch = pathname.match(/^\/api\/agency\/invites\/([^/]+)\/accept$/);

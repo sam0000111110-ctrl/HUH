@@ -494,6 +494,7 @@
     <string name="agency_invite_state_cancelled">Retirado</string>
     <string name="agency_invite_contact_removed">Contato removido</string>
     <string name="vm_subagent_invited">O convite foi enviado para %1$s</string>
+    <string name="vm_subagent_invite_saved">Convite guardado. %1$s vai vê-lo ao entrar.</string>
     <string name="vm_invite_accepted">Convite aceito. Agora você é subagente.</string>
     <string name="vm_invite_accept_failed">Não foi possível aceitar o convite</string>
     <string name="vm_invite_declined">Convite recusado</string>
