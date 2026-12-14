@@ -61,7 +61,7 @@ for an agent to move earnings. How it closes is below, and it is not a global fl
   `POST /api/admin/users/<uid>/coin-transfer` (`backend/src/server.js:457`), which needs
   `ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN` - a permission of its own, so an operator who may review a
   withdrawal is not thereby allowed to open a second way for an account to move earnings. Turning it
-  on needs a reason (`COIN_TRANSFER_REASON_REQUIRED`, `backend/src/ledgerStore.js:2376-2375`) and
+  on needs a reason (`COIN_TRANSFER_REASON_REQUIRED`, `backend/src/ledgerStore.js:2376`) and
   writes an audit row naming the actor (`_auditSync`, `backend/src/ledgerStore.js:2388-2393`).
   Turning it off is the safe direction and needs no reason. No global flag, no environment variable,
   no app-side setting.

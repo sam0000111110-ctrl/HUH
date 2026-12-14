@@ -31,6 +31,7 @@ docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/server.js:5337|6e8700b3f7e
 docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/server.js:5413|e9b68dd59518638c|if (summary.overQuota > 0 || summary.errors?.length || summary.ok === false) {
 docs/account-deletion.md|5f9e2adacc2eaa98|AyerRepository.kt:1077|36c2115deecf6db5|* device even with no network.
 docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AccountDeletionAuth.kt:39-42|b9b636bc84a42b98|fun refusalOf(error: Throwable?): Refusal = when {
+docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AyerRepository.kt:3040|1953cb099bbcc8fc|return Result.failure(AyerError(R.string.err_account_delete_reauth))
 docs/account-deletion.md|7115a7dcc6875404|AyerViewModel.kt:2302-2306|82457de7615239b9|if (fresh.isFailure) {
 docs/account-deletion.md|79ad117dd2efe6a8|ledgerStore.js:549|778f9cf0919a5f1e|throw new CallEngineError('ACCOUNT_DELETED', 'هذا الحساب محذوف', 403);
 docs/account-deletion.md|79ad117dd2efe6a8|ledgerStore.js:6760|4706be0b594e194e|let returned = 0;
@@ -119,6 +120,7 @@ docs/CAPACITY_LIMITS.md|4e9419656376d577|backend/src/callEngine.js:843|35ea734f3
 docs/CAPACITY_LIMITS.md|4e9419656376d577|backend/src/server.js:728|cbe91fc34eb98497|const envMaxCalls = Number(env.MAX_CONCURRENT_CALLS || 0);
 docs/COIN_TRANSFER.md|171d6d17fe9073e7|backend/src/ledgerStore.js:2405-2406|45a2e14699e31afe|*/
 docs/COIN_TRANSFER.md|4a5e0469af6519ae|backend/src/server.js:457|833ffa08406b11cd|path: `users/${uid}`,
+docs/COIN_TRANSFER.md|7040e7cf903bf48e|backend/src/ledgerStore.js:2376|08a5434f2114fbea|throw new CallEngineError('COIN_TRANSFER_REASON_REQUIRED', 'تشغيل تحويل العملات يحتاج سبباً مسجلاً',
 docs/COIN_TRANSFER.md|7f855df001ac355d|backend/sql/schema.sql:142|4b50e5e9d0fc7f9c|CREATE TABLE IF NOT EXISTS economy_config (
 docs/COIN_TRANSFER.md|80d1d179bfb90ec5|backend/src/server.js:1966|5269f6ba5791cf08|if (await activeLedger.isCoinTransferEnabled({ uid: user.uid })) {
 docs/COIN_TRANSFER.md|84d413b91ff6c8ae|backend/src/server.js:1994|8d7c31bbf6cb1951|const rawKey = String(req.headers['idempotency-key'] || body.idempotencyKey || '').trim();
@@ -188,13 +190,13 @@ docs/FINDINGS_INDEX.md|038644d749fadbb9|realtimeEngine.js:22|6b0a5ce383239ed5|ex
 docs/FINDINGS_INDEX.md|03c36632f6f89b63|ui/screens/PrivateChatMessageBubble.kt:356-364|e475f768d6df31d2|val stageGate = remember { PaidMediaStageGate() }
 docs/FINDINGS_INDEX.md|03ccfbec25a2841d|backend/src/callReliability.js:67|36be85b986ee3789|streamTokenRefresh: false,
 docs/FINDINGS_INDEX.md|03ccfbec25a2841d|backend/src/server.js:2912|046300955b068b9f|if (!callReliabilityConfig.flags.streamTokenRefresh) {
-docs/FINDINGS_INDEX.md|0477757c16db5789|ui/screens/AdminPlatformQueuesTab.kt:1240|c76477983f5050a2|* the log can tell a typed reason from a default, and a later prose string cannot pass for machinery
+docs/FINDINGS_INDEX.md|0477757c16db5789|ui/screens/AdminPlatformQueuesTab.kt:1242|77eb7256b592b597|internal object AdminAuditDefaults {
 docs/FINDINGS_INDEX.md|0477757c16db5789|ui/screens/AdminPlatformQueuesTab.kt:309|221c31d6e1794136|onClick = { onReviewAge(sub.uid, "REJECTED", AdminAuditDefaults.AGE_MISMATCH) },
 docs/FINDINGS_INDEX.md|0477757c16db5789|ui/screens/AdminPlatformQueuesTab.kt:394|0a1820c985d46be6|req.id,
-docs/FINDINGS_INDEX.md|0477757c16db5789|ui/screens/AdminPlatformQueuesTab.kt:443|97974321372fb46e|}
+docs/FINDINGS_INDEX.md|0477757c16db5789|ui/screens/AdminPlatformQueuesTab.kt:445|cc1be3a188e00333|onClick = { onReviewPayout(req.id, "REJECTED", AdminAuditDefaults.PAYOUT_ACCOUNT_INCOMPLETE, null) }
 docs/FINDINGS_INDEX.md|0477757c16db5789|ui/screens/AdminPlatformQueuesTab.kt:548|59e63d80f6b6485e|Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-docs/FINDINGS_INDEX.md|0477757c16db5789|ui/screens/AdminPlatformQueuesTab.kt:555|a89a4bc75bdd676b|}
-docs/FINDINGS_INDEX.md|0477757c16db5789|ui/screens/AdminPlatformQueuesTab.kt:600|d70b96a4caae0e44|}
+docs/FINDINGS_INDEX.md|0477757c16db5789|ui/screens/AdminPlatformQueuesTab.kt:557|3523aaebd9b6a94e|onClick = { onReviewModerationSample(sample.id, "APPROVED", AdminAuditDefaults.MOD_OK_REVIEWED) },
+docs/FINDINGS_INDEX.md|0477757c16db5789|ui/screens/AdminPlatformQueuesTab.kt:602|e3c979b624e98119|onClick = { onReviewHostApplication(applicant.uid, "REJECTED", null, AdminAuditDefaults.HOST_TERMS_F
 docs/FINDINGS_INDEX.md|08b524560c5fb2fe|app/src/main/java/com/example/ui/components/ConnectingRippleAnimation.kt:312-331|a9d26b0e64f5209e|fun ConnectingStatusBanner(
 docs/FINDINGS_INDEX.md|0e162a9ab08c0b84|app/src/main/java/com/example/calls/CallLiveKitEngine.kt:93|71a6917455df3856|val connectionState: StateFlow<LiveConnectionState> = _connectionState.asStateFlow()
 docs/FINDINGS_INDEX.md|0e162a9ab08c0b84|app/src/main/java/com/example/calls/CallReconnectSource.kt:73-78|027886ccd6850a66|private fun errorCode(response: Response<*>): String? {
@@ -435,6 +437,7 @@ docs/FINDINGS_INDEX.md|87015e2dea57dc3b|backend/test/helpers/lockBarrier.js:19|5
 docs/FINDINGS_INDEX.md|87015e2dea57dc3b|backend/test/serverBoot.test.js:49|128d79500c063c78|await new Promise((r) => setTimeout(r, 200));
 docs/FINDINGS_INDEX.md|87015e2dea57dc3b|backend/test/serverBoot.test.js:58|9788f67761b911a9|await new Promise((r) => setTimeout(r, 200));
 docs/FINDINGS_INDEX.md|8893a46cb5b231de|data/local/PendingWriteEntity.kt:22-30|ae7f759ea85414b9|data class PendingWriteEntity(
+docs/FINDINGS_INDEX.md|8d05a6e1894c1c51|backend/src/authMiddleware.js:91|fafb155fdcef17b3|[ADMIN_ROLES.AGENCY_MANAGER]: new Set([
 docs/FINDINGS_INDEX.md|8d05a6e1894c1c51|backend/src/server.js:14|3e976c2f6b952d18|import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, hasAdminPermission, isPlatfo
 docs/FINDINGS_INDEX.md|8e31d244664749be|AgenciesCards.kt:150-180|f0c0b739e027a193|Spacer(modifier = Modifier.height(10.dp))
 docs/FINDINGS_INDEX.md|8e31d244664749be|backend/src/ledgerStore.js:2092-2125|d9528b234f2c202a|assertAccountActive(user);
@@ -527,6 +530,7 @@ docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/src/ledgerStore.js:3921|ca7a2461
 docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/src/ledgerStore.js:567-575|88be00c3c8c76c5a|*
 docs/FINDINGS_INDEX.md|a5b7e31391849bcc|backend/src/ledgerStore.js:573|7a0f32da5b9deed7|export function assertGiftRecipientEligible({ recipient, blocked = false }) {
 docs/FINDINGS_INDEX.md|a8a804e93b63949c|backend/src/ledgerStore.js:10222-10232|529e9559f176a3ce|await c.query(
+docs/FINDINGS_INDEX.md|a8a804e93b63949c|backend/src/ledgerStore.js:4567|146cd5e751b04eb2|wallet.reservedPayoutCoins += coins;
 docs/FINDINGS_INDEX.md|a8a804e93b63949c|ui/screens/AgenciesScreen.kt:208-209|641cc6e0f3427209|val earningsAvailability by viewModel.earningsAvailability.collectAsStateWithLifecycle()
 docs/FINDINGS_INDEX.md|a8a804e93b63949c|ui/screens/AgenciesScreenTabs.kt:226-245|3acd9712d12a6fdb|Spacer(modifier = Modifier.height(2.dp))
 docs/FINDINGS_INDEX.md|a8e74262e19d1802|app/src/main/java/com/example/ui/components/LiveStreamReportDialog.kt:66-68|dc0c3180293939ac|@Composable
@@ -685,7 +689,7 @@ docs/KNOWN-ISSUES.md|c8acf515036d2e3c|firestore.rules:283-291|5b4331e7ec782d96|r
 docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|backend/src/server.js:194|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/server.js:194|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
-docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/server.js:3357|75e15c2998f610f0|// is what POST /api/paid-media/unlock requires while chat media moderation is on; with the
+docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/server.js:3360|66f969f3e855484c|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
 docs/legal/data-safety-answer-sheet.md|1dc0f5d70db364e1|app/src/main/java/com/example/ui/screens/LoginScreen.kt:466|0ce30d6f1f6112ed|.signInWithCredential(GoogleAuthProvider.getCredential(token, null))
 docs/legal/data-safety-answer-sheet.md|30c5057741dadc59|app/build.gradle.kts:364|3a8fe4e87206d25c|// implementation(libs.play.services.location)
 docs/legal/data-safety-answer-sheet.md|30c5057741dadc59|app/src/main/AndroidManifest.xml:5-16|627fc333c808ff1f|<uses-permission android:name="android.permission.INTERNET" />
@@ -715,7 +719,7 @@ docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/java/com/example/util
 docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/java/com/example/util/ModerationDisclosure.kt:31|f7c2312f8043bdc8|fun recordAccepted(context: Context, uid: String) {
 docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/java/com/example/util/StreamModerationSampler.kt:71|58855211114f1457|if (!disclosureAccepted) {
 docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/res/values-en/strings.xml:1694|2d3a1883db5451ee|<string name="live_moderation_disclosure">While you are live, a frame from your camera is sent every
-docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/ledgerStore.js:2211|17b3321e3c39ac91|};
+docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/ledgerStore.js:2215|82feda9be68518b2|assertAccountActive(user);
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/ledgerStore.js:544|f0e3c75c784a52f7|export function assertAccountActive(user) {
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/routes/wallet.js:350|d1da7edadcc53e83|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/server.js:2628|39f01372940c292c|if (method === 'POST' && pathname === '/api/match/join') {
@@ -867,6 +871,7 @@ docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/moderationService.js:5
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:194|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2307-2324|9ad62a8aa3cda85a|// ==========================================================
+docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2308|3236a154cd8abf32|if (method === 'POST' && pathname === '/api/moderation/samples') {
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:3360|66f969f3e855484c|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:3378|a493595ad4165483|const bucket = typeof adminBridge.getStorageBucket === 'function' ? adminBridge.getStorageBucket() :
 docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|app/build.gradle.kts:357|96883d2b9c2da520|implementation(libs.firebase.appcheck.playintegrity)
