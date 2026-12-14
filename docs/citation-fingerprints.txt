@@ -2,22 +2,22 @@
 # Written by `node scripts/check-doc-citations.mjs --write-fingerprints`. Every changed line here is
 # a citation whose content a person is accepting; --check-fingerprints fails on a mismatch, on a
 # citation with no line here, and on a mismatch that lands in more than one place in the file.
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2971|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2974|54d5606ec051169f|val bearer = getBearerHeader()
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2978|b284de5da86d7e05|val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2987|3f035ca5662a3f1c|val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3027|d2e2eacb76c4bcd6|clearLocalSessionData()
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:846|7d68a5b4b2cbb2f5|val api = platformApi
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3002|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3005|54d5606ec051169f|val bearer = getBearerHeader()
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3009|b284de5da86d7e05|val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3018|3f035ca5662a3f1c|val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3058|d2e2eacb76c4bcd6|clearLocalSessionData()
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:877|7d68a5b4b2cbb2f5|val api = platformApi
 docs/account-deletion.md|090d56c5eb7436f1|backend/src/server.js:2232|837950f1c728ba04|accountGate.invalidate(user.uid);
 docs/account-deletion.md|231438a491c607b7|backend/src/server.js:2218|9074ddcb04da8dd8|if (method === 'DELETE' && pathname === '/api/account') {
-docs/account-deletion.md|294444bdf576b587|AyerRepository.kt:2972-2976|e88f2edb3b4edacf|val api = platformApi
+docs/account-deletion.md|294444bdf576b587|AyerRepository.kt:3003-3007|e88f2edb3b4edacf|val api = platformApi
 docs/account-deletion.md|294444bdf576b587|BackendPlatformApi.kt:1421|3a5fe5b8e84f4e1b|@Header("Authorization") bearerToken: String
 docs/account-deletion.md|3d6caf3fc2ad9e32|UserProfileSettingsCards.kt:612-635|36a5a2e0d47a33e5|text = stringResource(R.string.up_delete_confirm_title),
 docs/account-deletion.md|3f7ef44714a055bb|backend/src/server.js:2262|abf1bb0d11b7716b|const contentCleanup = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: user.uid })
 docs/account-deletion.md|4ff128500e0ac7ae|backend/src/server.js:2222|8519f40b727af736|const moneyLeftBehind = await Promise.resolve(activeLedger.getAccountDeletionMoneySummary({ uid: use
-docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2946-2976|43e29b5fe1f97d2c|return Result.success(updated)
-docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2987|3f035ca5662a3f1c|val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
-docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:3027|d2e2eacb76c4bcd6|clearLocalSessionData()
+docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2977-3007|43e29b5fe1f97d2c|return Result.success(updated)
+docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:3018|3f035ca5662a3f1c|val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:3058|d2e2eacb76c4bcd6|clearLocalSessionData()
 docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2218-2262|990c0cd30a66b601|if (method === 'DELETE' && pathname === '/api/account') {
 docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2242|a6e28c1a3fd80b07|const mediaCleanup = await cleanupPaidMediaForDeletedUser({ adminBridge, fetchImpl, uid: user.uid })
 docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2246|9abbdec6bcbae261|const friendCleanup = await deleteFriendsForDeletedUser({ adminBridge, uid: user.uid }).catch(() =>
@@ -29,9 +29,9 @@ docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/contentPurge.js:243-248|77
 docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/contentPurge.js:277|24d7e02b9c1cdb33|async function markNeedsHuman({ adminBridge, path, attempts, lastError = '' }) {
 docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/server.js:5410|6e8700b3f7ec269d|const purgeIntervalMs = Math.max(60_000, Number(env.CONTENT_PURGE_INTERVAL_MS || 10 * 60 * 1000));
 docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/server.js:5413|9c7f12dc731701e0|const summary = await runContentPurgeNow({ limit: 50 });
-docs/account-deletion.md|5f9e2adacc2eaa98|AyerRepository.kt:1046|36c2115deecf6db5|* device even with no network.
+docs/account-deletion.md|5f9e2adacc2eaa98|AyerRepository.kt:1077|36c2115deecf6db5|* device even with no network.
 docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AccountDeletionAuth.kt:39-42|b9b636bc84a42b98|fun refusalOf(error: Throwable?): Refusal = when {
-docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AyerRepository.kt:3012-3013|2fdb453460cefef7|AccountDeletionAuth.Step.REAUTH_REQUIRED ->
+docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AyerRepository.kt:3043-3044|2fdb453460cefef7|AccountDeletionAuth.Step.REAUTH_REQUIRED ->
 docs/account-deletion.md|7115a7dcc6875404|AyerViewModel.kt:2311-2315|ae7e87dbfe70d970|_uiNotice.value = noticeFor(fresh.exceptionOrNull(), R.string.err_account_delete_reauth)
 docs/account-deletion.md|79ad117dd2efe6a8|ledgerStore.js:13776|d9f7aacf5691c12e|async deleteUserAccount({ uid }) {
 docs/account-deletion.md|79ad117dd2efe6a8|ledgerStore.js:6760|5befc9f23cb1abc9|async deleteUserAccount({ uid }) {
@@ -41,7 +41,7 @@ docs/account-deletion.md|c84402b45598f387|backend/src/server.js:2250|4ccb41ecab2
 docs/account-deletion.md|d541e1dcd08320e2|backend/src/server.js:2258|e704df78b9e51ed3|await markAccessRevoked(user.uid, 'DELETED');
 docs/account-deletion.md|d541e1dcd08320e2|backend/src/server.js:446|36e7f100481c85e6|async function markAccessRevoked(uid, status) {
 docs/account-deletion.md|d657be3f3a94c9a6|UserProfileSettingsCards.kt:543-553|c2fb3019e1e441e0|.testTag("btn_delete_account_action")
-docs/account-deletion.md|da6262d518c5b1df|AyerRepository.kt:2971|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
+docs/account-deletion.md|da6262d518c5b1df|AyerRepository.kt:3002|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
 docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:2304|40744c79279a715e|fun deleteAccountPermanently(
 docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:2306-2310|dae3f8b13f72e129|onResult: (Boolean) -> Unit = {}
 docs/account-deletion.md|da6262d518c5b1df|UserProfileScreen.kt:850|bad547ee1f663e28|reauthenticate = { AccountDeletionReauth.reauthenticate(context) }
@@ -54,7 +54,7 @@ docs/account-deletion.md|df5ecec4c90722b5|firebaseAdminBridge.js:680|0760c0f755a
 docs/account-deletion.md|ea1519525146515c|backend/src/server.js:2246|9abbdec6bcbae261|const friendCleanup = await deleteFriendsForDeletedUser({ adminBridge, uid: user.uid }).catch(() =>
 docs/account-deletion.md|ebe441800520142b|backend/src/server.js:2254|9dc85af62c03d072|const profileAnonymization = await anonymizeProfileForDeletedUser({ adminBridge, uid: user.uid }).ca
 docs/account-deletion.md|f136516e66d6c6cf|AccountDeletionAuth.kt:51-55|3845d83ae71ec93f|fun classify(serverReportsRecordGone: Boolean, refusal: Refusal): Step = when {
-docs/account-deletion.md|f136516e66d6c6cf|AyerRepository.kt:2999|654eae5c465552af|currentUser.delete().await()
+docs/account-deletion.md|f136516e66d6c6cf|AyerRepository.kt:3030|654eae5c465552af|currentUser.delete().await()
 docs/AGENT_REWARDS.md|009e138061849045|backend/src/ledgerStore.js:9698|82260fd6b04e447f|VALUES ($1,$2,'PLATFORM_REWARD','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))
 docs/AGENT_REWARDS.md|019b5f2c24651313|backend/src/server.js:3784|ba6faba6ddb9cc62|const agentRewardMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/rewards$/);
 docs/AGENT_REWARDS.md|019b5f2c24651313|backend/src/server.js:3816|c1068f33eb300613|const agentPayoutMethodMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/payout-method$/);
@@ -161,7 +161,7 @@ docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/hardening.js:125-165|168065f
 docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:5221-5223|290128150b1fec45|runContentPurgeNow: async ({ limit, dryRun, nowMs } = {}) => {
 docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:5278|b0a16b38bfcd5fa4|const envProblems = validateProductionEnv(process.env);
 docs/DEPLOY_RUNBOOK.md|93c295d4b5b17411|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
-docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/data/repository/AyerRepository.kt:1068|5d849776bca09574|open suspend fun notifyServerSignOut(): Result<Unit> {
+docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/data/repository/AyerRepository.kt:1099|5d849776bca09574|open suspend fun notifyServerSignOut(): Result<Unit> {
 docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/ui/AyerViewModel.kt:3529|21fa5f7c51503e99|repository.notifyServerSignOut().getOrThrow()
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/chatMediaClearance.js:263|923866012daddc28|return { cleared: false, code: 'CHAT_MEDIA_VIDEO_NOT_SCORED', status: 409, ...base, reason: 'VIDEO_N
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/hardening.js:155-156|57e968a1638c6a16|if (String(env.CHAT_MEDIA_MODERATION_ENABLED || '').trim().toLowerCase() === 'true' && !hasModeratio
@@ -227,7 +227,7 @@ docs/FINDINGS_INDEX.md|1f2431a1f3fd2259|backend/src/ledgerStore.js:11296-11298|4
 docs/FINDINGS_INDEX.md|1f2431a1f3fd2259|backend/src/ledgerStore.js:4747-4749|45b6cafe30232a64|reviewerUid: null,
 docs/FINDINGS_INDEX.md|1f2431a1f3fd2259|ui/screens/AdminPlatformQueuesTab.kt:326|cf3886c70dbe71c6|EmptyQueueCard(
 docs/FINDINGS_INDEX.md|202f705b05297a1d|app/src/main/java/com/example/ui/components/LiveStreamLayout.kt:996-998|e22a83fa23ce7b0e|val vip = message.senderVip == true
-docs/FINDINGS_INDEX.md|21259827a61cf14e|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:276|84ea34010049e2d5|status = doc.getString("status") ?: "SENT"
+docs/FINDINGS_INDEX.md|21259827a61cf14e|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:280|84ea34010049e2d5|status = doc.getString("status") ?: "SENT"
 docs/FINDINGS_INDEX.md|21259827a61cf14e|app/src/main/java/com/example/ui/screens/PrivateChatScreen.kt:847|090b64f360835f58|val status = message.callLogStatus ?: "ENDED"
 docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:1357|da772498110ef8e0|fun callCoinsPerMinute(): Int? = _serverPricing.value?.callCoinsPerMinute
 docs/FINDINGS_INDEX.md|21259827a61cf14e|AyerViewModel.kt:1408|656b3ffd510f8d4e|val countryCode = if (_hideLocationInMatch.value) "SA" else profile?.countryCode?.takeIf { it.isNotB
@@ -243,9 +243,9 @@ docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/ledgerStore.js:8696|1b20dd1f
 docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/realtimeEngine.js:261|a47c1139ec4b13e5|if (a.genderFilter !== 'ANY' && b.userGender !== a.genderFilter) {
 docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/realtimeEngine.js:264|669e27abf6c743de|if (b.genderFilter !== 'ANY' && a.userGender !== b.genderFilter) {
 docs/FINDINGS_INDEX.md|21259827a61cf14e|backend/src/server.js:3735|b8e9ec70d5dc7f84|const payoutDestinationMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/payout-destination$/);
-docs/FINDINGS_INDEX.md|21259827a61cf14e|FirestoreChatService.kt:276|84ea34010049e2d5|status = doc.getString("status") ?: "SENT"
-docs/FINDINGS_INDEX.md|21259827a61cf14e|FirestoreChatService.kt:320|4b983ddd19276544|status = "SENT"
-docs/FINDINGS_INDEX.md|21259827a61cf14e|FirestoreChatService.kt:330|44adedce9d7447bd|"status" to "SENT"
+docs/FINDINGS_INDEX.md|21259827a61cf14e|FirestoreChatService.kt:280|84ea34010049e2d5|status = doc.getString("status") ?: "SENT"
+docs/FINDINGS_INDEX.md|21259827a61cf14e|FirestoreChatService.kt:324|4b983ddd19276544|status = "SENT"
+docs/FINDINGS_INDEX.md|21259827a61cf14e|FirestoreChatService.kt:334|44adedce9d7447bd|"status" to "SENT"
 docs/FINDINGS_INDEX.md|21259827a61cf14e|PrivateChatScreen.kt:847|090b64f360835f58|val status = message.callLogStatus ?: "ENDED"
 docs/FINDINGS_INDEX.md|22b5ae5836f690e2|app/src/main/java/com/example/ui/components/LiveGiftAnimationOverlay.kt:104-106|80dc31d240c446dd|// Keyed on the send, not on the sound: two gifts of the same kind arriving inside the effect
 docs/FINDINGS_INDEX.md|22b5ae5836f690e2|LiveGiftAnimationOverlay.kt:106|be6250831dbfb1c9|LaunchedEffect(activeGift?.sendId) {
@@ -267,7 +267,7 @@ docs/FINDINGS_INDEX.md|2cc157e9b5cec8ce|data/local/TransactionDao.kt:21|d12225c3
 docs/FINDINGS_INDEX.md|3188a6f8c4f7728b|backend/src/reconcileLedger.js:1-191|f2d7eed852bad98c|/**
 docs/FINDINGS_INDEX.md|3188a6f8c4f7728b|backend/src/server.js:5342|cc87683738688fb3|const playReconcileIntervalMs = Math.max(60_000, Number(env.PLAY_RECONCILE_INTERVAL_MS || 6 * 60 * 6
 docs/FINDINGS_INDEX.md|3188a6f8c4f7728b|backend/src/server.js:5354|7d1de1275b2a347d|metrics.inc('play_reconcile_failed_total');
-docs/FINDINGS_INDEX.md|3217635a251ffa76|app/src/main/java/com/example/data/repository/AyerRepository.kt:1982-2002|671c5e0cd3d80fdc|val message: String,
+docs/FINDINGS_INDEX.md|3217635a251ffa76|app/src/main/java/com/example/data/repository/AyerRepository.kt:2013-2033|671c5e0cd3d80fdc|val message: String,
 docs/FINDINGS_INDEX.md|3217635a251ffa76|backend/src/ledgerStore.js:6182-6203|095e68db45d0ef95|chatId,
 docs/FINDINGS_INDEX.md|3217635a251ffa76|ui/AyerViewModel.kt:4597|6a1901f37b0f1ea1|msg(R.string.vm_refund_pending_with_id, outcome.message, outcome.requestId.orEmpty())
 docs/FINDINGS_INDEX.md|33753d7db46145c7|ui/screens/HighlightTagLabels.kt:19|647775d5e25bc003|internal fun highlightTagLabelRes(storedOrId: String?): Int? = when (HighlightTags.fromStored(stored
@@ -331,7 +331,7 @@ docs/FINDINGS_INDEX.md|54b6710e4ccc3850|app/src/main/java/com/example/util/AyerN
 docs/FINDINGS_INDEX.md|54b6710e4ccc3850|backend/src/callTelemetry.js:241|6c50cf6b81fdca56|hasRecord(callId) {
 docs/FINDINGS_INDEX.md|54b6710e4ccc3850|backend/src/server.js:3177|c7c8cad3b5b8141b|if (!callTelemetry.hasRecord(repeatCallId)) {
 docs/FINDINGS_INDEX.md|558419a1dff54cfb|backend/src/contentRetention.js:35|b62ebc684fe4dfad|{ collectionId: 'streams', fieldPath: 'hostUid' },
-docs/FINDINGS_INDEX.md|558419a1dff54cfb|FirestoreChatService.kt:856-858|73cdec35f14fde39|// denied, not just the other person's messages.
+docs/FINDINGS_INDEX.md|558419a1dff54cfb|FirestoreChatService.kt:860-862|73cdec35f14fde39|// denied, not just the other person's messages.
 docs/FINDINGS_INDEX.md|575e15646a8c4d85|ui/screens/MatchActionDeck.kt:384-385|d90ef20c6ce0a6af|var selectedStreamId by remember { mutableStateOf(liveStreams.firstOrNull()?.id) }
 docs/FINDINGS_INDEX.md|5abd2de38f6df8d0|backend/src/chatMediaClearance.js:56-116|55113c540c23b7f2|export async function resolveChatMediaReview({
 docs/FINDINGS_INDEX.md|5abd2de38f6df8d0|backend/src/chatMediaViolation.js:50-80|96e259854f4f05fb|alreadyRemoved: Boolean(removed?.alreadyRemoved),
@@ -431,11 +431,11 @@ docs/FINDINGS_INDEX.md|7ee37938e1752f30|backend/src/moderationService.js:387|3a8
 docs/FINDINGS_INDEX.md|7ee37938e1752f30|backend/src/moderationService.js:432-434|1a129e7fecfc2da6|const budgetExceeded =
 docs/FINDINGS_INDEX.md|7ee37938e1752f30|backend/src/moderationService.js:439|c2ddde5df117421a|const accountCapReached = accountUsage.sampleCount >= this.dailyMaxSamplesPerAccount;
 docs/FINDINGS_INDEX.md|7ee37938e1752f30|backend/src/server.js:2312-2314|be0ec9c33c444b64|if (body.streamId && !sampleStream) {
-docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|app/src/main/java/com/example/data/repository/AyerRepository.kt:290|8d97d3ab67c6811d|private suspend fun firebaseIdToken(): String? = try {
-docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|AyerRepository.kt:1051|0988b3d722bb4c8f|} catch (cancelled: CancellationException) {
-docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|AyerRepository.kt:2424|9e0e0783d325612f|if (t is kotlinx.coroutines.CancellationException) throw t
-docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|AyerRepository.kt:561|3aab35c2cba4167d|private suspend fun getBearerHeader(): String? =
-docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|data/remote/FirestoreChatService.kt:455-457|7653b818307f1038|val claims = runCatching {
+docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|app/src/main/java/com/example/data/repository/AyerRepository.kt:302|8d97d3ab67c6811d|private suspend fun firebaseIdToken(): String? = try {
+docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|AyerRepository.kt:1082|0988b3d722bb4c8f|} catch (cancelled: CancellationException) {
+docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|AyerRepository.kt:2455|9e0e0783d325612f|if (t is kotlinx.coroutines.CancellationException) throw t
+docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|AyerRepository.kt:571|3aab35c2cba4167d|private suspend fun getBearerHeader(): String? =
+docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|data/remote/FirestoreChatService.kt:459-461|7653b818307f1038|val claims = runCatching {
 docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|ui/AyerViewModel.kt:911|464e683c17f51b29|callGovernanceManager = CallGovernanceManager(
 docs/FINDINGS_INDEX.md|7fcbbf3b3c3b8a0a|ui/AyerViewModel.kt:916|c326c69061cf9ccf|auth?.currentUser?.getIdToken(false)?.await()?.token
 docs/FINDINGS_INDEX.md|87015e2dea57dc3b|backend/test/adminReplaceConcurrency.test.js:111|192a685f9ea98e20|await waitUntilReplaceIsBlocked(pool, 'badge_levels', replace, held.processID);
@@ -493,14 +493,14 @@ docs/FINDINGS_INDEX.md|99c180b96f11fc04|UserProfileBadgesActivityCards.kt:8|4c88
 docs/FINDINGS_INDEX.md|9cb02e14867a3d33|ui/screens/UserProfileBadgesActivityCards.kt:557-560|da9ef027825cd56f|RecentActivityItem(
 docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|backend/src/server.js:1687|43e3ba392fa02d63|amountMicros: verified.chargedAmountMicros ?? null,
 docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|backend/src/server.js:555|f76bfdf1af98563c|await withLedger((l) => l.markUnderageLockPending?.({ uid: safeUid, atMs: Date.now() }));
-docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|FirestoreChatService.kt:196-198|68d0ba2e4af30e27|fs.collection("age_verifications").document(uid)
+docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|FirestoreChatService.kt:200-202|68d0ba2e4af30e27|fs.collection("age_verifications").document(uid)
 docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|ledgerStore.js:2188-2196|a933be2dbb39c856|* fail closed, so a lock the mirror never received refuses a legitimate applicant. The flag says
 docs/FINDINGS_INDEX.md|9dee02dbbd8860fc|ledgerStore.js:8443|7d88230e085a0b28|const activityRes = await c.query(
 docs/FINDINGS_INDEX.md|a08d4e1919d4f02b|AyerViewModelAdmin.kt:115|38aa0f7a32d89dd3|val usd = com.example.util.usdForCoins(amountCoins, serverPricing.value?.coinsPerUsd)
 docs/FINDINGS_INDEX.md|a08d4e1919d4f02b|ui/AyerViewModelAdmin.kt:115|38aa0f7a32d89dd3|val usd = com.example.util.usdForCoins(amountCoins, serverPricing.value?.coinsPerUsd)
 docs/FINDINGS_INDEX.md|a111c86619b939a7|ui/screens/UserProfileBadgesActivityCards.kt:869-960|132fc8a709635159|fun CreateNewHighlightDialog(
 docs/FINDINGS_INDEX.md|a111c86619b939a7|ui/screens/UserProfileScreen.kt:1425-1431|b1032e5466c76d51|// Create New Highlight Dialog
-docs/FINDINGS_INDEX.md|a1919410cb610d6f|data/remote/FirestoreChatService.kt:1235-1236|0e474be49dcf9930|internal fun revealedMediaUri(hasPaidMedia: Boolean, isUnlocked: Boolean, mediaUri: String?): String
+docs/FINDINGS_INDEX.md|a1919410cb610d6f|data/remote/FirestoreChatService.kt:1239-1240|0e474be49dcf9930|internal fun revealedMediaUri(hasPaidMedia: Boolean, isUnlocked: Boolean, mediaUri: String?): String
 docs/FINDINGS_INDEX.md|a1919410cb610d6f|ui/screens/PaidVideoBubble.kt:88|d3221ff73923d821|val playable = !isMe && isDeliveredPaidUri(message.mediaUri)
 docs/FINDINGS_INDEX.md|a1919410cb610d6f|ui/screens/PrivateChatMessageBubble.kt:283-285|4c4864dfb3d70c18|val paidImageModel: Any? = mediaModel?.takeIf {
 docs/FINDINGS_INDEX.md|a201571b31b34dee|app/src/main/java/com/example/calls/CallLiveKitEngine.kt:457-471|f7212d8adbdacaa9|Log.i(TAG, "retry skipped: this connection has no rejoin closure")
@@ -518,8 +518,8 @@ docs/FINDINGS_INDEX.md|a201571b31b34dee|AyerViewModel.kt:902|330a018278b6dfb0|su
 docs/FINDINGS_INDEX.md|a201571b31b34dee|backend/src/callReliability.js:43|58c0a4af3acdd997|recoveryLadder: false,
 docs/FINDINGS_INDEX.md|a201571b31b34dee|backend/src/callReliability.js:67|36be85b986ee3789|streamTokenRefresh: false,
 docs/FINDINGS_INDEX.md|a201571b31b34dee|backend/src/callReliability.js:71|8abdf62055bb3778|streamClientRecovery: false,
-docs/FINDINGS_INDEX.md|a201571b31b34dee|data/remote/FirestoreChatService.kt:455-457|7653b818307f1038|val claims = runCatching {
-docs/FINDINGS_INDEX.md|a201571b31b34dee|FirestoreChatService.kt:455-457|7653b818307f1038|val claims = runCatching {
+docs/FINDINGS_INDEX.md|a201571b31b34dee|data/remote/FirestoreChatService.kt:459-461|7653b818307f1038|val claims = runCatching {
+docs/FINDINGS_INDEX.md|a201571b31b34dee|FirestoreChatService.kt:459-461|7653b818307f1038|val claims = runCatching {
 docs/FINDINGS_INDEX.md|a201571b31b34dee|ui/AyerViewModel.kt:894|7b30ae04351d07b8|runCatching { auth?.currentUser?.getIdToken(true)?.await() }
 docs/FINDINGS_INDEX.md|a201571b31b34dee|ui/AyerViewModel.kt:902|330a018278b6dfb0|subscriptionStatus = repository.subscriptionStatus
 docs/FINDINGS_INDEX.md|a2e35cceda0bd5d5|backend/src/ledgerStore.js:10797|27f5e772f14cbdcf|RETURNING inviter_uid, expires_at`,
@@ -553,7 +553,7 @@ docs/FINDINGS_INDEX.md|aa1b9a089acf29e6|MainActivity.kt:165-170|d5fbc7f31db6427a
 docs/FINDINGS_INDEX.md|aa1b9a089acf29e6|MainActivity.kt:171-176|4cb123a773cfce1e|}
 docs/FINDINGS_INDEX.md|aab8b0da81065285|AccountStatusGate.kt:34|fc52b12a21648f92|fun canEnterApp(profile: UserProfile?): Boolean {
 docs/FINDINGS_INDEX.md|aab8b0da81065285|AgeVerificationGateScreen.kt:72-75|a37a22313324defe|val accountStatus = userProfile?.status?.trim()?.uppercase().orEmpty()
-docs/FINDINGS_INDEX.md|aab8b0da81065285|AyerRepository.kt:641|0b1e1b2a62e111fd|isAdmin = backendUser?.isAdmin ?: current.isAdmin,
+docs/FINDINGS_INDEX.md|aab8b0da81065285|AyerRepository.kt:651|0b1e1b2a62e111fd|isAdmin = backendUser?.isAdmin ?: current.isAdmin,
 docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/sql/schema.sql:30|a878b1b300c32933|status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED', 'BANNED')),
 docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:1399|f915788c07254d9b|accountDeleted: Boolean(this.users.get(reqItem.uid)?.deletedAt),
 docs/FINDINGS_INDEX.md|aab8b0da81065285|backend/src/ledgerStore.js:3890|7bfd39e2548e92be|return { user: this._publicUser(host), previousSubAgentUid: previous };
@@ -571,7 +571,7 @@ docs/FINDINGS_INDEX.md|aab8b0da81065285|server.js:3872-3904|fad08044197d6eea|con
 docs/FINDINGS_INDEX.md|aab8b0da81065285|server.js:3896|c52b84c57f433d7e|targetUid,
 docs/FINDINGS_INDEX.md|aab8b0da81065285|server.js:3904|53f15e69e0167f8f|agencyName: body.agencyName
 docs/FINDINGS_INDEX.md|ab1ab4775024da3e|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:1430|351cf8fb2a24cb11|@POST("api/billing/verify-play-purchase")
-docs/FINDINGS_INDEX.md|ab1ab4775024da3e|app/src/main/java/com/example/data/repository/AyerRepository.kt:2350-2360|769ff6ef50c7da3d|val res = api.createPayoutRequest(
+docs/FINDINGS_INDEX.md|ab1ab4775024da3e|app/src/main/java/com/example/data/repository/AyerRepository.kt:2381-2391|769ff6ef50c7da3d|val res = api.createPayoutRequest(
 docs/FINDINGS_INDEX.md|ab1ab4775024da3e|backend/src/ledgerStore.js:10992|c17e685fa73ffdf7|if ((sender.wallet.debtCoins || 0) > 0) {
 docs/FINDINGS_INDEX.md|ab1ab4775024da3e|backend/src/ledgerStore.js:11457|1b3b7b6a363212d4|if (ext?.status) {
 docs/FINDINGS_INDEX.md|ab1ab4775024da3e|backend/src/ledgerStore.js:4614|d2620b2417cceee6|async createPayoutRequest({ uid, amountCoins, payoutMethod = 'BANK_TRANSFER', bankAccountHolder, ban
@@ -596,7 +596,7 @@ docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/paidVideo.js:45|d3e0c7a5e58e
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/routes/wallet.js:220|e044899ec5bd5f7f|const videoConfig = resolveVideoConfig(env);
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/routes/wallet.js:430-434|46820fbf448ab769|recipientUid: resolvedRecipient,
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|backend/src/routes/wallet.js:681|e81b240228dace1e|validateVideoDocument({ fields: protectedDoc.fields, chatId, sellerUid, messageId, priceCoins: locke
-docs/FINDINGS_INDEX.md|b8b9333178eb60a7|data/remote/FirestoreChatService.kt:1019-1043|9569ba231933682f|"participantIds" to listOf(authUid, friendUid),
+docs/FINDINGS_INDEX.md|b8b9333178eb60a7|data/remote/FirestoreChatService.kt:1023-1047|9569ba231933682f|"participantIds" to listOf(authUid, friendUid),
 docs/FINDINGS_INDEX.md|b8b9333178eb60a7|firestore.rules:229-254|317c8a6d60390402|(!('pointsBalance' in data) || data.pointsBalance == 0) &&
 docs/FINDINGS_INDEX.md|bb51cf97fa685462|app/src/main/java/com/example/ui/components/StreamCategoryFilterBar.kt:164-172|9090c338bd7be404|// chip and the number of cards on screen cannot disagree.
 docs/FINDINGS_INDEX.md|be4243e93c99370f|app/src/main/java/com/example/util/StreamModerationSampler.kt:22-40|9d1e148cad4bc07e|* backend moderation endpoint.
@@ -704,7 +704,7 @@ docs/legal/data-safety-answer-sheet.md|1dc0f5d70db364e1|app/src/main/java/com/ex
 docs/legal/data-safety-answer-sheet.md|1e5917ec75ce60e7|backend/src/server.js:1948|0419750330df247b|assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'سحب الأرباح');
 docs/legal/data-safety-answer-sheet.md|1e5917ec75ce60e7|backend/src/server.js:1973-1981|fcfd2d99b5d54ac5|const created = await activeLedger.createPayoutRequest({
 docs/legal/data-safety-answer-sheet.md|6830044e1efc67fe|backend/src/livekitJwt.js:17|3fe6aaab28084dbb|export function signHs256Jwt(payload, apiSecret) {
-docs/legal/data-safety-answer-sheet.md|7666d4e7c3354da0|app/src/main/java/com/example/data/repository/AyerRepository.kt:1401-1425|9f0289f90fe60c6e|
+docs/legal/data-safety-answer-sheet.md|7666d4e7c3354da0|app/src/main/java/com/example/data/repository/AyerRepository.kt:1432-1456|9f0289f90fe60c6e|
 docs/legal/data-safety-answer-sheet.md|7fc8d81c071e64d1|app/src/main/java/com/example/ui/AyerViewModel.kt:1409|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
 docs/legal/data-safety-answer-sheet.md|8fb411801f926b9f|backend/src/hardening.js:150|429002dee99ccf20|problems.push('No moderation provider is configured (GOOGLE_VISION_API_KEY, SIGHTENGINE_API_USER/SEC
 docs/legal/data-safety-answer-sheet.md|8fb411801f926b9f|backend/src/moderationService.js:132|b6c3534085cf0144|export class VisionSafeSearchProvider {
@@ -752,14 +752,14 @@ docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/server.js:2628|9bbba19
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/server.js:3142|c1f01f35c6c864db|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
 docs/legal/evidence-notes.md|133d9f398fc33f30|deploy/backup.sh:21|deb7625f5ecd22a5|KEEP_DAYS="${HUH_BACKUP_KEEP_DAYS:-14}"
 docs/legal/evidence-notes.md|1d0e94e0848a8545|app/src/main/java/com/example/ai/AiTranslationService.kt:79|988108a6bb4b00a7|Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
-docs/legal/evidence-notes.md|24968ad7f1003bac|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:840-853|0011a7725ef747f0|if (fs == null || authUid == null || myUid.isBlank() || friendUid.isBlank() || authUid != myUid) {
+docs/legal/evidence-notes.md|24968ad7f1003bac|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:844-857|0011a7725ef747f0|if (fs == null || authUid == null || myUid.isBlank() || friendUid.isBlank() || authUid != myUid) {
 docs/legal/evidence-notes.md|24968ad7f1003bac|app/src/main/java/com/example/util/StorageMediaHelper.kt:70|d16222d7f8a027b6|return "private_chats/${chatId.trim()}/${uid.trim()}/${messageId.trim()}.$safeExt"
 docs/legal/evidence-notes.md|24968ad7f1003bac|storage.rules:48-61|2d561a8be36984a8|match /private_chats/{chatId}/{uid}/{fileName} {
 docs/legal/evidence-notes.md|29c21aa7d203931e|backend/migrations/005_broadcast_badges.sql:4|26bd0c3d4343b8b7|ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number TEXT NOT NULL DEFAULT '';
 docs/legal/evidence-notes.md|29c21aa7d203931e|backend/src/ledgerStore.js:13813|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
 docs/legal/evidence-notes.md|29c21aa7d203931e|backend/src/ledgerStore.js:8626|d14e0c167033b9d7|async getPublicProfile(uid, { viewerUid = null, viewerIsStaff = false } = {}) {
 docs/legal/evidence-notes.md|29c21aa7d203931e|backend/src/server.js:1530|929bcec0ef2bacc6|const verifiedPhone = user.phoneVerified === true && user.phoneNumber ? user.phoneNumber : '';
-docs/legal/evidence-notes.md|2accd7cb86011b74|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:138|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
+docs/legal/evidence-notes.md|2accd7cb86011b74|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:142|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
 docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/accountDocuments.js:16-21|2b55d029616d9223|export const ACCOUNT_SCOPED_SUBCOLLECTIONS = Object.freeze([
 docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/ledgerStore.js:13813|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
 docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/profileAnonymize.js:24-31|4ad60029ba26a906|export const PROFILE_FIELDS_TO_REMOVE = Object.freeze([
@@ -847,16 +847,16 @@ docs/legal/evidence-notes.md|8e39869d9ffc1274|StreamModerationSampler.kt:37|68ff
 docs/legal/evidence-notes.md|8e39869d9ffc1274|StreamModerationSampler.kt:71|58855211114f1457|if (!disclosureAccepted) {
 docs/legal/evidence-notes.md|90aa0c8270ef659f|001_initial_schema.sql:12|765d70a1ad9ccb34|gender TEXT NOT NULL DEFAULT '',
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:140|5a1cff92c679c17b|val adminLiveHostPickerEnabled: Boolean = false, val genderFieldEnabled: Boolean = false,
-docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:647|4ead3021a7c98a08|gender?.let { payload["gender"] = it.trim().uppercase() }
-docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:657|2b1ab353d29f2461|suspend fun updateUserProfileFields(
-docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/repository/AyerRepository.kt:767|ecdaea128aab7389|countryCode = remoteDoc.countryCode,
+docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:651|4ead3021a7c98a08|gender?.let { payload["gender"] = it.trim().uppercase() }
+docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:661|2b1ab353d29f2461|suspend fun updateUserProfileFields(
+docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/repository/AyerRepository.kt:798|ecdaea128aab7389|countryCode = remoteDoc.countryCode,
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/ui/AyerViewModel.kt:1409|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:1302|cb5911a072abfcec|if (featureFlags.genderFieldEnabled) {
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/migrations/001_initial_schema.sql:12|765d70a1ad9ccb34|gender TEXT NOT NULL DEFAULT '',
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/migrations/001_initial_schema.sql:4|168fc54929cecaec|CREATE TABLE IF NOT EXISTS users (
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/src/server.js:2663|ec270f2e12898ff5|userGender: body.userGender || 'ANY',
 docs/legal/evidence-notes.md|90aa0c8270ef659f|BackendPlatformApi.kt:140|5a1cff92c679c17b|val adminLiveHostPickerEnabled: Boolean = false, val genderFieldEnabled: Boolean = false,
-docs/legal/evidence-notes.md|90aa0c8270ef659f|FirestoreChatService.kt:647|4ead3021a7c98a08|gender?.let { payload["gender"] = it.trim().uppercase() }
+docs/legal/evidence-notes.md|90aa0c8270ef659f|FirestoreChatService.kt:651|4ead3021a7c98a08|gender?.let { payload["gender"] = it.trim().uppercase() }
 docs/legal/evidence-notes.md|90aa0c8270ef659f|UserProfileScreen.kt:1302|cb5911a072abfcec|if (featureFlags.genderFieldEnabled) {
 docs/legal/evidence-notes.md|92a41fda3f7a9b74|backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25|df14fe25c81f8395|CREATE TABLE IF NOT EXISTS moderation_samples (
 docs/legal/evidence-notes.md|9393d0b3ad6d5593|backend/src/server.js:2104|d7d7e2129d90d835|if (method === 'POST' && pathname === '/api/reports') {
@@ -864,7 +864,7 @@ docs/legal/evidence-notes.md|9393d0b3ad6d5593|firestore.rules:646-655|daf27bf452
 docs/legal/evidence-notes.md|9a7d7f221159c9ca|backend/src/server.js:1613|b5a156e715d24220|if (method === 'POST' && pathname === '/api/billing/verify-play-purchase') {
 docs/legal/evidence-notes.md|9b937c6b340885f9|app/build.gradle.kts:348|f52334d976a724e8|implementation(libs.firebase.crashlytics)
 docs/legal/evidence-notes.md|9b937c6b340885f9|app/src/debug/AndroidManifest.xml:7|9a5e2ebc39ac4a11|android:name="firebase_crashlytics_collection_enabled"
-docs/legal/evidence-notes.md|a26e9909846a0ee0|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:138|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
+docs/legal/evidence-notes.md|a26e9909846a0ee0|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:142|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:210|6847d17aa332c20c|function profileHasNoNewPii() {
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:215|e0d70801c74ab1fe|function isSafeUserSelfCreate(data, userId) {
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:329-331|248a86c0ac4203f2|match /private_settings/{docId} {
@@ -874,6 +874,8 @@ docs/legal/evidence-notes.md|a9dabc1bb30514db|backend/src/profileAnonymize.js:52
 docs/legal/evidence-notes.md|a9dabc1bb30514db|backend/src/server.js:2193-2195|8cc8b2763b9c7ce6|}
 docs/legal/evidence-notes.md|aae7d8b763afe6f7|backend/migrations/002_wp2_wp1_economy_and_holds.sql:33|95cc1664ef03f791|CREATE TABLE IF NOT EXISTS daily_device_claims (
 docs/legal/evidence-notes.md|aae7d8b763afe6f7|backend/migrations/004_wp4_identity_status_rbac_moderation.sql:17|f7438447ae178a82|CREATE TABLE IF NOT EXISTS underage_device_locks (
+docs/legal/evidence-notes.md|af8601dd0e6caaf7|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:76-81|12288e0f7284048f|val safeName = (account.displayName?.trim()?.takeIf { it.isNotBlank() }
+docs/legal/evidence-notes.md|af8601dd0e6caaf7|backend/src/server.js:1534|424d469bc993e0dc|displayName: body.displayName || user.name || '',
 docs/legal/evidence-notes.md|b774e0a7471fd2aa|backend/migrations/001_initial_schema.sql:47|bf94ed67b3829d40|CREATE TABLE IF NOT EXISTS ledger_entries (
 docs/legal/evidence-notes.md|b774e0a7471fd2aa|backend/migrations/001_initial_schema.sql:64|17d0242014f1f2b3|CREATE TABLE IF NOT EXISTS iap_transactions (
 docs/legal/evidence-notes.md|bcfe9955eb3fc162|backend/src/profileAnonymize.js:18|e16d346ff179f583|export const ANONYMIZED_DISPLAY_NAME = '__deleted__';
@@ -885,8 +887,6 @@ docs/legal/evidence-notes.md|bda6987a5d3c2e89|backend/src/paidMediaRefund.js:20|
 docs/legal/evidence-notes.md|c08aa6823c56d97d|backend/src/moderationService.js:126|38a9dc572712e7a0|const PROHIBITED_TEXT_SIGNALS = [
 docs/legal/evidence-notes.md|c08aa6823c56d97d|backend/src/moderationService.js:522|355bf46bcba12dc2|const shouldTerminateStream = Boolean(
 docs/legal/evidence-notes.md|c08aa6823c56d97d|backend/src/server.js:2341|cab8df7496a0bbed|shouldTerminateStream: false,
-docs/legal/evidence-notes.md|c2b516ee326e964d|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:73-76|e925034f2a6cfbb0|?: firebaseUser.email?.substringBefore('@')?.trim()?.takeIf { it.isNotBlank() }
-docs/legal/evidence-notes.md|c2b516ee326e964d|backend/src/server.js:1534|424d469bc993e0dc|displayName: body.displayName || user.name || '',
 docs/legal/evidence-notes.md|c8cdb7535f2a9936|backend/migrations/001_initial_schema.sql:139|771ba3f4f68da6b1|CREATE TABLE IF NOT EXISTS call_sessions (
 docs/legal/evidence-notes.md|d36fd5228db005c0|app/src/main/java/com/example/data/ChatMediaVerification.kt:72-73|5bcbd7a64e152c6e|internal fun shouldAsk(flagEnabled: Boolean, paidStoragePath: String?): Boolean =
 docs/legal/evidence-notes.md|d36fd5228db005c0|app/src/main/java/com/example/ui/AyerViewModel.kt:3912|2b33b60148f27b21|repository.verifyPaidChatUpload(
@@ -984,19 +984,19 @@ docs/RESTART_STATE.md|0e19a820f58214ef|realtimeEngine.js:106|71de4aad94468ff5|th
 docs/RESTART_STATE.md|c0e8d64b1041dd6e|realtimeEngine.js:103|9de0ed4b4587f150|this.matchQueue = new Map(); // uid -> queue entry
 docs/RESTART_STATE.md|cd44f2ba47b22c55|backend/src/server.js:622|29135c080fa98da8|const getCallStoreAndHydrate = async () => {
 docs/RESTART_STATE.md|d3020b17f58e3d88|realtimeEngine.js:104-105|9bb91e6714257e33|this.activeMatches = new Map(); // matchId -> match object
-probe-client-table.md|031cf374306e5433|FirestoreChatService.kt:534-549|0e2603a3ed3b6c50|val reportData = hashMapOf<String, Any>(
-probe-client-table.md|24de9018d77cb5bf|FirestoreChatService.kt:79-100|9c65b586425fe49f|val createPayload = hashMapOf<String, Any>(
+probe-client-table.md|031cf374306e5433|FirestoreChatService.kt:538-553|0e2603a3ed3b6c50|val reportData = hashMapOf<String, Any>(
+probe-client-table.md|24de9018d77cb5bf|FirestoreChatService.kt:83-104|9c65b586425fe49f|val createPayload = hashMapOf<String, Any>(
 probe-client-table.md|2a8a165907fd8142|FirestoreCallSignalingService.kt:56-79|ddedfd8a6cfe6192|fs.collection("users").document(callerId).get()
-probe-client-table.md|469bf5fd75e7c830|FirestoreChatService.kt:444-465|003b90463116cc3c|val messageId = "smsg_${System.currentTimeMillis()}_${(100..999).random()}"
-probe-client-table.md|4e16331808f9e8df|FirestoreChatService.kt:1075-1080|9676d69eed874e9c|awaitAckOrQueue(
-probe-client-table.md|59d40bdff10cd88e|FirestoreChatService.kt:185-198|c08a6eeadc8f363a|val verificationPayload = hashMapOf<String, Any>(
-probe-client-table.md|60af7a82eddcf749|FirestoreChatService.kt:669-683|39d5f98813b15c73|val payload = hashMapOf<String, Any>(
-probe-client-table.md|66bf76952f1ee7dc|FirestoreChatService.kt:713-725|8a39e810c0008d59|fs.collection("users").document(uid)
-probe-client-table.md|7402011577eaacfb|FirestoreChatService.kt:572-586|88841af39e61018f|val reportData = hashMapOf<String, Any>(
-probe-client-table.md|7843bf1b2c8ee6af|FirestoreChatService.kt:1038-1064|f565a47912b20e0e|awaitAckOrQueue(
-probe-client-table.md|8823abd6c43099d2|FirestoreChatService.kt:202-210|492a6a5ca7ce998e|val userSafeUpdate = hashMapOf<String, Any>(
-probe-client-table.md|a48cf20f88ae3afd|FirestoreChatService.kt:1031-1038|fd5a416743089076|message.text?.let { payload["text"] = it }
-probe-client-table.md|c0e93abcce84cfd8|FirestoreChatService.kt:138-145|cdbcd79aada73e6b|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
+probe-client-table.md|469bf5fd75e7c830|FirestoreChatService.kt:448-469|003b90463116cc3c|val messageId = "smsg_${System.currentTimeMillis()}_${(100..999).random()}"
+probe-client-table.md|4e16331808f9e8df|FirestoreChatService.kt:1079-1084|9676d69eed874e9c|awaitAckOrQueue(
+probe-client-table.md|59d40bdff10cd88e|FirestoreChatService.kt:189-202|c08a6eeadc8f363a|val verificationPayload = hashMapOf<String, Any>(
+probe-client-table.md|60af7a82eddcf749|FirestoreChatService.kt:673-687|39d5f98813b15c73|val payload = hashMapOf<String, Any>(
+probe-client-table.md|66bf76952f1ee7dc|FirestoreChatService.kt:717-729|8a39e810c0008d59|fs.collection("users").document(uid)
+probe-client-table.md|7402011577eaacfb|FirestoreChatService.kt:576-590|88841af39e61018f|val reportData = hashMapOf<String, Any>(
+probe-client-table.md|7843bf1b2c8ee6af|FirestoreChatService.kt:1042-1068|f565a47912b20e0e|awaitAckOrQueue(
+probe-client-table.md|8823abd6c43099d2|FirestoreChatService.kt:206-214|492a6a5ca7ce998e|val userSafeUpdate = hashMapOf<String, Any>(
+probe-client-table.md|a48cf20f88ae3afd|FirestoreChatService.kt:1035-1042|fd5a416743089076|message.text?.let { payload["text"] = it }
+probe-client-table.md|c0e93abcce84cfd8|FirestoreChatService.kt:142-149|cdbcd79aada73e6b|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
 probe-client-table.md|c9de9c53670f953f|firestore.rules:640-642|ddd323acbe9b669f|allow update: if isAuthenticated() &&
-probe-client-table.md|e39218352fea4d15|FirestoreChatService.kt:704-711|19ea23d3fa7c0a75|fs.collection("users").document(uid).set(
+probe-client-table.md|e39218352fea4d15|FirestoreChatService.kt:708-715|19ea23d3fa7c0a75|fs.collection("users").document(uid).set(
 probe-client-table.md|f7a8b59be7da442c|FirestoreCallSignalingService.kt:91-104|105a9b578d2a0d45|fun updateCallSignalState(callId: String, state: CallLifecycleState, actorId: String) {

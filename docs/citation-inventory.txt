@@ -503,11 +503,11 @@
 1|1|docs/legal/evidence-notes.md|a944d740acd36a8c|| Other people see "deleted account" | `` (`display_name='حساب محذوف'`) |
 3|3|docs/legal/evidence-notes.md|a9dabc1bb30514db|| Deletion: what the emptied profile document still holds | `` (why the profile survives with status, role and moderatio
 2|2|docs/legal/evidence-notes.md|aae7d8b763afe6f7|| Hashed device id, free-coin limit, under-18 lock | `` (`underage_device_locks`), `` (`daily_device_claims`) |
+2|2|docs/legal/evidence-notes.md|af8601dd0e6caaf7|| Name, email, photo, account id from Google sign-in | `` (`photoUrl`, with the display name and the email, taken off th
 2|2|docs/legal/evidence-notes.md|b774e0a7471fd2aa|| Coin balance, purchases, ledger | `` (`ledger_entries`), `` (`iap_transactions`), `backend/src/playBillingVerifier.js`
 3|3|docs/legal/evidence-notes.md|bcfe9955eb3fc162|| Deletion: the profile document is emptied, not removed | `` (`ANONYMIZED_DISPLAY_NAME`), `` (`PROFILE_FIELDS_TO_REMOVE
 3|3|docs/legal/evidence-notes.md|bda6987a5d3c2e89|| Paid media refund: 24 hours, one per 30 days, failed delivery refunded at once | ``, ``, `` |
 3|3|docs/legal/evidence-notes.md|c08aa6823c56d97d|| The stream can be ended automatically by the check | `` (`PROHIBITED_TEXT_SIGNALS`), `` (`shouldTerminateStream`), `` 
-2|2|docs/legal/evidence-notes.md|c2b516ee326e964d|| Name, email, photo, account id from Google sign-in | `` (`photoUrl`, with the display name and the email, read off the
 1|1|docs/legal/evidence-notes.md|c8cdb7535f2a9936|| Call records | `` (`call_sessions`), `backend/src/callEngine.js` |
 18|14|docs/legal/evidence-notes.md|d36fd5228db005c0|| No automated check exists on private chat images | no chat image is scored today, and that is the owner's decision rat
 1|1|docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|| App-integrity token | `` (`firebase.appcheck.playintegrity`), `backend/src/appCheck.js` |
