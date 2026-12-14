@@ -18,23 +18,23 @@ client only ever updates the preview on one that exists).
 
 | # | Client write (source) | Verdict |
 |---|---|---|
-| 1 | users create, signup payload (FirestoreChatService.kt:79-100) | ALLOW |
-| 2 | users update, displayName+bio+country+updatedAt, bio only when the caller states it (updateUserProfileFields, FirestoreChatService.kt:669-683) | ALLOW |
-| 3 | users update, profileVisibility+directMessagePermission+updatedAt (updatePrivacySettings, FirestoreChatService.kt:704-711) | ALLOW |
-| 4 | users/{uid}/private_settings/preferences set (FirestoreChatService.kt:713-725) | ALLOW |
-| 5 | users/{uid}/private_settings/identity set, email+dob (savePrivateIdentity, FirestoreChatService.kt:138-145) | ALLOW |
-| 6 | users update, age+acceptedTermsAt+acceptedPrivacyAt+updatedAt (FirestoreChatService.kt:202-210) | ALLOW |
-| 7 | age_verifications create, client payload (FirestoreChatService.kt:185-198) | ALLOW |
-| 8 | private_chats/{chatId}/messages create, text payload (FirestoreChatService.kt:1075-1080) | ALLOW |
-| 9 | private_chats/{chatId}/messages create, paid payload hasPaidMedia+mediaKind (FirestoreChatService.kt:1031-1038) | ALLOW |
-| 10 | private_chats/{chatId}/protected create, paid media doc (FirestoreChatService.kt:1038-1064) | ALLOW |
+| 1 | users create, signup payload (FirestoreChatService.kt:83-104) | ALLOW |
+| 2 | users update, displayName+bio+country+updatedAt, bio only when the caller states it (updateUserProfileFields, FirestoreChatService.kt:673-687) | ALLOW |
+| 3 | users update, profileVisibility+directMessagePermission+updatedAt (updatePrivacySettings, FirestoreChatService.kt:708-715) | ALLOW |
+| 4 | users/{uid}/private_settings/preferences set (FirestoreChatService.kt:717-729) | ALLOW |
+| 5 | users/{uid}/private_settings/identity set, email+dob (savePrivateIdentity, FirestoreChatService.kt:142-149) | ALLOW |
+| 6 | users update, age+acceptedTermsAt+acceptedPrivacyAt+updatedAt (FirestoreChatService.kt:206-214) | ALLOW |
+| 7 | age_verifications create, client payload (FirestoreChatService.kt:189-202) | ALLOW |
+| 8 | private_chats/{chatId}/messages create, text payload (FirestoreChatService.kt:1079-1084) | ALLOW |
+| 9 | private_chats/{chatId}/messages create, paid payload hasPaidMedia+mediaKind (FirestoreChatService.kt:1035-1042) | ALLOW |
+| 10 | private_chats/{chatId}/protected create, paid media doc (FirestoreChatService.kt:1042-1068) | ALLOW |
 | 11 | calls create, callerName = the users document displayName (FirestoreCallSignalingService.kt:56-79) | ALLOW |
 | 12 | calls create, callerName blank (local profile not synced) | **DENY**, on purpose |
 | 13 | calls update, status+lastActorId+seq by the callee (FirestoreCallSignalingService.kt:91-104) | ALLOW |
 | 14 | streams update, host sets blockedViewerUids (rule rejects direct writes: firestore.rules:640-642) | **DENY**, on purpose: the block is a server write (`POST /api/streams/:id/block`), because it also has to reach the room's token mint |
-| 15 | streams/{id}/messages create, client payload (FirestoreChatService.kt:444-465) | ALLOW |
-| 16 | reports create, LIVE_STREAM payload (FirestoreChatService.kt:534-549) | ALLOW |
-| 17 | reports create, USER_PROFILE payload (FirestoreChatService.kt:572-586) | ALLOW |
+| 15 | streams/{id}/messages create, client payload (FirestoreChatService.kt:448-469) | ALLOW |
+| 16 | reports create, LIVE_STREAM payload (FirestoreChatService.kt:538-553) | ALLOW |
+| 17 | reports create, USER_PROFILE payload (FirestoreChatService.kt:576-590) | ALLOW |
 | 18 | users/{uid}/friends/{friendUid} merge lastMessage+updatedAt (the preview write) | ALLOW |
 | 19 | users update, vipActive on own profile | **DENY**, on purpose |
 | 20 | users update, broadcastLevel on own profile | **DENY**, on purpose |
