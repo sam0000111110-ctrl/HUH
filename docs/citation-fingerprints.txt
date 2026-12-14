@@ -369,8 +369,8 @@ docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/moderationService.js:5
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/moderationService.js:593|30bc38d8a20fe283|return { refusal: { error: 'SAMPLE_STREAM_REQUIRED', message: 'عينة الإطار تحتاج بثاً', sampleType:
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:194|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
-docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2308-2324|0b931a0865aeff14|if (method === 'POST' && pathname === '/api/moderation/samples') {
-docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2317|cb5f142daa692880|const requestedSampleType = callerSampleTypeFor(body.sampleType, sampleStream);
+docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2308-2317|f8df289809b8f75d|if (method === 'POST' && pathname === '/api/moderation/samples') {
+docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2317-2333|de3473f70024cdc0|const requestedSampleType = callerSampleTypeFor(body.sampleType, sampleStream);
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:3360|66f969f3e855484c|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:3378|a493595ad4165483|const bucket = typeof adminBridge.getStorageBucket === 'function' ? adminBridge.getStorageBucket() :
 docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|app/build.gradle.kts:357|96883d2b9c2da520|implementation(libs.firebase.appcheck.playintegrity)
