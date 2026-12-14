@@ -32,6 +32,7 @@ import com.example.data.model.LiveStreamRoom
 import com.example.data.model.NotificationType
 import com.example.data.model.PointTransaction
 import com.example.data.model.SubAgentItem
+import com.example.data.model.SignedInAccount
 import com.example.data.model.UserEngagementState
 import com.example.data.model.UserProfile
 import com.example.data.model.UserProfileReport
@@ -195,7 +196,18 @@ open class AyerRepository(
         val bearer = getBearerHeader()
      * the call is still refused before it leaves the device.
      */
-    private val bearerTokenProvider: suspend () -> String? = { firebaseIdToken() }
+    private val bearerTokenProvider: suspend () -> String? = { firebaseIdToken() },
+    /**
+     * The Firestore service every read and write in this class goes through.
+     *
+     * Built here by default, exactly as it always was, so every existing construction is unchanged.
+     * It is a parameter for one reason: a unit test can hand in a subclass whose
+     * [FirestoreChatService.syncUserOnSignIn] answers without a Firestore connection. Under
+     * Robolectric the real call fails, so the document came back null and the branch that builds the
+     * row from it never ran in any test in this repo.
+     */
+    private val firestoreChatService: FirestoreChatService =
+        FirestoreChatService(context.applicationContext)
 ) {
     companion object {
         /**
@@ -293,8 +305,6 @@ open class AyerRepository(
             null
         }
     }
-
-    private val firestoreChatService = FirestoreChatService(context.applicationContext)
 
     val userProfile: Flow<UserProfile?> = userDao.getUserProfile()
 
@@ -700,8 +710,29 @@ open class AyerRepository(
         _historyWindowTruncated.value = ledgerEntries != null && ledgerEntries.size >= WALLET_LEDGER_LIMIT
     }
 
-    suspend fun syncAuthenticatedUser(firebaseUser: FirebaseUser): Result<UserProfile> {
-        val remoteResult = firestoreChatService.syncUserOnSignIn(firebaseUser)
+    /**
+     * Reads the signed-in account from Firestore and writes the row the rest of the app runs on.
+     *
+     * The FirebaseUser stops at this edge: the four fields the sync reads are taken once, into a
+     * [SignedInAccount], and [syncSignedInAccount] does the work. That split is not cosmetic. A
+     * FirebaseUser is an abstract class with no constructor a test can build (22 abstract members,
+     * several typed by Firebase's own obfuscated internals) and there is no mocking library in this
+     * module, so a signature that takes one is a signature no unit test here can call. The document
+     * branch below, the one that turns the server's document into the row, was unreachable for that
+     * reason; it is covered now, and the four getter calls above it are what a test still cannot run.
+     */
+    suspend fun syncAuthenticatedUser(firebaseUser: FirebaseUser): Result<UserProfile> =
+        syncSignedInAccount(
+            SignedInAccount(
+                uid = firebaseUser.uid,
+                displayName = firebaseUser.displayName,
+                email = firebaseUser.email,
+                photoUrl = firebaseUser.photoUrl?.toString()
+            )
+        )
+
+    internal suspend fun syncSignedInAccount(account: SignedInAccount): Result<UserProfile> {
+        val remoteResult = firestoreChatService.syncUserOnSignIn(account)
         val localExisting = userDao.getUserProfileSync()
 
         val remoteDoc = remoteResult.getOrNull()
@@ -713,12 +744,12 @@ open class AyerRepository(
         // at every sign-in until it takes.
         var documentName = remoteDoc?.displayName?.trim().orEmpty()
         if (remoteDoc != null && documentName.isBlank()) {
-            val fallback = (firebaseUser.displayName?.trim()?.takeIf { it.isNotBlank() }
-                ?: firebaseUser.email?.substringBefore('@')?.trim()?.takeIf { it.isNotBlank() }
+            val fallback = (account.displayName?.trim()?.takeIf { it.isNotBlank() }
+                ?: account.email?.substringBefore('@')?.trim()?.takeIf { it.isNotBlank() }
                 ?: "مستخدم HUH").take(80)
             runCatching {
                 firestoreChatService.updateUserProfileFields(
-                    uid = firebaseUser.uid,
+                    uid = account.uid,
                     displayName = fallback,
                     bio = remoteDoc.bio,
                     country = remoteDoc.country
@@ -731,7 +762,7 @@ open class AyerRepository(
         // other device reads, so it wins wherever the two disagree. No clock is compared - the base is
         // the document's own content at the moment of the edit, so the question is "did this field
         // move", which both sides can answer.
-        val pendingBase = decodePendingProfileWrite(pendingProfileStore.read(firebaseUser.uid))
+        val pendingBase = decodePendingProfileWrite(pendingProfileStore.read(account.uid))
         var retriedFields: PendingProfileWrite? = null
         var droppedPendingFields = false
         if (remoteDoc != null && pendingBase != null) {
@@ -740,7 +771,7 @@ open class AyerRepository(
             if (survivors != null) {
                 val pushed = runCatching {
                     firestoreChatService.updateUserProfileFieldsPartial(
-                        uid = firebaseUser.uid,
+                        uid = account.uid,
                         displayName = survivors.displayName,
                         bio = survivors.bio,
                         country = survivors.country,
@@ -751,16 +782,16 @@ open class AyerRepository(
                 // the edit in silence, which is the defect this exists to remove.
                 if (pushed?.isSuccess == true) {
                     retriedFields = survivors
-                    pendingProfileStore.write(firebaseUser.uid, null)
+                    pendingProfileStore.write(account.uid, null)
                 }
             } else {
-                pendingProfileStore.write(firebaseUser.uid, null)
+                pendingProfileStore.write(account.uid, null)
             }
         }
         val resolvedProfile = if (remoteDoc != null) {
             UserProfile(
                 id = 1L,
-                uid = firebaseUser.uid,
+                uid = account.uid,
                 name = retriedFields?.displayName ?: documentName,
                 age = remoteDoc.age,
                 country = retriedFields?.country ?: remoteDoc.country,
@@ -806,7 +837,7 @@ open class AyerRepository(
                 agentCommissionPercent = remoteDoc.agentCommissionPercent ?: localExisting?.agentCommissionPercent ?: 20,
                 subAgentsEarningsCoins = remoteDoc.subAgentsEarningsCoins ?: localExisting?.subAgentsEarningsCoins ?: 0,
                 subAgentsCount = remoteDoc.subAgentsCount ?: localExisting?.subAgentsCount ?: 0,
-                referralCode = localExisting?.referralCode ?: "HUH-${firebaseUser.uid.take(6).uppercase()}",
+                referralCode = localExisting?.referralCode ?: "HUH-${account.uid.take(6).uppercase()}",
                 agencyName = localExisting?.agencyName ?: "",
                 agencyId = localExisting?.agencyId ?: "",
                 agencyRole = localExisting?.agencyRole ?: "",
@@ -820,7 +851,7 @@ open class AyerRepository(
                 agencyLevel = localExisting?.agencyLevel ?: "Lv.1 🌟",
                 bio = retriedFields?.bio ?: remoteDoc.bio ?: localExisting?.bio.orEmpty(),
                 phoneNumber = localExisting?.phoneNumber ?: "",
-                email = remoteDoc.email.ifBlank { firebaseUser.email.orEmpty() },
+                email = remoteDoc.email.ifBlank { account.email.orEmpty() },
                 avatarResId = localExisting?.avatarResId ?: com.example.R.drawable.img_user_avatar,
                 avatarCustomUri = remoteDoc.photoUrl ?: localExisting?.avatarCustomUri,
                 profileVisibility = remoteDoc.profileVisibility,
@@ -829,15 +860,15 @@ open class AyerRepository(
         } else {
             (localExisting ?: UserProfile()).copy(
                 id = 1L,
-                uid = firebaseUser.uid,
+                uid = account.uid,
                 name = localExisting?.name?.takeIf { it.isNotBlank() }
-                    ?: firebaseUser.displayName
-                    ?: firebaseUser.email?.substringBefore('@')
+                    ?: account.displayName
+                    ?: account.email?.substringBefore('@')
                     ?: "مستخدم HUH",
-                email = firebaseUser.email ?: localExisting?.email.orEmpty(),
-                avatarCustomUri = firebaseUser.photoUrl?.toString() ?: localExisting?.avatarCustomUri,
+                email = account.email ?: localExisting?.email.orEmpty(),
+                avatarCustomUri = account.photoUrl ?: localExisting?.avatarCustomUri,
                 referralCode = localExisting?.referralCode?.takeIf { it.isNotBlank() }
-                    ?: "HUH-${firebaseUser.uid.take(6).uppercase()}"
+                    ?: "HUH-${account.uid.take(6).uppercase()}"
             )
         }
 
@@ -890,7 +921,7 @@ open class AyerRepository(
         runCatching {
             val fcmToken = FirebaseMessaging.getInstance().token.await()
             if (!fcmToken.isNullOrBlank()) {
-                firestoreChatService.saveFcmToken(firebaseUser.uid, fcmToken)
+                firestoreChatService.saveFcmToken(account.uid, fcmToken)
             }
         }
         if (droppedPendingFields) {

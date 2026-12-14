@@ -8,6 +8,7 @@ import com.example.data.model.AgeVerificationSubmissionDoc
 import com.example.data.model.FirestoreRandomChatMessage
 import com.example.data.model.FirestoreUserDoc
 import com.example.data.model.LiveStreamReport
+import com.example.data.model.SignedInAccount
 import com.example.data.model.UserProfileReport
 import com.example.util.FirestoreClients
 import com.example.util.isDeliveredPaidUri
@@ -16,7 +17,6 @@ import com.example.util.OperationType
 import com.example.util.awaitAckOrQueue
 import com.example.util.handleFirestoreError
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -35,10 +35,14 @@ private const val PRIVATE_CHAT_WINDOW = 100L
 
 /**
  * Real-time Firestore service for user sync, age verification queue, random match chat,
- * and UGC moderation reports. All reads/writes require an authenticated FirebaseUser and
+ * and UGC moderation reports. All reads/writes require an authenticated session and
  * align 1:1 with firestore.rules.
+ *
+ * Open, and with [syncUserOnSignIn] open, so a unit test can subclass it and answer the sign-in read
+ * without a Firestore connection. Under Robolectric the real call cannot succeed, which is why the
+ * branch in `AyerRepository` that builds the profile row out of this answer never ran in a test.
  */
-class FirestoreChatService(private val context: Context) {
+open class FirestoreChatService(private val context: Context) {
 
     /**
      * Resolved on every use rather than memoised: sign-out terminates the instance to clear its
@@ -62,18 +66,18 @@ class FirestoreChatService(private val context: Context) {
 
     private var activeRegistration: ListenerRegistration? = null
 
-    suspend fun syncUserOnSignIn(firebaseUser: FirebaseUser): Result<FirestoreUserDoc> {
+    open suspend fun syncUserOnSignIn(account: SignedInAccount): Result<FirestoreUserDoc> {
         val fs = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        val uid = firebaseUser.uid
+        val uid = account.uid
         val path = "users/$uid"
         return try {
             val docRef = fs.collection("users").document(uid)
             val snapshot = docRef.get().await()
-            val safeName = (firebaseUser.displayName?.trim()?.takeIf { it.isNotBlank() }
-                ?: firebaseUser.email?.substringBefore('@')?.trim()?.takeIf { it.isNotBlank() }
+            val safeName = (account.displayName?.trim()?.takeIf { it.isNotBlank() }
+                ?: account.email?.substringBefore('@')?.trim()?.takeIf { it.isNotBlank() }
                 ?: "مستخدم HUH").take(80)
-            val email = firebaseUser.email?.trim().orEmpty()
-            val photoUrl = firebaseUser.photoUrl?.toString()?.takeIf { it.isNotBlank() }
+            val email = account.email?.trim().orEmpty()
+            val photoUrl = account.photoUrl?.takeIf { it.isNotBlank() }
 
             if (!snapshot.exists()) {
                 val createPayload = hashMapOf<String, Any>(
