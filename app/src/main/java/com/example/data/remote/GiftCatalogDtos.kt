@@ -93,11 +93,22 @@ data class GiftReceivedDto(
     val createdAtMs: Long = 0
 )
 
-/** `GET /api/users/<uid>/public`: display name, rank and the gifts an account received. */
+/**
+ * The badge the server says an account carries. `kind` is a token ("AGENT"), never a display string:
+ * the client renders the label it has for the kind, and the server publishes no badge at all while the
+ * agent program is off.
+ */
+@JsonClass(generateAdapter = true)
+data class AccountBadgeDto(
+    val kind: String = ""
+)
+
+/** `GET /api/users/<uid>/public`: display name, badge, rank and the gifts an account received. */
 @JsonClass(generateAdapter = true)
 data class PublicProfileResponseDto(
     val uid: String = "",
     val displayName: String = "",
+    val badge: AccountBadgeDto? = null,
     val rank: RankDto? = null,
     val giftsReceivedCount: Int = 0,
     val recentGifts: List<GiftReceivedDto> = emptyList()

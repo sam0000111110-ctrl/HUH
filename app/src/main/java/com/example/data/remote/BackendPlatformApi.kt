@@ -130,6 +130,9 @@ data class FeatureFlagsDto(
     val paidMediaEnabled: Boolean = false,
     val paidVideoEnabled: Boolean = false,
     val agenciesEnabled: Boolean = false,
+    // The agent program. Off until the owner turns it on; when it is off the server publishes no
+    // badge and refuses the agent routes, so the app has nothing to show.
+    val agentRewardsEnabled: Boolean = false,
     // Keep a failed write on the device and replay it later. Off by default.
     val offlineWriteQueue: Boolean = false,
     // The admin live-hosts picker. Off by default; when it is off the route answers 503 and the

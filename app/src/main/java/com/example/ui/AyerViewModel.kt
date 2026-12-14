@@ -286,6 +286,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     private val _currentMatchId = MutableStateFlow<String?>(null)
     val currentMatchId: StateFlow<String?> = _currentMatchId.asStateFlow()
 
+    // The agent badge, as the server publishes it. Null until a read answers, and null for every
+    // account while the agent program is off: the client never derives this from a name or a role.
+    private val _myAgentBadge = MutableStateFlow<String?>(null)
+    val myAgentBadge: StateFlow<String?> = _myAgentBadge.asStateFlow()
+
+    // One entry per account whose badge has been read, keyed by uid. A missing key means "not read
+    // yet", which is not the same answer as "no badge" and must not be rendered as one.
+    private val _peerAgentBadges = MutableStateFlow<Map<String, String?>>(emptyMap())
+    val peerAgentBadges: StateFlow<Map<String, String?>> = _peerAgentBadges.asStateFlow()
+
     private val _firestoreMatchMessages = MutableStateFlow<List<FirestoreRandomChatMessage>>(emptyList())
     val firestoreMatchMessages: StateFlow<List<FirestoreRandomChatMessage>> = _firestoreMatchMessages.asStateFlow()
     private var firestoreChatJob: Job? = null
@@ -3230,6 +3240,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     _myReceivedGiftCount.value = public.giftsReceivedCount
                     _myReceivedGifts.value = com.example.data.repository.GiftCatalogMapper
                         .receivedRows(public.recentGifts, catalog)
+                    // The server's badge for this account, not a local guess. It is absent while the
+                    // agent program is off, and absent is what the chip reads as "no badge".
+                    _myAgentBadge.value = public.badge?.kind
                 }
             }
         }
@@ -3242,6 +3255,22 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
         _giftFeedLoadFailed.value = false
         _giftFeed.value = rows
+    }
+
+    /**
+     * Reads the badge the server publishes for one account, for a screen that shows that account.
+     *
+     * The private chat header calls this for the person being chatted with. The message rows carry a
+     * sender-supplied name, so a badge taken from a message would be a claim the sender made about
+     * themselves; this is the server's answer, from the same field the profile screen reads.
+     */
+    fun loadPeerAgentBadge(uid: String) {
+        val target = uid.trim()
+        if (target.isBlank() || _peerAgentBadges.value.containsKey(target)) return
+        viewModelScope.launch {
+            val kind = repository.fetchPublicProfile(target)?.badge?.kind
+            _peerAgentBadges.value = _peerAgentBadges.value + (target to kind)
+        }
     }
 
     /** Retry for the public gift feed after a failed read. */

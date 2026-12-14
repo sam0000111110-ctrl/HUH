@@ -436,6 +436,7 @@ fun UserProfileScreen(
     val boostedUntilMs by viewModel.boostedUntilMs.collectAsStateWithLifecycle()
     val boostPriceCoins by viewModel.boostPriceCoins.collectAsStateWithLifecycle()
     val myBadgeStatus by viewModel.myBadgeStatus.collectAsStateWithLifecycle()
+    val myAgentBadge by viewModel.myAgentBadge.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.refreshMyBadgeStatus()
@@ -616,7 +617,10 @@ fun UserProfileScreen(
                     UserIdentityHeaderCard(
                         userProfile = userProfile,
                         rank = myRank,
-                        vipBadgeLabel = vipBadgeLabel,
+                        badges = com.example.ui.screens.ProfileBadgeLine(
+                            vipLabel = vipBadgeLabel,
+                            agent = com.example.ui.components.AgentBadge.visibleFor(myAgentBadge)
+                        ),
                         userEmail = viewModel.getCurrentUserEmail() ?: "",
                         engagementState = engagementState,
                         presenceStatus = userPresenceStatus,

@@ -125,6 +125,8 @@ fun PrivateChatScreen(
     BackHandler(onBack = onBack)
 
     val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
+    // The badge the server publishes for this participant, keyed by uid. Not read from a message.
+    val peerAgentBadges by viewModel.peerAgentBadges.collectAsStateWithLifecycle()
     val threadLoadState by viewModel.privateChatLoadState.collectAsStateWithLifecycle()
     // H33: the stage schedules the server published, keyed by message id.
     val paidMediaStageContracts by viewModel.paidMediaStageContracts.collectAsStateWithLifecycle()
@@ -186,6 +188,10 @@ fun PrivateChatScreen(
     val coroutineScope = rememberCoroutineScope()
     val currentUserUid = remember(viewModel) { viewModel.currentUserUid() }
 
+    // One read per participant. The header shows the server's answer for who this is, because the
+    // message rows carry a name the sender wrote about themselves.
+    LaunchedEffect(friend.id) { viewModel.loadPeerAgentBadge(friend.id) }
+
     // Derived state: tracks whether the user has scrolled up away from the bottom
     val isScrolledUp by remember {
         derivedStateOf {
@@ -235,12 +241,19 @@ fun PrivateChatScreen(
                         }
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
-                            Text(
-                                text = friend.name,
-                                color = HuhTheme.colors.textPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = friend.name,
+                                    color = HuhTheme.colors.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                                com.example.ui.components.AgentBadgeChip(
+                                    visible = com.example.ui.components.AgentBadge
+                                        .visibleFor(peerAgentBadges[friend.id]),
+                                    modifier = Modifier.padding(start = 6.dp)
+                                )
+                            }
                             Text(
                                 text = if (friend.isOnline) stringResource(R.string.pchat_online_encrypted) else stringResource(R.string.pchat_offline),
                                 color = HuhTheme.colors.tertiary,

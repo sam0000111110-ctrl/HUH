@@ -3,6 +3,7 @@
     <string name="app_name">HUH</string>
     <string name="tagline">Chat, transmisión en vivo y emparejamiento aleatorio</string>
     <string name="badge_verified_adult">Verificado 18+</string>
+    <string name="badge_agent">Agente</string>
     <string name="badge_real_adult">18+ real</string>
     <string name="incoming_call_video_title">Videollamada 1 a 1 entrante • Sonando</string>
     <string name="incoming_call_voice_title">Llamada de voz 1 a 1 entrante • Sonando</string>
