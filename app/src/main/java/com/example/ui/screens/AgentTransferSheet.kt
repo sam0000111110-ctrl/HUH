@@ -56,16 +56,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * What the wallet hands the sheet: the spendable balance, how much of it is free coins, and the
- * gifts the platform gave this account and it has not passed on yet.
- */
-data class AgentTransferWallet(
-    val balanceCoins: Int,
-    val freeCoinsRemaining: Int,
-    val heldGifts: List<AgentGiftGrantDto>
-)
-
-/**
  * An agent passing coins and the gifts the platform gave it to another account.
  *
  * This is not a shop. There is no price, no seller and no store wording anywhere on it: the agent
