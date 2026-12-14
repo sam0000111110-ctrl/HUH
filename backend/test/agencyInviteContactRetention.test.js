@@ -355,36 +355,46 @@ test('Postgres nulls a digest past the money window, keeps a newer one, and keep
   );
 
   const config = resolveRetentionConfig({});
-  const read = () => pgPool.query(
-    `SELECT state, commission_percent, accepted_uid, contact_cleared_at, invitee_contact_hash FROM agency_invites WHERE id = ANY($1::text[]) ORDER BY id`,
-    [[oldId, newerId]]
-  );
-  const before = (await read()).rows;
+  // By id, not by position. `agin_hash_new_...` sorts before `agin_hash_old_...`, so a row order read
+  // off the ids is the reverse of the order this test means, and the first CI run asserted each row
+  // against the other's expectation. A map makes the id the only thing that decides which row is which.
+  const read = async () => {
+    const res = await pgPool.query(
+      `SELECT id, state, commission_percent, accepted_uid, contact_cleared_at, invitee_contact_hash
+         FROM agency_invites WHERE id = ANY($1::text[])`,
+      [[oldId, newerId]]
+    );
+    return new Map(res.rows.map((row) => [row.id, row]));
+  };
+  const before = await read();
 
   // The dry run first: it has to say there is work, and it has to change nothing.
   const dry = { dryRun: true, failed: 0 };
   await purgeInviteContactHashes({ query: (sql, params) => pgPool.query(sql, params), config, now: Date.now(), summary: dry });
   assert.ok(dry.inviteContactHashes.wouldClear >= 1, 'the dry run counts the digest it would null');
-  assert.equal((await read()).rows[1].invitee_contact_hash, hash, 'and nulls nothing');
+  assert.equal((await read()).get(newerId).invitee_contact_hash, hash, 'and nulls nothing');
 
   const summary = { dryRun: false, failed: 0 };
   await purgeInviteContactHashes({ query: (sql, params) => pgPool.query(sql, params), config, now: Date.now(), summary });
   assert.ok(summary.inviteContactHashes.cleared >= 1, 'the real pass nulls it');
 
-  const after = (await read()).rows;
-  assert.equal(after[0].invitee_contact_hash, null, 'the digest of a contact erased six years ago is gone');
-  assert.equal(after[1].invitee_contact_hash, hash, 'a digest inside the money window is kept');
-  assert.equal(after[1].accepted_uid, acceptedUid, 'and the row is still the accepted offer the schema requires it to be');
+  const after = await read();
+  assert.equal(after.get(oldId).invitee_contact_hash, null, 'the digest of a contact erased six years ago is gone');
+  assert.equal(after.get(newerId).invitee_contact_hash, hash, 'a digest inside the money window is kept');
+  assert.equal(after.get(newerId).accepted_uid, acceptedUid, 'and the row is still the accepted offer the schema requires it to be');
   // The row is the record of what was offered: only the digest column moved.
-  assert.equal(after[0].state, before[0].state);
-  assert.equal(after[0].commission_percent, before[0].commission_percent);
-  assert.deepEqual(after[0].contact_cleared_at, before[0].contact_cleared_at);
+  assert.equal(after.get(oldId).state, before.get(oldId).state);
+  assert.equal(after.get(oldId).commission_percent, before.get(oldId).commission_percent);
+  assert.deepEqual(after.get(oldId).contact_cleared_at, before.get(oldId).contact_cleared_at);
 
   // Idempotent. The count is not asserted globally here: the database is shared with the rest of the
   // suite, so what this pins is that a second pass leaves these rows exactly as the first one did.
   const second = { dryRun: false, failed: 0 };
   await purgeInviteContactHashes({ query: (sql, params) => pgPool.query(sql, params), config, now: Date.now(), summary: second });
-  assert.deepEqual((await read()).rows, after, 'a second pass changes nothing');
+  const again = await read();
+  for (const id of [oldId, newerId]) {
+    assert.deepEqual(again.get(id), after.get(id), 'a second pass changes nothing');
+  }
 
   await pgPool.query(`DELETE FROM agency_invites WHERE id = ANY($1::text[])`, [[oldId, newerId]]);
 });
