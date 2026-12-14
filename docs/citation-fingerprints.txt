@@ -2,9 +2,8 @@
 # Written by `node scripts/check-doc-citations.mjs --write-fingerprints`. Every changed line here is
 # a citation whose content a person is accepting; --check-fingerprints fails on a mismatch, on a
 # citation with no line here, and on a mismatch that lands in more than one place in the file.
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:189|f1a2486daf1aaf33|private val platformApi: BackendPlatformApi? = buildOptionalPlatformApi(),
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2998|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
 docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3005|b284de5da86d7e05|val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3009|765521d5b60a3c8d|}
 docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3018|bf76d567cc0a5c0e|// for an account that was already gone, and the user was left with a failure, a live session
 docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3058|df601efb4270aeb6|// ---- Live stream chat & host moderation (shared Firestore channel) ----
 docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:877|7d68a5b4b2cbb2f5|val api = platformApi
@@ -169,7 +168,7 @@ docs/DEPLOY_RUNBOOK.md|c186a9c0eba29bcd|backend/src/hardening.js:135-137|3ec43cc
 docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/sql/schema.sql:504-517|b719e06b809812b3|CREATE TABLE IF NOT EXISTS moderation_reports (
 docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/sql/schema.sql:740|3e27d7ab50fafdba|CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx ON moderation_reports (tar
 docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/src/ledgerStore.js:12906|6d2a2d7bfa3aafe7|const res = await this.pool.query(
-docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/src/ledgerStore.js:262|f70f1fd4bb53206a|export const URGENT_TARGETS_PER_HOUR = 5;
+docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|backend/src/ledgerStore.js:256|9ae0309e81b64466|export const MODERATION_REPORTS_PER_DAY = 20;
 docs/DEPLOY_RUNBOOK.md|f60238622dd56ee6|backend/src/hardening.js:158-163|8fb0fe03f9d63b3d|// Everything that must not be duplicated lives in process memory: rate limits, the
 docs/DESIGN_SCALE_OUT.md|01cddbf3fb36c7e6|server.js:4891|1ed14af926c066b3|idempotencyKey: `call_${charge.callId}_m${charge.minuteIndex}`,
 docs/DESIGN_SCALE_OUT.md|1fcb36db83d180e9|server.js:4879|a08bb4e0bef3e8a7|const charges = callEngine.tickBilling({ callId, minOverdueMs });
@@ -250,7 +249,7 @@ docs/FINDINGS_INDEX.md|22b5ae5836f690e2|LiveGiftAnimationOverlay.kt:468|d1190341
 docs/FINDINGS_INDEX.md|23953f12851e9136|app/src/main/java/com/example/ui/components/EarthGlobeSelector.kt:122-160|8d1b3eed9a4c7cc3|Canvas(
 docs/FINDINGS_INDEX.md|283da30fcf462ad1|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:686|f2d67d42ab0a6e3e|data class BadgeUserDto(
 docs/FINDINGS_INDEX.md|283da30fcf462ad1|app/src/main/java/com/example/ui/screens/AdminPlatformQueuesTab.kt:916|deb8aedc41379a0e|val phoneMark = badgePhoneMark(bu.phoneVerified)
-docs/FINDINGS_INDEX.md|283da30fcf462ad1|app/src/main/java/com/example/ui/screens/AdminPlatformQueuesTab.kt:918|271bee2af772b6f4|stringResource(R.string.admq_phone_line, bu.phoneNumber) + " · " +
+docs/FINDINGS_INDEX.md|283da30fcf462ad1|app/src/main/java/com/example/ui/screens/AdminPlatformQueuesTab.kt:920|857ce5bd0bc899a0|if (phoneMark == BadgePhoneMark.VERIFIED) R.string.admq_phone_verified
 docs/FINDINGS_INDEX.md|283da30fcf462ad1|app/src/main/java/com/example/ui/text/BadgePhoneMark.kt:14|f3a22346921c3f10|fun badgePhoneMark(phoneVerified: Boolean?): BadgePhoneMark =
 docs/FINDINGS_INDEX.md|2b1e665be438d9df|ui/screens/AdminPlatformQueuesTab.kt:145-152|fc283e6f96847731|// Null when the role may see no section at all. Falling back to AUDIT_LOGS rendered the audit
 docs/FINDINGS_INDEX.md|2b1e665be438d9df|ui/screens/AdminPlatformQueuesTab.kt:147-156|c5f090b9d82651bb|var selectedSection by remember(effectiveRole) {
@@ -262,7 +261,7 @@ docs/FINDINGS_INDEX.md|3188a6f8c4f7728b|backend/src/server.js:5269|cc87683738688
 docs/FINDINGS_INDEX.md|3188a6f8c4f7728b|backend/src/server.js:5281|7d1de1275b2a347d|metrics.inc('play_reconcile_failed_total');
 docs/FINDINGS_INDEX.md|3217635a251ffa76|app/src/main/java/com/example/data/repository/AyerRepository.kt:2013-2033|671c5e0cd3d80fdc|val message: String,
 docs/FINDINGS_INDEX.md|3217635a251ffa76|backend/src/ledgerStore.js:5886-5907|85994f64b30c59bb|streamId,
-docs/FINDINGS_INDEX.md|3217635a251ffa76|ui/AyerViewModel.kt:4588|3766e6e0815e5646|outcome.requestId != null ->
+docs/FINDINGS_INDEX.md|3217635a251ffa76|ui/AyerViewModel.kt:4589|6a1901f37b0f1ea1|msg(R.string.vm_refund_pending_with_id, outcome.message, outcome.requestId.orEmpty())
 docs/FINDINGS_INDEX.md|33753d7db46145c7|ui/screens/HighlightTagLabels.kt:19|647775d5e25bc003|internal fun highlightTagLabelRes(storedOrId: String?): Int? = when (HighlightTags.fromStored(stored
 docs/FINDINGS_INDEX.md|33753d7db46145c7|ui/screens/UserProfileBadgesActivityCards.kt:13-16|d5df73f6cbdf03d3|import androidx.compose.animation.core.Animatable
 docs/FINDINGS_INDEX.md|33753d7db46145c7|ui/screens/UserProfileBadgesActivityCards.kt:874-878|61892507288df48d|// Canonical stored values, one list, defined once - see HighlightTags for why they are not
@@ -322,6 +321,7 @@ docs/FINDINGS_INDEX.md|510ea85f601089fe|UserDao.kt:28-29|7a5180a3c35796ae|@Query
 docs/FINDINGS_INDEX.md|54b6710e4ccc3850|app/src/main/java/com/example/util/AyerNotificationManager.kt:426|c912015d4570de8e|.setOnlyAlertOnce(true)
 docs/FINDINGS_INDEX.md|54b6710e4ccc3850|backend/src/callTelemetry.js:241|6c50cf6b81fdca56|hasRecord(callId) {
 docs/FINDINGS_INDEX.md|54b6710e4ccc3850|backend/src/server.js:3178|907c3ab48ae19355|if (!persistedCallIds.has(repeatCallId)) await persistCallMutation({ calls: [result.call] });
+docs/FINDINGS_INDEX.md|54b6710e4ccc3850|backend/src/server.js:3179|c7c8cad3b5b8141b|if (!callTelemetry.hasRecord(repeatCallId)) {
 docs/FINDINGS_INDEX.md|558419a1dff54cfb|backend/src/contentRetention.js:35|b62ebc684fe4dfad|{ collectionId: 'streams', fieldPath: 'hostUid' },
 docs/FINDINGS_INDEX.md|558419a1dff54cfb|FirestoreChatService.kt:860-862|73cdec35f14fde39|// denied, not just the other person's messages.
 docs/FINDINGS_INDEX.md|575e15646a8c4d85|ui/screens/MatchActionDeck.kt:384-385|d90ef20c6ce0a6af|var selectedStreamId by remember { mutableStateOf(liveStreams.firstOrNull()?.id) }
@@ -333,7 +333,7 @@ docs/FINDINGS_INDEX.md|5af5916032164769|backend/src/contentPurge.js:169|10fd01c8
 docs/FINDINGS_INDEX.md|5af5916032164769|backend/src/contentPurge.js:243-248|77908aee51e9b55d|if (summary.needsHuman > 0) {
 docs/FINDINGS_INDEX.md|5af5916032164769|backend/src/contentPurge.js:33|d294c133b0805196|export const MAX_ACCOUNT_RETRY_ATTEMPTS = 8;
 docs/FINDINGS_INDEX.md|5af5916032164769|backend/src/server.js:3966|4be7d18a6851c8fe|.filter((doc) => String(doc?.fields?.status || '') === 'NEEDS_HUMAN')
-docs/FINDINGS_INDEX.md|5af5916032164769|backend/src/server.js:4058|7433972591060b6c|precondition: { updateTime: written.updateTime }
+docs/FINDINGS_INDEX.md|5af5916032164769|backend/src/server.js:3985|458ab7531598cebf|assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.CONTENT_PURGE_REQUEUE);
 docs/FINDINGS_INDEX.md|5b429d2a5321379f|app/src/main/java/com/example/util/AyerNotificationManager.kt:310|1a6dfc92f0b672a8|fun sendSystemNotification(
 docs/FINDINGS_INDEX.md|5bd9031c00c36fdc|app/src/main/java/com/example/ui/AyerViewModel.kt:3904|2b33b60148f27b21|repository.verifyPaidChatUpload(
 docs/FINDINGS_INDEX.md|5bd9031c00c36fdc|backend/src/chatMediaClearance.js:223|2e2a9201b0f88d61|export async function verifyChatMediaUpload({
@@ -651,7 +651,7 @@ docs/FINDINGS_INDEX.md|f0d9c811cbaf8cd3|app/src/main/java/com/example/ui/compone
 docs/FINDINGS_INDEX.md|f157472817b6aaf1|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:376-382|ec9d0d9a08246eff|)
 docs/FINDINGS_INDEX.md|f157472817b6aaf1|backend/src/paidMediaRefundRevoke.js:32|26186093d9ad942f|export const UNLOCK_REVOKE_PENDING = 'PENDING';
 docs/FINDINGS_INDEX.md|f157472817b6aaf1|backend/src/routes/wallet.js:269|2296ec1e674f7459|result.revocation = await revokeRefundedPaidMedia({
-docs/FINDINGS_INDEX.md|f157472817b6aaf1|ui/AyerViewModel.kt:4584|fc9a5f440d8c4d15|(outcome.revocationComplete == false || outcome.revocationRevoked == false) ->
+docs/FINDINGS_INDEX.md|f157472817b6aaf1|ui/AyerViewModel.kt:4585|1c1fc3be1df2cebc|msg(R.string.vm_refund_revocation_incomplete, outcome.message)
 docs/FINDINGS_INDEX.md|f2dd4f801c65abd7|app/src/main/java/com/example/ui/components/Real3DGlobe.kt:1206-1207|572f60c026b55057|backgroundStreams: List<LiveStreamRoom> = emptyList(),
 docs/FINDINGS_INDEX.md|f2dd4f801c65abd7|ui/components/Real3DGlobe.kt:1314-1330|af5b2b844de0362e|)
 docs/FINDINGS_INDEX.md|f58c7c378fa23c95|ui/screens/FriendsScreen.kt:311-314|d9ee84bb9188b369|fun FriendCard(
@@ -825,7 +825,7 @@ docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/ui/A
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:1302|cb5911a072abfcec|if (featureFlags.genderFieldEnabled) {
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/migrations/001_initial_schema.sql:12|765d70a1ad9ccb34|gender TEXT NOT NULL DEFAULT '',
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/migrations/001_initial_schema.sql:4|168fc54929cecaec|CREATE TABLE IF NOT EXISTS users (
-docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/src/server.js:200|fb2f7f76cebcf19a|adminLiveHostPickerEnabled: parseBoolFlag(env.ADMIN_LIVE_HOST_PICKER_ENABLED, false), genderFieldEna
+docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/src/server.js:2665|ec270f2e12898ff5|userGender: body.userGender || 'ANY',
 docs/legal/evidence-notes.md|90aa0c8270ef659f|BackendPlatformApi.kt:140|5a1cff92c679c17b|val adminLiveHostPickerEnabled: Boolean = false, val genderFieldEnabled: Boolean = false,
 docs/legal/evidence-notes.md|90aa0c8270ef659f|FirestoreChatService.kt:651|4ead3021a7c98a08|gender?.let { payload["gender"] = it.trim().uppercase() }
 docs/legal/evidence-notes.md|90aa0c8270ef659f|UserProfileScreen.kt:1302|cb5911a072abfcec|if (featureFlags.genderFieldEnabled) {
@@ -871,7 +871,7 @@ docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/moderationService.js:5
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:194|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2307-2324|9ad62a8aa3cda85a|// ==========================================================
-docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2308|3236a154cd8abf32|if (method === 'POST' && pathname === '/api/moderation/samples') {
+docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:2317|cb5f142daa692880|const requestedSampleType = callerSampleTypeFor(body.sampleType, sampleStream);
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:3360|66f969f3e855484c|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
 docs/legal/evidence-notes.md|d36fd5228db005c0|backend/src/server.js:3378|a493595ad4165483|const bucket = typeof adminBridge.getStorageBucket === 'function' ? adminBridge.getStorageBucket() :
 docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|app/build.gradle.kts:357|96883d2b9c2da520|implementation(libs.firebase.appcheck.playintegrity)
