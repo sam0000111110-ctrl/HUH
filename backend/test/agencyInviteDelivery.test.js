@@ -230,6 +230,39 @@ test('an invite to a contact nobody has proved is created and not pushed', async
   }
 });
 
+test('the create answer says whether the invite was delivered or only stored', async () => {
+  const srv = await startServer({ deviceTokens: { invitee_1: 'device-token-invitee' } });
+  try {
+    await makeAgent(srv.ledger, 'agent_1');
+    srv.claimVerifiedPhone('invitee_1', INVITEE_PHONE);
+    await api(srv.baseUrl, 'POST', '/api/auth/sync', 'u:invitee_1', { displayName: 'Invitee' });
+
+    // The one case where "the invite went to X" is true: a push reached a device.
+    const delivered = await api(srv.baseUrl, 'POST', '/api/agency/invites', 'u:agent_1', { inviteePhone: INVITEE_PHONE });
+    assert.equal(delivered.status, 201);
+    assert.equal(delivered.json.delivery?.delivered, true, 'a notification reached a device, and the answer says so');
+    assert.equal(delivered.json.delivery?.reason, 'DELIVERED');
+
+    // The common case, and the one the app used to lie about: no account has verified this contact,
+    // and there is no SMS and no email anywhere in this backend, so nothing was sent.
+    const stored = await api(srv.baseUrl, 'POST', '/api/agency/invites', 'u:agent_1', { inviteePhone: '+201000000999' });
+    assert.equal(stored.status, 201, 'the offer stands whether or not it reached anyone');
+    assert.equal(stored.json.delivery?.delivered, false, 'nothing was sent, and the answer says so');
+    assert.equal(stored.json.delivery?.reason, 'NO_VERIFIED_ACCOUNT');
+
+    // And delivery is not the same question as "does the account exist": an account that proved the
+    // contact but has no device to notify is a third case, and it is also not delivered.
+    srv.claimVerifiedPhone('invitee_2', '+201000000555');
+    await api(srv.baseUrl, 'POST', '/api/auth/sync', 'u:invitee_2', { displayName: 'NoDevice' });
+    const noDevice = await api(srv.baseUrl, 'POST', '/api/agency/invites', 'u:agent_1', { inviteePhone: '+201000000555' });
+    assert.equal(noDevice.status, 201);
+    assert.equal(noDevice.json.delivery?.delivered, false, 'the account exists, but no notification went out');
+    assert.equal(noDevice.json.delivery?.reason, 'NO_DEVICE_TOKEN');
+  } finally {
+    await srv.close();
+  }
+});
+
 test('an email invite reaches a verified address and carries no address in the payload', async () => {
   const srv = await startServer({ deviceTokens: { invitee_email: 'device-token-email' } });
   try {

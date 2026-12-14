@@ -494,6 +494,7 @@
     <string name="agency_invite_state_cancelled">Ditarik</string>
     <string name="agency_invite_contact_removed">Kontak dihapus</string>
     <string name="vm_subagent_invited">Undangan dikirim ke %1$s</string>
+    <string name="vm_subagent_invite_saved">Undangan disimpan. %1$s akan melihatnya saat bergabung.</string>
     <string name="vm_invite_accepted">Undangan diterima. Anda sekarang sub-agen.</string>
     <string name="vm_invite_accept_failed">Undangan tidak dapat diterima</string>
     <string name="vm_invite_declined">Undangan ditolak</string>

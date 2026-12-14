@@ -13,10 +13,15 @@ The job that makes the retention periods on the published pages true. Code: `bac
 | Moderation evidence (`moderation_samples`) | 180 days after capture, and longer while a report that references it is open | `RETENTION_DEFAULTS.moderationEvidenceDays`, overridable with `RETENTION_MODERATION_EVIDENCE_DAYS` |
 | Payout records (`payout_requests`) | 1 year after the request was decided (paid, rejected or cancelled). A request still in review or approved is an open obligation and is never deleted by the window | `RETENTION_DEFAULTS.payoutRecordMonths`, overridable with `RETENTION_PAYOUT_RECORD_MONTHS` |
 | The phone number or email address on an agency invitation (`agency_invites`) | 30 days after the invitation was accepted, declined, cancelled or expired. An invitation nobody answers expires 14 days after it was sent, and the window runs from then. The row stays; what is erased is the contact, which is replaced by a SHA-256 digest of it | `RETENTION_DEFAULTS.agencyInviteContactDays`, overridable with `RETENTION_AGENCY_INVITE_CONTACT_DAYS` |
+| The digest that replaced an invitation's contact (`agency_invites.invitee_contact_hash`) | 5 years after the contact was erased, which is the money window. Then the digest is set to NULL. The row itself stays, with its state, its rate and its dates | not a number of its own: `RETENTION_DEFAULTS.moneyRetentionYears` in `retentionPurge.js`, overridable with `RETENTION_MONEY_YEARS` |
 
 The payout window is the owner's answer for how long a payout record is kept, and the published retention table states the same year. It counts from the decision, not from the request: a request filed in January and paid in March is kept until the following March. Migration 050 kept those rows for ever because the period was an open question; it is not one any more.
 
-The agency-invite window is not a row deletion: the contact on an invitation is somebody else's personal data and is erased, while the row keeps its state, its rate and a digest of the contact so a dispute about who an offer went to can still be answered. An undecided invitation is expired first, because expiry is a decision the row records and the window runs from it; a standing offer keeps the contact it is the only way to act on. Deleting either account erases the contacts on that account's invitations immediately, inside the deletion transaction, whatever the clock says.
+The agency-invite window is not a row deletion: the contact on an invitation is somebody else's personal data and is erased, while the row keeps its state, its rate and a digest of the contact so a dispute about who an offer went to can still be answered.
+
+An undecided invitation is expired first, because expiry is a decision the row records and the window runs from it; a standing offer keeps the contact it is the only way to act on. Deleting either account erases the contacts on that account's invitations immediately, inside the deletion transaction, whatever the clock says.
+
+The digest has a period too, and it is the money window rather than a second number. A digest of a phone number is still data about a person, and a phone number's space is small enough to walk, but the one thing the digest is still for is a dispute about the commission an offer led to, and that is a money question this file already answers. So it is kept for `moneyRetentionYears` (5 years) counted from `contact_cleared_at`, and then set to NULL on the same pass. Moving `RETENTION_MONEY_YEARS` moves this with it, in one place. Nothing else on the row changes: the offer, its state, its rate and its dates are the record, and they stay.
 
 The call window covers an abuse investigation and a billing dispute long after the fact without keeping a permanent call history. The stream window removes the raw row of a finished stream; the aggregates ranks are computed from (`broadcaster_stats`: total hours, total views) are **never** deleted, and neither are the spend totals in `ledger_entries`, which follow the money window. A sample is kept while a `PENDING_REVIEW` report names its stream or its user, and is removed on a later pass once that report closes.
 
@@ -32,7 +37,7 @@ SELECT details FROM audit_logs
  ORDER BY id DESC LIMIT 20;
 ```
 
-`details` carries `examined`, `purged` (what would be / was), `kept`, `failed`, `dryRun`, both cutoffs, and a sample of `wouldDelete` rows with `id` hashed.
+`details` carries `examined`, `purged` (what would be / was), `kept`, `failed`, `dryRun`, both cutoffs, a sample of `wouldDelete` rows with `id` hashed, and `inviteContacts` / `inviteContactHashes` - the two agency-invite windows, which run outside `records` because neither of them deletes a row.
 
 To turn it on: `RETENTION_PURGE_ENABLED=true`, leave `RETENTION_PURGE_DRY_RUN=true` for the first passes, read them, then set `RETENTION_PURGE_DRY_RUN=false`. `RETENTION_PURGE_INTERVAL_MS` defaults to 24 hours (floor 1 hour); the first pass runs 60 seconds after boot.
 

@@ -494,6 +494,7 @@
     <string name="agency_invite_state_cancelled">Withdrawn</string>
     <string name="agency_invite_contact_removed">Contact removed</string>
     <string name="vm_subagent_invited">The invite went to %1$s</string>
+    <string name="vm_subagent_invite_saved">Invite saved. %1$s will see it when they join.</string>
     <string name="vm_invite_accepted">Invite accepted. You are a sub-agent now.</string>
     <string name="vm_invite_accept_failed">The invite could not be accepted</string>
     <string name="vm_invite_declined">Invite declined</string>

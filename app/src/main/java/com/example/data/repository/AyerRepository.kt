@@ -83,6 +83,7 @@ import com.example.data.remote.ModerationSampleDto
 import com.example.data.remote.PayoutRequestDto
 import com.example.data.remote.AgencyInviteDto
 import com.example.data.remote.CreateAgencyInviteRequestDto
+import com.example.data.remote.CreateAgencyInviteResponseDto
 import com.example.data.remote.ResolveReportRequestDto
 import com.example.data.remote.ReviewAgeRequestDto
 import com.example.data.remote.ReviewHostApplicationRequestDto
@@ -2228,12 +2229,15 @@ open class AyerRepository(
      * There is no uid here on purpose: the server creates no account and invents none. The invitee
      * signs up, proves the contact this offer was addressed to, and accepts in their own account -
      * which is what makes the commission land somewhere a person can actually withdraw it from.
+     *
+     * The whole answer is returned, not only the invite: it carries what the server did about
+     * delivery, and the notice the inviter sees is one of two sentences depending on it.
      */
     suspend fun inviteSubAgent(
         phone: String,
         email: String = "",
         commissionPercent: Int? = null
-    ): Result<AgencyInviteDto> = agencyInviteCall { api, bearer ->
+    ): Result<CreateAgencyInviteResponseDto> = agencyInviteCall { api, bearer ->
         val res = api.createAgencyInvite(
             bearer,
             CreateAgencyInviteRequestDto(
@@ -2245,7 +2249,7 @@ open class AyerRepository(
         if (res.isSuccessful && res.body() != null) {
             refreshAgencyDashboard()
             loadAgencyInvites()
-            Result.success(res.body()!!.invite)
+            Result.success(res.body()!!)
         } else {
             Result.failure(
                 IllegalStateException(

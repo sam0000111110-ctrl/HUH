@@ -811,7 +811,24 @@ data class AgencyInviteListDto(
 @JsonClass(generateAdapter = true)
 data class CreateAgencyInviteResponseDto(
     val invite: AgencyInviteDto,
-    val openInvitesCount: Int = 0
+    val openInvitesCount: Int = 0,
+    /**
+     * What the server did about telling the person the invite is for.
+     *
+     * Null only from a server that predates this field. The app never reads a missing answer as
+     * "delivered": the notification is the one thing it cannot check for itself, and claiming it
+     * happened is exactly the sentence this field exists to stop it writing.
+     */
+    val delivery: AgencyInviteDeliveryDto? = null
+)
+
+@Keep
+@JsonClass(generateAdapter = true)
+data class AgencyInviteDeliveryDto(
+    /** True only when a notification actually reached a device. */
+    val delivered: Boolean = false,
+    /** The server's own reason code when nothing was delivered; DELIVERED when it was. */
+    val reason: String = ""
 )
 
 @Keep
