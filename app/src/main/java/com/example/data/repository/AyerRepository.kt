@@ -2365,12 +2365,11 @@ open class AyerRepository(
         }
     }
 
+    // The request carries the amount and the route, and nothing about where the money goes: the app
+    // does not collect a bank detail and the server does not store one (migration 054).
     suspend fun requestBankPayout(
         amountCoins: Int,
-        payoutMethod: String,
-        bankAccountHolder: String,
-        bankName: String,
-        ibanOrAccount: String
+        payoutMethod: String
     ): Result<PayoutRequestDto> {
         if (!_featureFlags.value.payoutsEnabled) {
             return Result.failure(AyerError(R.string.err_withdrawals_paused))
@@ -2383,9 +2382,6 @@ open class AyerRepository(
                 CreatePayoutRequestDto(
                     amountCoins = amountCoins,
                     payoutMethod = payoutMethod,
-                    bankAccountHolder = bankAccountHolder.trim(),
-                    bankName = bankName.trim(),
-                    ibanOrAccount = ibanOrAccount.trim(),
                     // One key per tap, not per session: a new attempt is a new key, and a resend of
                     // this tap reuses this one. OkHttp resends the same body, so the key survives it.
                     idempotencyKey = java.util.UUID.randomUUID().toString()

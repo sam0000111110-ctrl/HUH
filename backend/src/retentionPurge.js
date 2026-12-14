@@ -16,6 +16,10 @@
 //     are the spend totals in the ledger.
 //   * moderation evidence (`moderation_samples`) 180 days after it was captured, and longer while a
 //     report that references it is still open. An unreadable report set keeps all of it.
+//   * a payout record (`payout_requests`) 12 months after it was decided. The window is the owner's
+//     answer for how long a payout record is kept, and the published retention table says one year.
+//     Only a final state is deleted: a request still in review or approved is an open obligation and
+//     stays, whatever the clock says.
 //
 // Safety rules, in the same spirit as the content purge:
 //
@@ -42,6 +46,9 @@ import { createHash } from 'node:crypto';
  *   depend on live in broadcaster_stats and are kept.
  * moderationEvidenceDays: how long a moderation sample (the evidence itself) is kept after capture,
  *   extended while a report that references it is open.
+ * payoutRecordMonths: how long the record of a withdrawal is kept after it was decided - paid,
+ *   rejected or cancelled. 12 months is the owner's answer, and it is what the published retention
+ *   table states, so the two cannot drift apart without one of them being edited.
  */
 export const RETENTION_DEFAULTS = {
   moneyRetentionYears: 5,
@@ -49,6 +56,7 @@ export const RETENTION_DEFAULTS = {
   callRecordMonths: 12,
   streamRecordMonths: 12,
   moderationEvidenceDays: 180,
+  payoutRecordMonths: 12,
   // How long an invite keeps the phone or email somebody typed about another person after the offer
   // is decided. An undecided invite expires at 14 days and the window runs from there.
   agencyInviteContactDays: 30,
@@ -82,6 +90,7 @@ export function resolveRetentionConfig(env = {}) {
     callRecordMonths: num(env.RETENTION_CALL_RECORD_MONTHS, RETENTION_DEFAULTS.callRecordMonths),
     streamRecordMonths: num(env.RETENTION_STREAM_RECORD_MONTHS, RETENTION_DEFAULTS.streamRecordMonths),
     moderationEvidenceDays: num(env.RETENTION_MODERATION_EVIDENCE_DAYS, RETENTION_DEFAULTS.moderationEvidenceDays),
+    payoutRecordMonths: num(env.RETENTION_PAYOUT_RECORD_MONTHS, RETENTION_DEFAULTS.payoutRecordMonths),
     agencyInviteContactDays: num(env.RETENTION_AGENCY_INVITE_CONTACT_DAYS, RETENTION_DEFAULTS.agencyInviteContactDays),
     batchSize: Math.min(1000, Math.max(1, Math.floor(num(env.RETENTION_BATCH_SIZE, RETENTION_DEFAULTS.batchSize)))),
     // How many passes may fail on the same account before it is parked for a person to look at.
@@ -368,7 +377,7 @@ export function monthsBefore(ms, months) {
 }
 
 /**
- * The three record windows. Each one deletes at most `batchSize` rows, oldest first, and only after
+ * The record windows. Each one deletes at most `batchSize` rows, oldest first, and only after
  * writing the row count it removed. Dry run counts and stops.
  */
 async function purgeRecordWindows({ query, withTransaction, config, now, summary }) {
@@ -426,6 +435,27 @@ async function purgeRecordWindows({ query, withTransaction, config, now, summary
 
   // 3. Moderation evidence, report-safe.
   await purgeModerationEvidence({ query, withTransaction, config, now, dryRun, batch, summary });
+
+  // 4. Payout records: one year after the decision, and only a decision. The time column is the
+  //    decision's, not the request's, so a request filed in January and paid in March is kept until
+  //    the following March - the shorter reading would delete a record the published window still
+  //    covers. A row that is still PENDING_REVIEW or APPROVED is an open obligation and is excluded
+  //    by the status filter rather than by the clock.
+  const payoutCutoff = monthsBefore(now, config.payoutRecordMonths);
+  await purgeRecordWindow({
+    query,
+    withTransaction,
+    dryRun,
+    batch,
+    summary,
+    name: 'payoutRequests',
+    table: 'payout_requests',
+    keyColumn: 'id',
+    timeColumn: 'COALESCE(reviewed_at, cancelled_at, created_at)',
+    cutoff: payoutCutoff,
+    cutoffParam: payoutCutoff.toISOString(),
+    extraWhere: " AND status IN ('PAID', 'REJECTED', 'CANCELLED')"
+  });
 }
 
 async function purgeRecordWindow({ query, withTransaction, dryRun, batch, summary, name, table, keyColumn, timeColumn, cutoff, cutoffParam, extraWhere }) {

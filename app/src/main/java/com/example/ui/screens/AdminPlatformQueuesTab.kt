@@ -356,8 +356,10 @@ fun AdminPlatformQueuesTab(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text(stringResource(R.string.admq_payout_beneficiary, req.bankAccountHolder, req.bankName), color = Color.White, fontSize = 12.sp)
-                                Text(stringResource(R.string.admq_payout_account, req.ibanMasked.ifBlank { req.ibanOrAccount }, req.payoutMethod), color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
+                                // The route the requester asked for, and no account: the platform
+                                // holds no bank detail to show (migration 054). Where the money goes
+                                // is arranged with the team outside the app.
+                                Text(req.payoutMethod, color = HuhTheme.colors.textSecondary, fontSize = 11.sp)
                                 if (canCancelPayout(req.status)) {
                                     Spacer(modifier = Modifier.height(10.dp))
                                     if (isAwaitingPayoutReview(req.status)) {

@@ -69,12 +69,12 @@
    - تقتصر المهام على المهام الموثقة من الخادم فقط (`mission_stream` بعد الانضمام لبث عبر `POST /api/streams/:id/join`، `mission_matches` بعد إتمام مطابقة، `mission_gifts` بعد إرسال هدية) وتُرفض المهام غير الموثقة (`mission_chat`, `mission_daily_login`, `daily_milestone`) بـ `400 INVALID_MISSION` أو `403 MISSION_NOT_VERIFIED`.
 4. **نظام السحب المالي وتشفير الحسابات البنكية (A3 & A6)**
    - **تعديل سعر الصرف المرجعي:** `250 coins = $1.00` (`usdEquivalentCents = floor(amountCoins * 100 / 250)`؛ مثلاً `500 coins = $2.00`).
-   - **تشفير IBAN والخصوصية:** يُخزَّن رقم الحساب/IBAN مشفراً بـ AES-256-GCM (`BANK_ENCRYPTION_KEY`) ولا يُرجَع في الاستجابات إلا مقنَّعاً (`ibanMasked` مثل `****1234` في `ibanOrAccount` و`ibanMasked`).
+   - **لا بيانات بنكية في التطبيق:** لم يعد الخادم يخزّن رقم حساب ولا IBAN ولا اسم صاحب الحساب. الهجرة `054_retire_bank_details.sql` أفرغت الأعمدة الأربعة في `payout_requests` وأوقفت الكتابة إليها، ونُزع مسار كشف الرقم وصلاحية `PAYOUTS_IBAN_REVEAL` ومسار تغيير وجهة التحويل. تفاصيل الاستلام تُرتَّب مع الفريق خارج التطبيق، والطلب يحمل المبلغ وطريقة السحب فقط.
    - **ضوابط الصرف:** حد أقصى طلب نشط واحد لكل مستخدم (`409 ACTIVE_PAYOUT_EXISTS`)، فترة انتظار إلزامية `24` ساعة قبل الاعتماد (`409 PAYOUT_HOLD_ACTIVE`)، منع الموافقة الذاتية (`403 SELF_APPROVAL_FORBIDDEN`)، واسترداد دقيق لمحافظ `subAgentsEarningsCoins` و`hostEarningsCoins` عند الرفض.
 5. **نظام الحجز المسبق والالتقاط والإفراج للمطابقة (A8 — Hold/Capture/Release)**
    - **محدث `POST /api/match/join` و`GET /api/match/poll` و`POST /api/match/leave`:** تحجز `join` الرصيد عبر `holdCoins` (`heldCoins` / `402 INSUFFICIENT_COINS`) وتُرجع `wallet` المحدث؛ عند التطابق يُنفذ `captureHold` لكلا الطرفين وإذا فشل الالتقاط يُلغى التطابق ويُفرج عن الحجز؛ وعند مغادرة الطابور أو انتهاء صلاحيته (`90s`) يُفرج عن الحجز عبر `releaseHold`.
 6. **توافق تطبيق Android:**
-   - إضافة `heldCoins`, `platformRevenueCoins` لـ `BackendWalletDto` و`ibanMasked` لـ `PayoutRequestDto` و`EconomyConfigDto`/`ServerGiftDto` في `BackendPlatformApi.kt`.
+   - إضافة `heldCoins`, `platformRevenueCoins` لـ `BackendWalletDto` و`EconomyConfigDto`/`ServerGiftDto` في `BackendPlatformApi.kt`. وأُزيلت `bankAccountHolder` و`bankName` و`ibanOrAccount` و`ibanMasked` من `CreatePayoutRequestDto` و`PayoutRequestDto`.
    - تمرير `X-Device-Id` (UUID محلي مجزأ SHA-256) في `AyerRepository.kt`، وتعديل R-4 في `AyerViewModel.kt` لاستدعاء `PUT /api/admin/economy/config`، وتحديث عرض سعر الصرف `/ 250.0` في `WalletStoreScreen.kt` و`AgenciesScreen.kt` و`AyerViewModel.kt`.
 
 ---
@@ -120,7 +120,7 @@
    - **مصفوفة الصلاحيات:**
      * `SUPER_ADMIN`: صلاحية كاملة بما فيها تعيين أدوار الأدمن وتعديل `PUT /api/admin/economy/config`.
      * `FINANCE_ADMIN`: مراجعة السحوبات (`GET/POST /api/admin/payouts*`)، قراءة إعدادات الاقتصاد، وإدارة المكالمات ومراقبتها.
-     * `MODERATION_ADMIN`: مراجعة طلبات +18 والبلاغات وعينات الإشراف الآلي، إدارة `status`، والإيقاف الطارئ للبث. وقدرته على تعداد البثوث المباشرة (`GET /api/admin/live-hosts`) ليست صلاحية زائدة: المسار يطلب `STREAM_TERMINATE` نفسها (`backend/src/server.js:3603`)، فتعداد ما يستطيع إنهاءه جزء من القدرة نفسها لا سلطة إضافية. وقدرته على تعداد البثوث المباشرة (`GET /api/admin/live-hosts`) ليست صلاحية زائدة: المسار يطلب `STREAM_TERMINATE` نفسها (`backend/src/server.js:3603`)، فتعداد ما يستطيع إنهاءه جزء من القدرة نفسها لا سلطة إضافية.
+     * `MODERATION_ADMIN`: مراجعة طلبات +18 والبلاغات وعينات الإشراف الآلي، إدارة `status`، والإيقاف الطارئ للبث. وقدرته على تعداد البثوث المباشرة (`GET /api/admin/live-hosts`) ليست صلاحية زائدة: المسار يطلب `STREAM_TERMINATE` نفسها (`backend/src/server.js:3605`)، فتعداد ما يستطيع إنهاءه جزء من القدرة نفسها لا سلطة إضافية. وقدرته على تعداد البثوث المباشرة (`GET /api/admin/live-hosts`) ليست صلاحية زائدة: المسار يطلب `STREAM_TERMINATE` نفسها (`backend/src/server.js:3605`)، فتعداد ما يستطيع إنهاءه جزء من القدرة نفسها لا سلطة إضافية.
      * `AGENCY_MANAGER`: مراجعة طلبات المضيفين وإدارة رتب الوكلاء/المضيفين.
    - **جديد `GET /api/admin/host-applications`** و**`POST /api/admin/host-applications/:uid/review`**: طابور مراجعة طلبات المضيفين مع اعتماد نسبة عمولة المضيف أو الرفض وإرسال الإشعارات والتدقيق.
    - **جديد `GET /api/admin/audit-logs`**: استعراض أحدث سجلات التدقيق لدورين فقط - `SUPER_ADMIN` و`FINANCE_ADMIN` عبر صلاحية `AUDIT_LOGS_READ`؛ بقية الأدوار تُرفض.
@@ -159,7 +159,7 @@
 
 ### نقاط النهاية والعقود المحدثة
 1. **`POST /api/friends/accept`** *(محدث — التكرار آمن)*
-   - **قبول صداقة مقبولة بالفعل:** الاستجابة `200 OK` بالشكل `{ "ok": true, "targetUid": "...", "duplicate": true, "status": "ACCEPTED" }` (`backend/src/server.js:2515-2517`)، ولا يُكتب أي شيء ولا تتغير أي علاقة. هذا ما يراه المستخدم: قبول نجح مرة وضاعت استجابته لم يعد يُقرأ بعدها كفشل.
+   - **قبول صداقة مقبولة بالفعل:** الاستجابة `200 OK` بالشكل `{ "ok": true, "targetUid": "...", "duplicate": true, "status": "ACCEPTED" }` (`backend/src/server.js:2516-2518`)، ولا يُكتب أي شيء ولا تتغير أي علاقة. هذا ما يراه المستخدم: قبول نجح مرة وضاعت استجابته لم يعد يُقرأ بعدها كفشل.
    - **طلب لم يُرسَل قط، أو حالة ليست قبولاً في الطريق:** تبقى `409 Conflict` مع `FRIEND_REQUEST_NOT_FOUND`.
 2. **`POST /api/calls/initiate`** *(محدث — التكرار آمن)*
    - **إعادة البدء لنفس المستقبل والمكالمة الأولى ما زالت `DIALING`:** الاستجابة `200 OK` بنفس شكل البدء الأول: `call.callId` نفسه، و`duplicate: true`، و`token` جديد صالح للانضمام، مع `livekitUrl` و`maxDurationSeconds` (`backend/src/callEngine.js:885-906` (the method that answers a repeat), `backend/src/callEngine.js:899-906` (the object it returns, `duplicate: true` at `:905`)). لا رنين ثانٍ ولا إشعار مكرر ولا خصم ولا صف مكالمة جديد.

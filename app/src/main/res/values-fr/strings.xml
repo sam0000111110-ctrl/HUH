@@ -532,12 +532,10 @@
     <string name="agency_approve_add">Approuver et ajouter au radar</string>
     <string name="agency_add_stream_unsupported">La console d\'administration ne peut pas encore créer un direct : il faut un point de terminaison serveur qui démarre une diffusion pour l\'hôte choisi. Rien n\'est créé ici et les champs ci-dessus ne sont pas enregistrés.</string>
     <string name="agency_payout_dialog_title">Demande de virement bancaire</string>
+    <string name="agency_payout_details_arranged">Les détails du versement sont convenus avec l\'équipe après l\'envoi de la demande.</string>
     <string name="agency_amount_label">Montant en points (minimum 500)</string>
     <string name="agency_bank_transfer">Virement bancaire</string>
     <string name="agency_cash_wallet">Portefeuille espèces</string>
-    <string name="agency_account_holder">Nom complet du titulaire</string>
-    <string name="agency_bank_name">Nom de la banque ou du portefeuille</string>
-    <string name="agency_iban">IBAN ou numéro de compte</string>
     <string name="agency_err_min">Le retrait minimum est de %1$d points.</string>
     <string name="agency_err_insufficient">Votre solde disponible est insuffisant.</string>
     <string name="agency_err_incomplete">Veuillez remplir toutes les informations bancaires.</string>
@@ -594,8 +592,6 @@
     <string name="admq_payouts_empty_title">Aucune demande de retrait pour l\'instant</string>
     <string name="admq_payouts_empty_body">Les demandes de retrait bancaire des agences et des hôtes arrivent ici pour vérification et confirmation du paiement.</string>
     <string name="admq_payout_amount">%1$d points (%2$s $)</string>
-    <string name="admq_payout_beneficiary">Bénéficiaire : %1$s • %2$s</string>
-    <string name="admq_payout_account">Compte / IBAN : %1$s (%2$s)</string>
     <string name="admq_paid">Virement effectué</string>
     <string name="admq_confirm_paid">Confirmer le paiement (PAID)</string>
     <string name="admq_reject_refund">Rejeter et rembourser</string>
@@ -1174,7 +1170,6 @@
     <string name="vm_subscription_unavailable">L\'abonnement mensuel n\'est pas disponible pour le moment.</string>
     <string name="vm_billing_screen_inactive">Impossible d\'ouvrir Google Play Billing : l\'écran n\'est pas actif.</string>
     <string name="vm_payouts_paused">Les demandes de retrait sont suspendues pendant la vérification.</string>
-    <string name="vm_payout_bank_details_required">Renseignez vos coordonnées bancaires dans le formulaire de retrait pour que la demande soit examinée.</string>
     <string name="vm_host_agency_payouts_paused">Les paiements des hôtes et des agences sont suspendus pendant la vérification.</string>
     <string name="livestream_status_live">En direct</string>
     <string name="livestream_status_ready">Prêt</string>

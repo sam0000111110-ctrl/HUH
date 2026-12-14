@@ -36,7 +36,6 @@ test('every permission the platform has appears in the catalogue exactly once', 
       ADMIN_PERMISSIONS.BILLING_VOID,
       ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN,
       ADMIN_PERMISSIONS.ECONOMY_CONFIG_WRITE,
-      ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL,
       ADMIN_PERMISSIONS.PAYOUTS_REVIEW
     ].sort()
   );
@@ -76,7 +75,6 @@ const ROLE_HOLDS = {
   ],
   [ADMIN_ROLES.FINANCE_ADMIN]: [
     ADMIN_PERMISSIONS.PAYOUTS_REVIEW,
-    ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL,
     ADMIN_PERMISSIONS.ECONOMY_CONFIG_READ,
     ADMIN_PERMISSIONS.BILLING_VOID,
     ADMIN_PERMISSIONS.CALLS_READ,
@@ -106,10 +104,13 @@ for (const role of [ADMIN_ROLES.SUPER_ADMIN, ADMIN_ROLES.FINANCE_ADMIN, ADMIN_RO
   });
 }
 
-test('the super admin is implicit-all except the IBAN, and is never stored', () => {
+test('the super admin is implicit-all, and is never stored', () => {
   const resolved = resolveAdminPermissions(as(ADMIN_ROLES.SUPER_ADMIN));
-  assert.equal(resolved.length, Object.values(ADMIN_PERMISSIONS).length - SUPER_ADMIN_EXCLUDED_PERMISSIONS.length);
-  assert.equal(resolved.includes(ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL), false);
+  // The exclusion list is empty since migration 054 retired the one permission that was on it: a
+  // permission that only opened a stored IBAN. The mechanism stays, and this asserts it is not
+  // quietly holding something back.
+  assert.deepEqual(SUPER_ADMIN_EXCLUDED_PERMISSIONS, []);
+  assert.equal(resolved.length, Object.values(ADMIN_PERMISSIONS).length);
   // A stored list cannot narrow him: the implicit set wins, which is what keeps a new permission from
   // silently missing the one account that has to keep up with the platform.
   assert.deepEqual(resolveAdminPermissions(as(ADMIN_ROLES.SUPER_ADMIN, [ADMIN_PERMISSIONS.CALLS_READ])), resolved);
@@ -185,7 +186,7 @@ test('the catalogue is readable by any admin, and the resolved grant only by the
     assert.equal(catalogAsModerator.status, 200, JSON.stringify(catalogAsModerator.json));
     assert.equal(catalogAsModerator.json.permissions.length, Object.values(ADMIN_PERMISSIONS).length);
     assert.deepEqual(catalogAsModerator.json.roles.FINANCE_ADMIN, adminRolePresets().FINANCE_ADMIN);
-    assert.deepEqual(catalogAsModerator.json.superAdminExcluded, [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]);
+    assert.deepEqual(catalogAsModerator.json.superAdminExcluded, [], 'nothing is withheld from the super admin');
 
     const grantsAsModerator = await srv.call('GET', `/api/admin/users/who_${ADMIN_ROLES.FINANCE_ADMIN}/permissions`, ADMIN_ROLES.MODERATION_ADMIN);
     assert.equal(grantsAsModerator.status, 403, JSON.stringify(grantsAsModerator.json));
@@ -232,20 +233,22 @@ test('a super admin grants a permission the role does not have, and the audit ro
   }
 });
 
-test('the panel refuses a grant of a permission the caller does not hold, super admin included', async () => {
+test('nothing is withheld from the super admin, so the escalation rule is unreachable from the panel', async () => {
   const srv = await startServer();
   try {
-    // The one permission a super admin does not hold implicitly, granted to a target that does not
-    // already have it - a moderator. The implicit set must not become a way around the rule, or the
-    // exception eats the control. (Handing it to a finance admin is not an escalation: it is already
-    // in that role's resolved set, and that case is the next test.)
-    const iban = await srv.call('POST', `/api/admin/users/who_${ADMIN_ROLES.MODERATION_ADMIN}/permissions`, SUPER, {
-      permissions: [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]
+    // Until migration 054 this test exercised the anti-escalation rule with the one permission a
+    // super admin did not hold implicitly (the IBAN reveal). That permission is gone, the exclusion
+    // list is empty, and the rule can no longer be reached through the route: only a super admin
+    // holds ADMIN_ROLES_WRITE, and a super admin now resolves to the whole catalogue. The rule stays
+    // in the route for the case an exclusion comes back, and the assertion here is the honest one -
+    // the grant succeeds because the caller does hold what he hands out.
+    const granted = await srv.call('POST', `/api/admin/users/who_${ADMIN_ROLES.MODERATION_ADMIN}/permissions`, SUPER, {
+      permissions: [ADMIN_PERMISSIONS.PAYOUTS_REVIEW]
     });
-    assert.equal(iban.status, 403, JSON.stringify(iban.json));
-    assert.equal(iban.json.error, 'FORBIDDEN_PERMISSION_ESCALATION');
+    assert.equal(granted.status, 200, JSON.stringify(granted.json));
+    assert.ok(granted.json.resolved.includes(ADMIN_PERMISSIONS.PAYOUTS_REVIEW));
 
-    // And a role without ADMIN_ROLES_WRITE cannot reach the route at all.
+    // And a role without ADMIN_ROLES_WRITE still cannot reach the route at all.
     const moderator = await srv.call('POST', `/api/admin/users/who_${ADMIN_ROLES.FINANCE_ADMIN}/permissions`, ADMIN_ROLES.MODERATION_ADMIN, {
       permissions: [ADMIN_PERMISSIONS.CALLS_READ]
     });
@@ -316,28 +319,28 @@ test('with the two-person payout flag on, a money permission needs a second hold
 });
 
 
-test('a finance admin can be edited, and his own list round-trips without losing the IBAN', async () => {
+test('a finance admin can be edited, and his own list round-trips without losing a permission', async () => {
   // The escalation rule is about what a change ADDS. Comparing the whole resulting list with the
   // caller's set refused the finance admin's own list back to him - the one list the panel renders -
-  // and the workaround, unchecking something, silently removed the IBAN for good.
+  // and the workaround, unchecking something, silently removed a permission for good.
   const srv = await startServer();
   try {
     const target = `who_${ADMIN_ROLES.FINANCE_ADMIN}`;
     const current = await srv.call('GET', `/api/admin/users/${target}/permissions`, SUPER);
     assert.equal(current.status, 200);
-    assert.ok(current.json.resolved.includes(ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL), 'the finance preset holds the IBAN');
+    assert.ok(current.json.resolved.includes(ADMIN_PERMISSIONS.BILLING_VOID), 'the finance preset holds BILLING_VOID');
 
     const roundTrip = await srv.call('POST', `/api/admin/users/${target}/permissions`, SUPER, { permissions: current.json.resolved });
     assert.equal(roundTrip.status, 200, JSON.stringify(roundTrip.json));
-    assert.ok(roundTrip.json.resolved.includes(ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL), 'the IBAN survives the round trip');
+    assert.ok(roundTrip.json.resolved.includes(ADMIN_PERMISSIONS.BILLING_VOID), 'BILLING_VOID survives the round trip');
 
-    // And an edit that removes one permission leaves the rest, IBAN included.
+    // And an edit that removes one permission leaves the rest, BILLING_VOID included.
     const edited = await srv.call('POST', `/api/admin/users/${target}/permissions`, SUPER, {
       permissions: current.json.resolved.filter((permission) => permission !== ADMIN_PERMISSIONS.CALLS_READ)
     });
     assert.equal(edited.status, 200, JSON.stringify(edited.json));
     assert.equal(edited.json.resolved.includes(ADMIN_PERMISSIONS.CALLS_READ), false);
-    assert.ok(edited.json.resolved.includes(ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL));
+    assert.ok(edited.json.resolved.includes(ADMIN_PERMISSIONS.BILLING_VOID));
   } finally {
     await srv.close();
   }
@@ -416,9 +419,7 @@ test('a grant on a role that holds nothing is refused as such, not as a missing 
   }
 });
 
-// The role control is the one place that clears a stored list, and it has to, because the toggle
-// cannot: the super admin's set is implicit and does not include PAYOUTS_IBAN_REVEAL, so a grant that
-// reveals an IBAN could never be taken back through the toggles. Changing the role means "the preset
+// The role control is the one place that clears a stored list. Changing the role means "the preset
 // applies", so the hand grants go with it. Only the memory store is pinned here: the Postgres clause
 // is the same rule in SQL and nothing in this file runs it, so it stays غير متحقق until the database
 // harness row covers it by name. Do not read this test as proof for the SQL half.
@@ -437,17 +438,17 @@ for (const [label, makeStore] of [
     await ledger.adminSetUserPermissions({
       reviewerUid: 'boss',
       targetUid: 'subject',
-      permissions: [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]
+      permissions: [ADMIN_PERMISSIONS.BILLING_VOID]
     });
     const held = ledger.users.get('subject');
-    assert.deepEqual(held.adminPermissions, [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]);
+    assert.deepEqual(held.adminPermissions, [ADMIN_PERMISSIONS.BILLING_VOID]);
     // Same role: the list survives, because nothing about the preset changed.
     await ledger.adminSetUserRolesAndCommission({ reviewerUid: 'boss', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'subject', adminRole: ADMIN_ROLES.FINANCE_ADMIN });
-    assert.deepEqual(ledger.users.get('subject').adminPermissions, [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]);
+    assert.deepEqual(ledger.users.get('subject').adminPermissions, [ADMIN_PERMISSIONS.BILLING_VOID]);
     // Different role: the preset applies and the hand grant is gone.
     await ledger.adminSetUserRolesAndCommission({ reviewerUid: 'boss', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'subject', adminRole: ADMIN_ROLES.MODERATION_ADMIN });
     assert.equal(ledger.users.get('subject').adminPermissions, null);
-    assert.ok(!resolveAdminPermissions(ledger.users.get('subject')).includes(ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL));
+    assert.ok(!resolveAdminPermissions(ledger.users.get('subject')).includes(ADMIN_PERMISSIONS.BILLING_VOID));
   });
 }
 

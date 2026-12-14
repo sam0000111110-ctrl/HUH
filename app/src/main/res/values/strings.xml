@@ -533,12 +533,10 @@
     <string name="agency_approve_add">اعتماد وإدراج في الرادار</string>
     <string name="agency_add_stream_unsupported">لا يمكن إنشاء بث من لوحة الإدارة بعد: يحتاج ذلك نقطة نهاية على الخادم تبدأ البث باسم المضيف المختار. لا شيء هنا يُنشئ بثاً، ولا تُحفظ الحقول أعلاه.</string>
     <string name="agency_payout_dialog_title">طلب سحب أرباح بنكي</string>
+    <string name="agency_payout_details_arranged">تُرتَّب تفاصيل استلام المبلغ مع الفريق بعد إرسال الطلب.</string>
     <string name="agency_amount_label">المبلغ بالنقاط (الحد الأدنى 500)</string>
     <string name="agency_bank_transfer">تحويل بنكي</string>
     <string name="agency_cash_wallet">محفظة كاش</string>
-    <string name="agency_account_holder">اسم صاحب الحساب الثلاثي</string>
-    <string name="agency_bank_name">اسم البنك أو المحفظة</string>
-    <string name="agency_iban">رقم الآيبان (IBAN) أو رقم الحساب</string>
     <string name="agency_err_min">الحد الأدنى للسحب %1$d نقطة.</string>
     <string name="agency_err_insufficient">رصيدك القابل للسحب غير كافٍ.</string>
     <string name="agency_err_incomplete">يرجى إكمال جميع بيانات الحساب البنكي.</string>
@@ -595,8 +593,6 @@
     <string name="admq_payouts_empty_title">لا توجد طلبات سحب أرباح حالياً</string>
     <string name="admq_payouts_empty_body">تصل هنا طلبات السحب البنكية من الوكلاء والمضيفين لمراجعتها وتأكيد الدفع.</string>
     <string name="admq_payout_amount">%1$d نقطة ($%2$s)</string>
-    <string name="admq_payout_beneficiary">المستفيد: %1$s • %2$s</string>
-    <string name="admq_payout_account">الحساب / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">تم التحويل البنكي</string>
     <string name="admq_confirm_paid">تأكيد الصرف (PAID)</string>
     <string name="admq_reject_refund">رفض واسترداد</string>
@@ -1177,7 +1173,6 @@
     <string name="vm_subscription_unavailable">الاشتراك الشهري غير متاح حالياً.</string>
     <string name="vm_billing_screen_inactive">تعذر فتح Google Play Billing: الشاشة غير نشطة.</string>
     <string name="vm_payouts_paused">طلبات السحب المالي متوقفة مؤقتاً أثناء المراجعة.</string>
-    <string name="vm_payout_bank_details_required">يرجى تعبئة بيانات الحساب البنكي في نموذج سحب الأرباح لتقديم الطلب للمراجعة.</string>
     <string name="vm_host_agency_payouts_paused">طلبات المضيفين والوكالات متوقفة مؤقتاً أثناء المراجعة.</string>
     <string name="livestream_status_live">مباشر</string>
     <string name="livestream_status_ready">جاهز</string>

@@ -117,7 +117,7 @@ test('the route answers a resend with 200 and duplicate, and the first send with
   }
 });
 
-test('a key reused for a different amount or account is refused, not answered with the old request', async () => {
+test('a key reused for a different amount is refused, not answered with the old request', async () => {
   const store = await storeWithHost();
   const first = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, idempotencyKey: 'tap_m', ...BANK });
   assert.equal(first.request.amountCoins, 500);
@@ -126,12 +126,9 @@ test('a key reused for a different amount or account is refused, not answered wi
     () => store.createPayoutRequest({ uid: 'host_1', amountCoins: 700, idempotencyKey: 'tap_m', ...BANK }),
     (err) => err.code === 'IDEMPOTENCY_KEY_REUSED' && err.statusCode === 409
   );
+  // The same amount with a different method is still a second attempt wearing the first's key.
   await assert.rejects(
-    () => store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, idempotencyKey: 'tap_m', ...BANK, bankName: 'another bank' }),
-    (err) => err.code === 'IDEMPOTENCY_KEY_REUSED'
-  );
-  await assert.rejects(
-    () => store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, idempotencyKey: 'tap_m', ...BANK, ibanOrAccount: 'SA9999999999999999999999' }),
+    () => store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, idempotencyKey: 'tap_m', payoutMethod: 'WALLET_CASH' }),
     (err) => err.code === 'IDEMPOTENCY_KEY_REUSED'
   );
   assert.equal((await store.listPayoutRequests({ uid: 'host_1' })).length, 1, 'the first attempt stands and nothing was added');

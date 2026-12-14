@@ -960,7 +960,6 @@ fun AgenciesScreen(
                 val errMin = minPayoutCoins?.let { stringResource(R.string.agency_err_min, it) }
                     ?: stringResource(R.string.agency_err_min_unknown)
                 val errInsufficient = stringResource(R.string.agency_err_insufficient)
-                val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
                     onClick = {
                         viewModel.updateAgentCommissionFromAdmin(
@@ -1066,9 +1065,9 @@ fun AgenciesScreen(
     if (showBankPayoutModal && withdrawableCoins != null) {
         var amountInput by remember { mutableStateOf(if (withdrawableCoins >= payoutFloor) payoutFloor.toString() else withdrawableCoins.toString()) }
         var payoutMethod by remember { mutableStateOf("BANK_TRANSFER") }
-        var accountHolder by remember { mutableStateOf(userProfile.name) }
-        var bankName by remember { mutableStateOf("") }
-        var ibanOrAccount by remember { mutableStateOf("") }
+        // No account number, holder or bank name is asked for here any more: the app does not
+        // collect them and the server does not store them. Where the money goes is arranged with
+        // the team after the request, and the dialog says so in one neutral line.
         var localError by remember { mutableStateOf<String?>(null) }
         var isSubmitting by remember { mutableStateOf(false) }
 
@@ -1134,30 +1133,10 @@ fun AgenciesScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    OutlinedTextField(
-                        value = accountHolder,
-                        onValueChange = { accountHolder = it },
-                        label = { Text(stringResource(R.string.agency_account_holder)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("payout_holder_input")
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    OutlinedTextField(
-                        value = bankName,
-                        onValueChange = { bankName = it },
-                        label = { Text(stringResource(R.string.agency_bank_name)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("payout_bank_input")
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    OutlinedTextField(
-                        value = ibanOrAccount,
-                        onValueChange = { ibanOrAccount = it },
-                        label = { Text(stringResource(R.string.agency_iban)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("payout_iban_input")
+                    Text(
+                        text = stringResource(R.string.agency_payout_details_arranged),
+                        fontSize = 11.sp,
+                        color = HuhTheme.colors.textSecondary
                     )
 
                     if (localError != null) {
@@ -1170,7 +1149,6 @@ fun AgenciesScreen(
                 val errMin = minPayoutCoins?.let { stringResource(R.string.agency_err_min, it) }
                     ?: stringResource(R.string.agency_err_min_unknown)
                 val errInsufficient = stringResource(R.string.agency_err_insufficient)
-                val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
                     enabled = !isSubmitting,
                     onClick = {
@@ -1178,18 +1156,12 @@ fun AgenciesScreen(
                         when {
                             coins < payoutFloor -> localError = errMin
                             coins > withdrawableCoins -> localError = errInsufficient
-                            accountHolder.isBlank() || bankName.isBlank() || ibanOrAccount.isBlank() -> {
-                                localError = errIncomplete
-                            }
                             else -> {
                                 localError = null
                                 isSubmitting = true
                                 viewModel.requestBankPayout(
                                     amountCoins = coins,
-                                    payoutMethod = payoutMethod,
-                                    bankAccountHolder = accountHolder.trim(),
-                                    bankName = bankName.trim(),
-                                    ibanOrAccount = ibanOrAccount.trim()
+                                    payoutMethod = payoutMethod
                                 ) { success ->
                                     isSubmitting = false
                                     if (success) showBankPayoutModal = false
@@ -1265,11 +1237,10 @@ internal fun AgencyPayoutCard(payout: com.example.data.remote.PayoutRequestDto, 
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
-            val shownAccount = payout.ibanMasked.ifBlank {
-                payout.ibanOrAccount.takeLast(4).padStart(8, '*')
-            }
+            // The route the host asked for, and nothing about an account: there is no account
+            // number on the row to show (migration 054).
             Text(
-                text = "${payout.payoutMethod} • ${payout.bankName} ($shownAccount)",
+                text = payout.payoutMethod,
                 fontSize = 11.sp,
                 color = HuhTheme.colors.textSecondary
             )

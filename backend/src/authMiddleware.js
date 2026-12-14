@@ -43,9 +43,9 @@ export const ADMIN_PERMISSIONS = Object.freeze({
   MODERATION_SAMPLES: 'MODERATION_SAMPLES',
   STREAM_TERMINATE: 'STREAM_TERMINATE',
   PAYOUTS_REVIEW: 'PAYOUTS_REVIEW',
-  // The full bank account number on a payout. Finance only, on purpose: the super admin does not
-  // get it, because "can do everything" is not the same as "needs to see a user's IBAN".
-  PAYOUTS_IBAN_REVEAL: 'PAYOUTS_IBAN_REVEAL',
+  // There is no permission for reading an account number, because the platform holds none to read.
+  // PAYOUTS_IBAN_REVEAL was the one permission that existed only to open a stored IBAN to a finance
+  // operator, and it went with the route, the column and the destination row it guarded.
   ECONOMY_CONFIG_READ: 'ECONOMY_CONFIG_READ',
   ECONOMY_CONFIG_WRITE: 'ECONOMY_CONFIG_WRITE',
   BILLING_VOID: 'BILLING_VOID',
@@ -72,12 +72,9 @@ export const ADMIN_PERMISSIONS = Object.freeze({
 });
 
 const ROLE_PERMISSION_MATRIX = Object.freeze({
-  [ADMIN_ROLES.SUPER_ADMIN]: new Set(
-    Object.values(ADMIN_PERMISSIONS).filter((p) => p !== ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL)
-  ),
+  [ADMIN_ROLES.SUPER_ADMIN]: new Set(Object.values(ADMIN_PERMISSIONS)),
   [ADMIN_ROLES.FINANCE_ADMIN]: new Set([
     ADMIN_PERMISSIONS.PAYOUTS_REVIEW,
-    ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL,
     ADMIN_PERMISSIONS.ECONOMY_CONFIG_READ,
     ADMIN_PERMISSIONS.BILLING_VOID,
     ADMIN_PERMISSIONS.CALLS_READ,
@@ -122,7 +119,6 @@ export function resolveEffectiveAdminRole(user) {
 // written against the payout pair rather than against "anything that looks financial".
 export const MONEY_ADMIN_PERMISSIONS = Object.freeze([
   ADMIN_PERMISSIONS.PAYOUTS_REVIEW,
-  ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL,
   ADMIN_PERMISSIONS.BILLING_VOID,
   ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN,
   ADMIN_PERMISSIONS.AGENT_REWARDS_ADMIN,
@@ -131,9 +127,13 @@ export const MONEY_ADMIN_PERMISSIONS = Object.freeze([
 
 // The super admin's set is implicit, not stored. A stored list would be materialised once and then
 // silently miss every permission that ships later, and the one account that must never be quietly
-// narrowed is this one. The exclusion is the matrix's own: "can do everything" is not the same as
-// "needs to see a user's IBAN".
-export const SUPER_ADMIN_EXCLUDED_PERMISSIONS = Object.freeze([ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]);
+// narrowed is this one.
+//
+// The exclusion list is empty now: the one permission that was withheld from the super admin was
+// PAYOUTS_IBAN_REVEAL, and it went with the account number it opened. The mechanism stays, and so
+// does the field it feeds in the catalogue response, so that a permission the super admin must not
+// hold has somewhere to be named instead of being enforced by a route forgetting to check it.
+export const SUPER_ADMIN_EXCLUDED_PERMISSIONS = Object.freeze([]);
 
 const PERMISSION_GROUPS = Object.freeze({
   AGE_REVIEWS: 'MODERATION',
@@ -142,7 +142,6 @@ const PERMISSION_GROUPS = Object.freeze({
   MODERATION_SAMPLES: 'MODERATION',
   STREAM_TERMINATE: 'MODERATION',
   PAYOUTS_REVIEW: 'MONEY',
-  PAYOUTS_IBAN_REVEAL: 'MONEY',
   BILLING_VOID: 'MONEY',
   COIN_TRANSFER_ADMIN: 'MONEY',
   AGENT_REWARDS_ADMIN: 'MONEY',
@@ -445,8 +444,8 @@ export async function verifyFirebaseIdToken(
     isAdmin: adminRole !== ADMIN_ROLES.NONE,
     adminRole,
     claimStatus: payload.status ? String(payload.status).toUpperCase() : (payload.banned === true ? 'BANNED' : null),
-    // When the user actually authenticated, not when this token was minted for them. A payout IBAN
-    // reveal requires this to be recent.
+    // When the user actually authenticated, not when this token was minted for them. Session
+    // revocation compares it against the time a revocation was stamped.
     authenticatedAtMs: Number.isFinite(Number(payload.auth_time)) ? Number(payload.auth_time) * 1000 : null,
     claimAgeVerified: typeof payload.ageVerified === 'boolean' ? payload.ageVerified : null,
     // A contact detail is proof only where the token says so: Firebase puts phone_number on the

@@ -337,14 +337,24 @@ test('payout: the request amount is checked against real earnings', { skip }, as
       `amount ${JSON.stringify(amount)} must be refused as below the minimum`
     );
   }
-  await assert.rejects(
-    () => store.createPayoutRequest({ uid: host, amountCoins: earnings, bankAccountHolder: 'A', bankName: 'B', ibanOrAccount: '' }),
-    (err) => err.code === 'MISSING_BANK_DETAILS',
-    'a request without a bank account is refused'
-  );
   const w = (await store.getWalletSummary(host)).wallet;
   assert.equal(w.hostEarningsCoins + w.subAgentsEarningsCoins, earnings, 'no failed attempt moved the earnings');
   assert.equal(w.reservedPayoutCoins, 0);
+
+  // Since migration 054 the platform asks for no account, so a request that carries none is the
+  // ordinary case rather than a refusal. The half above - one coin over the earnings, and every
+  // amount below the minimum - is the half that has to stay hard; this half proves that accepting
+  // the request writes nothing about where the money goes.
+  const bare = await store.createPayoutRequest({ uid: host, amountCoins: earnings });
+  assert.ok(bare && bare.request && bare.request.id, 'a request without a bank account is accepted');
+  const stored = await store.pool.query(
+    `SELECT bank_account_holder, bank_name, iban_or_account, iban_masked FROM payout_requests WHERE id = $1`,
+    [bare.request.id]
+  );
+  assert.deepEqual(stored.rows[0], { bank_account_holder: '', bank_name: '', iban_or_account: '', iban_masked: '' },
+    'and it stores no account: the four bank columns stay empty');
+  const reserved = (await store.getWalletSummary(host)).wallet;
+  assert.equal(reserved.reservedPayoutCoins, earnings, 'the accepted request reserves what it asked for');
 });
 
 test('payout: the Postgres summary reports the availability the payout check enforces', { skip }, async () => {

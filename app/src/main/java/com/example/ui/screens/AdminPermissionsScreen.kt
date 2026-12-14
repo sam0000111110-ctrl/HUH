@@ -34,10 +34,9 @@ import com.example.ui.saveAdminPermissions
 /**
  * The permission panel: one admin at a time, his resolved set, and a toggle per permission.
  *
- * Three things it says out loud, because the backend already knows them and hiding them would
- * mislead the operator: the super admin's set is implicit, a revocation reaches Firestore on the
- * token's next refresh rather than instantly, and the IBAN permission cannot be restored through
- * this screen once removed - the role route is the way back.
+ * Two things it says out loud, because the backend already knows them and hiding them would
+ * mislead the operator: the super admin's set is implicit, and a revocation reaches Firestore on the
+ * token's next refresh rather than instantly.
  *
  * Every toggle calls the endpoint. A hidden button is not a permission, so this screen never decides
  * what is allowed: the server refuses and the refusal is rendered beside the toggle that caused it.
@@ -166,10 +165,5 @@ fun AdminPermissionsScreen(viewModel: AyerViewModel, modifier: Modifier = Modifi
             }
         }
 
-        Text(
-            "إزالة PAYOUTS_IBAN_REVEAL لا رجعة عنها من التبديل: المشرف الأعلى لا يملكها ضمنيًا فلا يستطيع منحها. الطريق الوحيد هو تغيير الدور، وتغيير الدور إلى دور مختلف يمسح المنح اليدوية؛ ولإعادة صلاحيات الدور كما هي، غيّر الدور ثم أعد الدور السابق.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error
-        )
     }
 }

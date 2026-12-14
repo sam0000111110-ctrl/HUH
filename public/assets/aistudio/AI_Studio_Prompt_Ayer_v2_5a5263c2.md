@@ -52,7 +52,7 @@
 ### P1
 - الباك إند يخزّن في ملف JSON (`DATA_FILE`) ← يحتاج قاعدة بيانات حقيقية.
 - `backend/Dockerfile`: root، بلا HEALTHCHECK، بلا `npm ci`.
-- `authMiddleware.js:105` يقارن مفتاح الأدمن بـ `===` (استخدم `crypto.timingSafeEqual`)، ولا حدود معدل عامة.
+- `authMiddleware.js:101` يقارن مفتاح الأدمن بـ `===` (استخدم `crypto.timingSafeEqual`)، ولا حدود معدل عامة.
 - ملفات عملاقة: `UserProfileScreen.kt` (5,737 سطر)، `MatchScreen.kt` (2,941)، `AyerViewModel.kt` (2,110).
 - الترجمة "simulated" وليست مربوطة بخدمة ترجمة.
 - لا README جذري ولا LICENSE ولا CI ولا سياسة خصوصية.

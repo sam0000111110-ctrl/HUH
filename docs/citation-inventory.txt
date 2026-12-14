@@ -509,7 +509,7 @@
 3|3|docs/legal/evidence-notes.md|bda6987a5d3c2e89|| Paid media refund: 24 hours, one per 30 days, failed delivery refunded at once | ``, ``, `` |
 3|3|docs/legal/evidence-notes.md|c08aa6823c56d97d|| The stream can be ended automatically by the check | `` (`PROHIBITED_TEXT_SIGNALS`), `` (`shouldTerminateStream`), `` 
 1|1|docs/legal/evidence-notes.md|c8cdb7535f2a9936|| Call records | `` (`call_sessions`), `backend/src/callEngine.js` |
-18|14|docs/legal/evidence-notes.md|d36fd5228db005c0|| No automated check exists on private chat images | no chat image is scored today, and that is the owner's decision rat
+18|15|docs/legal/evidence-notes.md|d36fd5228db005c0|| No automated check exists on private chat images | no chat image is scored today, and that is the owner's decision rat
 1|1|docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|| App-integrity token | `` (`firebase.appcheck.playintegrity`), `backend/src/appCheck.js` |
 2|2|docs/legal/evidence-notes.md|e166c407e3ee618d|| Stream chat and gifts | `` (`streams` and the messages under them), `` (`gift_events`) |
 4|4|docs/legal/evidence-notes.md|e3e111b760c75e25|| No cash-out: withdrawals and agencies off | `` (`payoutsEnabled`) and `` (`agenciesEnabled`) default false, `` (`/api/

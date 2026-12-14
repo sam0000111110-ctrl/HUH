@@ -230,8 +230,10 @@ class PhaseASecurityAndPolicyTest {
         assertEquals(0, wallet.heldCoins)
         assertEquals(0, wallet.platformRevenueCoins)
 
-        val payout = PayoutRequestDto(ibanMasked = "********7777", usdEquivalentCents = 200L)
-        assertEquals("********7777", payout.ibanMasked)
+        // The payout row carries the money and the route, and no bank detail: the field that used to
+        // hold a masked account number is gone from the DTO (migration 054).
+        val payout = PayoutRequestDto(payoutMethod = "BANK_TRANSFER", usdEquivalentCents = 200L)
+        assertEquals("BANK_TRANSFER", payout.payoutMethod)
         assertEquals(200L, payout.usdEquivalentCents)
     }
 

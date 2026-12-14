@@ -532,12 +532,10 @@
     <string name="agency_approve_add">Freigeben und ins Radar aufnehmen</string>
     <string name="agency_add_stream_unsupported">Die Admin-Konsole kann noch keinen Stream erstellen: Dafür braucht es einen Server-Endpunkt, der einen Broadcast für den gewählten Host startet. Hier wird keiner erstellt, und die Felder oben werden nicht gespeichert.</string>
     <string name="agency_payout_dialog_title">Bankauszahlung beantragen</string>
+    <string name="agency_payout_details_arranged">Die Auszahlungsdetails werden nach dem Absenden der Anfrage mit dem Team geklärt.</string>
     <string name="agency_amount_label">Betrag in Punkten (mindestens 500)</string>
     <string name="agency_bank_transfer">Banküberweisung</string>
     <string name="agency_cash_wallet">Bargeld-Wallet</string>
-    <string name="agency_account_holder">Vollständiger Name des Kontoinhabers</string>
-    <string name="agency_bank_name">Name der Bank oder des Wallets</string>
-    <string name="agency_iban">IBAN oder Kontonummer</string>
     <string name="agency_err_min">Die Mindestauszahlung beträgt %1$d Punkte.</string>
     <string name="agency_err_insufficient">Dein verfügbares Guthaben reicht nicht.</string>
     <string name="agency_err_incomplete">Bitte fülle alle Bankdaten aus.</string>
@@ -594,8 +592,6 @@
     <string name="admq_payouts_empty_title">Derzeit keine Auszahlungsanträge</string>
     <string name="admq_payouts_empty_body">Bankauszahlungsanträge von Agenturen und Hosts erscheinen hier zur Prüfung und Zahlungsbestätigung.</string>
     <string name="admq_payout_amount">%1$d Punkte ($%2$s)</string>
-    <string name="admq_payout_beneficiary">Empfänger: %1$s • %2$s</string>
-    <string name="admq_payout_account">Konto / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">Überweisung erfolgt</string>
     <string name="admq_confirm_paid">Auszahlung bestätigen (PAID)</string>
     <string name="admq_reject_refund">Ablehnen &amp; erstatten</string>
@@ -1174,7 +1170,6 @@
     <string name="vm_subscription_unavailable">Das Monatsabo ist derzeit nicht verfügbar.</string>
     <string name="vm_billing_screen_inactive">Google Play Billing konnte nicht geöffnet werden: Der Bildschirm ist nicht aktiv.</string>
     <string name="vm_payouts_paused">Auszahlungsanfragen sind während der Prüfung pausiert.</string>
-    <string name="vm_payout_bank_details_required">Trage deine Bankdaten im Auszahlungsformular ein, damit die Anfrage geprüft werden kann.</string>
     <string name="vm_host_agency_payouts_paused">Auszahlungen für Gastgeber und Agenturen sind während der Prüfung pausiert.</string>
     <string name="livestream_status_live">Live</string>
     <string name="livestream_status_ready">Bereit</string>

@@ -335,6 +335,18 @@ for (const file of files) {
 // nothing, and the list is here rather than in a flag so it cannot be widened quietly.
 const FROZEN = new Set([
   'docs/AUDIT_2026-12-06.md',
+  // The findings register. Its evidence addresses are records read at the sha in each row's status
+  // cell, and the file says so in its own header; the column that stays current is the status cell,
+  // not the address. Freezing it here is the same treatment the audit files above get, and it is the
+  // alternative to renumbering forty rows, which would assert a current location for a finding
+  // written against a different tree. The frozen report below still prints how many of its addresses
+  // do not resolve, so the drift stays a visible number.
+  //
+  // The freeze covers the rows that exist today. A row added from now on must carry the
+  // `(as audited at <sha>)` marker on its record citations and an entry in
+  // docs/citation-records.txt, which is the mechanism this set is not: a rule that enforces that on
+  // post-freeze rows is the follow-up, and until it exists the marker is the author's obligation.
+  'docs/FINDINGS_INDEX.md',
   'docs/AUDIT_TRANCHES_2026-12-07.md',
   'docs/COVERAGE_2026-12-06.md',
   // Prompts and a readiness report that were sent to AI Studio, stored under a hash of their text.

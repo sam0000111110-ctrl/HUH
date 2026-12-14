@@ -20,6 +20,7 @@ function fakeDb({
   callSessions = [],
   streams = [],
   samples = [],
+  payoutRecords = [],
   failOn = null
 } = {}) {
   const issued = [];
@@ -32,6 +33,15 @@ function fakeDb({
     }
     if (sql.includes('FROM ledger_holds') && sql.includes("status = 'ACTIVE'")) {
       return { rows: holds.filter((h) => h.uid === params[0] && h.status === 'ACTIVE') };
+    }
+    // The payout record window: a decided row goes one year after the decision, an open one never.
+    if (sql.includes('FROM payout_requests') && sql.includes('COALESCE(reviewed_at')) {
+      const cutoff = Date.parse(params[0]);
+      const decided = (row) => Date.parse(row.reviewed_at || row.cancelled_at || row.created_at);
+      const eligible = payoutRecords.filter((row) => ['PAID', 'REJECTED', 'CANCELLED'].includes(row.status) && decided(row) <= cutoff);
+      if (sql.includes('count(*)')) return { rows: [{ n: eligible.length }] };
+      if (sql.startsWith('DELETE')) return { rowCount: Math.min(Number(params[1] || eligible.length), eligible.length), rows: [] };
+      return { rows: eligible.slice(0, Number(params[1] || 20)).map((row) => ({ k: row.id })) };
     }
     if (sql.includes('FROM payout_requests')) {
       return { rows: payouts.filter((p) => p.uid === params[0] && ['PENDING_REVIEW', 'APPROVED'].includes(p.status)) };
@@ -366,4 +376,40 @@ test('the three record windows have one default each and read their overrides', 
   assert.equal(resolved.callRecordMonths, 18);
   assert.equal(resolved.streamRecordMonths, 6);
   assert.equal(resolved.moderationEvidenceDays, 90);
+});
+
+test('a payout record goes one year after it was decided, and an undecided one never does', async () => {
+  const cutoff = monthsBefore(NOW, RETENTION_DEFAULTS.payoutRecordMonths);
+  const decidedLongAgo = new Date(cutoff.getTime() - 40 * DAY).toISOString();
+  const decidedRecently = new Date(cutoff.getTime() + 40 * DAY).toISOString();
+  const db = fakeDb({
+    payoutRecords: [
+      // Decided, and past the window: this is the record the published one-year period removes.
+      { id: 'paid_old', status: 'PAID', created_at: decidedLongAgo, reviewed_at: decidedLongAgo },
+      // Filed long ago but still waiting: an open obligation, kept whatever the clock says.
+      { id: 'pending_old', status: 'PENDING_REVIEW', created_at: decidedLongAgo, reviewed_at: null },
+      { id: 'approved_old', status: 'APPROVED', created_at: decidedLongAgo, reviewed_at: decidedLongAgo },
+      // Decided inside the window.
+      { id: 'paid_new', status: 'PAID', created_at: decidedRecently, reviewed_at: decidedRecently }
+    ]
+  });
+  const summary = await runRetentionPurge({ ...db, config: config(), now: NOW });
+  assert.equal(summary.records.payoutRequests.deleted, 1, 'only the decided row past the window goes');
+  assert.equal(summary.records.payoutRequests.ok, true);
+  const del = db.issued.find((s) => s.sql.startsWith('DELETE FROM payout_requests'));
+  assert.ok(del, 'the window issues one delete');
+  assert.ok(del.sql.includes("status IN ('PAID', 'REJECTED', 'CANCELLED')"), 'and it can only reach a final state');
+  assert.ok(del.sql.includes('ORDER BY COALESCE(reviewed_at, cancelled_at, created_at) ASC'), 'oldest first, bounded by the batch');
+  const audit = db.issued.filter((s) => s.sql.includes('INSERT INTO retention_purge_deletions'));
+  assert.ok(audit.some((s) => s.params.includes('payout_requests') && s.params.includes('payoutRequests')), 'the deletion is written down under its window');
+});
+
+test('a dry run names no payout record and deletes none', async () => {
+  const db = fakeDb({
+    payoutRecords: [{ id: 'paid_old', status: 'PAID', created_at: new Date(NOW - 800 * DAY).toISOString(), reviewed_at: new Date(NOW - 800 * DAY).toISOString() }]
+  });
+  const summary = await runRetentionPurge({ ...db, config: resolveRetentionConfig({}), now: NOW });
+  assert.equal(summary.records.payoutRequests.wouldDelete, 1);
+  assert.deepEqual(summary.records.payoutRequests.wouldDeleteIds, [hashId('paid_old')]);
+  assert.equal(db.issued.filter((s) => s.sql.startsWith('DELETE')).length, 0);
 });

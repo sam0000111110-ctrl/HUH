@@ -532,12 +532,10 @@
     <string name="agency_approve_add">Setujui dan tambahkan ke radar</string>
     <string name="agency_add_stream_unsupported">Konsol admin belum dapat membuat siaran: itu memerlukan endpoint server yang memulai siaran untuk host yang dipilih. Tidak ada yang dibuat di sini dan kolom di atas tidak disimpan.</string>
     <string name="agency_payout_dialog_title">Permintaan pencairan bank</string>
+    <string name="agency_payout_details_arranged">Detail pembayaran diatur dengan tim setelah permintaan dikirim.</string>
     <string name="agency_amount_label">Jumlah dalam poin (minimum 500)</string>
     <string name="agency_bank_transfer">Transfer bank</string>
     <string name="agency_cash_wallet">Dompet tunai</string>
-    <string name="agency_account_holder">Nama lengkap pemilik rekening</string>
-    <string name="agency_bank_name">Nama bank atau dompet</string>
-    <string name="agency_iban">IBAN atau nomor rekening</string>
     <string name="agency_err_min">Penarikan minimum %1$d poin.</string>
     <string name="agency_err_insufficient">Saldo yang bisa ditarik tidak cukup.</string>
     <string name="agency_err_incomplete">Lengkapi semua data rekening bank.</string>
@@ -594,8 +592,6 @@
     <string name="admq_payouts_empty_title">Tidak ada permintaan pencairan saat ini</string>
     <string name="admq_payouts_empty_body">Permintaan penarikan bank dari agen dan host masuk di sini untuk ditinjau dan dikonfirmasi.</string>
     <string name="admq_payout_amount">%1$d poin ($%2$s)</string>
-    <string name="admq_payout_beneficiary">Penerima: %1$s • %2$s</string>
-    <string name="admq_payout_account">Akun / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">Transfer bank selesai</string>
     <string name="admq_confirm_paid">Konfirmasi pencairan (PAID)</string>
     <string name="admq_reject_refund">Tolak &amp; kembalikan</string>
@@ -1174,7 +1170,6 @@
     <string name="vm_subscription_unavailable">Langganan bulanan tidak tersedia saat ini.</string>
     <string name="vm_billing_screen_inactive">Tidak bisa membuka Google Play Billing: layar tidak aktif.</string>
     <string name="vm_payouts_paused">Permintaan pencairan dijeda selama peninjauan.</string>
-    <string name="vm_payout_bank_details_required">Isi data rekening bank di formulir pencairan agar permintaan bisa ditinjau.</string>
     <string name="vm_host_agency_payouts_paused">Pembayaran host dan agensi dijeda selama peninjauan.</string>
     <string name="livestream_status_live">Langsung</string>
     <string name="livestream_status_ready">Siap</string>

@@ -738,9 +738,10 @@ service cloud.firestore {
     // Payout Requests
     match /payout_requests/{requestId} {
       allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isStaff());
-      // A payout request is created by the server, which is where the reserve, the hold, the
-      // minimum and the IBAN encryption live. A client-written row is a claim about money with none
-      // of those behind it.
+      // A payout request is created by the server, which is where the reserve, the hold and the
+      // minimum live. A client-written row is a claim about money with none of those behind it, and
+      // the bank detail the payout used to need is gone from the platform (migration 054): nothing
+      // in this tree encrypts or stores an account number.
       allow create: if false;
       allow update, delete: if isStaff();
     }

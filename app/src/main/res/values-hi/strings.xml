@@ -532,12 +532,10 @@
     <string name="agency_approve_add">स्वीकृत करें और रडार में जोड़ें</string>
     <string name="agency_add_stream_unsupported">एडमिन कंसोल अभी स्ट्रीम नहीं बना सकता: इसके लिए सर्वर पर एक एंडपॉइंट चाहिए जो चुने गए होस्ट के नाम से प्रसारण शुरू करे। यहाँ कुछ भी नहीं बनता और ऊपर के फ़ील्ड सहेजे नहीं जाते।</string>
     <string name="agency_payout_dialog_title">बैंक भुगतान अनुरोध</string>
+    <string name="agency_payout_details_arranged">अनुरोध भेजने के बाद भुगतान का विवरण टीम के साथ तय किया जाता है।</string>
     <string name="agency_amount_label">पॉइंट में राशि (न्यूनतम 500)</string>
     <string name="agency_bank_transfer">बैंक ट्रांसफ़र</string>
     <string name="agency_cash_wallet">कैश वॉलेट</string>
-    <string name="agency_account_holder">खाताधारक का पूरा नाम</string>
-    <string name="agency_bank_name">बैंक या वॉलेट का नाम</string>
-    <string name="agency_iban">IBAN या खाता संख्या</string>
     <string name="agency_err_min">न्यूनतम निकासी %1$d पॉइंट है।</string>
     <string name="agency_err_insufficient">आपका निकालने योग्य बैलेंस पर्याप्त नहीं है।</string>
     <string name="agency_err_incomplete">कृपया बैंक खाते का पूरा विवरण भरें।</string>
@@ -594,8 +592,6 @@
     <string name="admq_payouts_empty_title">अभी कोई भुगतान अनुरोध नहीं</string>
     <string name="admq_payouts_empty_body">एजेंट और होस्ट के बैंक निकासी अनुरोध समीक्षा और भुगतान पुष्टि के लिए यहाँ आते हैं।</string>
     <string name="admq_payout_amount">%1$d अंक ($%2$s)</string>
-    <string name="admq_payout_beneficiary">लाभार्थी: %1$s • %2$s</string>
-    <string name="admq_payout_account">खाता / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">बैंक ट्रांसफ़र हो गया</string>
     <string name="admq_confirm_paid">भुगतान की पुष्टि करें (PAID)</string>
     <string name="admq_reject_refund">अस्वीकार और वापसी</string>
@@ -1174,7 +1170,6 @@
     <string name="vm_subscription_unavailable">मासिक सदस्यता अभी उपलब्ध नहीं है।</string>
     <string name="vm_billing_screen_inactive">Google Play Billing नहीं खुल सका: स्क्रीन सक्रिय नहीं है।</string>
     <string name="vm_payouts_paused">समीक्षा के दौरान भुगतान अनुरोध फ़िलहाल रुके हुए हैं।</string>
-    <string name="vm_payout_bank_details_required">अनुरोध की समीक्षा के लिए भुगतान फ़ॉर्म में अपने बैंक खाते का विवरण भरें।</string>
     <string name="vm_host_agency_payouts_paused">समीक्षा के दौरान मेज़बान और एजेंसी भुगतान फ़िलहाल रुके हुए हैं।</string>
     <string name="livestream_status_live">लाइव</string>
     <string name="livestream_status_ready">तैयार</string>

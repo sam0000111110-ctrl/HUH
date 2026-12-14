@@ -260,6 +260,9 @@ CREATE INDEX IF NOT EXISTS agent_coin_transfers_to_uid
 CREATE TABLE IF NOT EXISTS agent_payout_methods (
     uid TEXT PRIMARY KEY REFERENCES users(uid) ON DELETE CASCADE,
     method TEXT NOT NULL CHECK (method IN ('BANK_TRANSFER', 'WALLET_CASH', 'INSTAPAY', 'OTHER')),
+    -- Emptied by migration 054 and never written again. A wallet route in this market is a phone
+    -- number, so a free-text label here was an account identifier with a friendlier name. The row
+    -- keeps the method and the reason an operator set it; where the money goes is not on it.
     label TEXT NOT NULL DEFAULT '',
     note TEXT NOT NULL DEFAULT '',
     set_by TEXT NOT NULL DEFAULT '',
@@ -378,9 +381,14 @@ CREATE TABLE IF NOT EXISTS payout_requests (
     amount_coins BIGINT NOT NULL CHECK (amount_coins >= 0),
     usd_equivalent_cents BIGINT NOT NULL CHECK (usd_equivalent_cents >= 0),
     payout_method TEXT NOT NULL,
-    bank_account_holder TEXT NOT NULL,
-    bank_name TEXT NOT NULL,
-    iban_or_account TEXT NOT NULL,
+    -- Retired by migration 054, when the owner decided the platform holds no bank details: nothing
+    -- reads or writes these four, and every stored value was cleared. They stay, with a default so
+    -- an insert that does not name them is valid, because dropping a column is a one-way door in a
+    -- deploy whose only path is this migration set. The bank details the payout needs are arranged
+    -- with the owner, not stored here.
+    bank_account_holder TEXT NOT NULL DEFAULT '',
+    bank_name TEXT NOT NULL DEFAULT '',
+    iban_or_account TEXT NOT NULL DEFAULT '',
     iban_masked TEXT NOT NULL DEFAULT '',
     from_sub_agents_coins BIGINT NOT NULL DEFAULT 0 CHECK (from_sub_agents_coins >= 0),
     from_host_coins BIGINT NOT NULL DEFAULT 0 CHECK (from_host_coins >= 0),
@@ -415,9 +423,12 @@ CREATE INDEX IF NOT EXISTS idx_payout_requests_uid_created ON payout_requests (u
 CREATE INDEX IF NOT EXISTS idx_payout_requests_uid_fingerprint
   ON payout_requests (uid_fingerprint, created_at DESC);
 
--- The destination a human confirmed for an account (migration 034). A payout request cannot name a
--- different holder, bank or account number; a change goes through the admin route, which needs the
--- payout-review permission and a reason, and leaves an audit row naming both masked destinations.
+-- The destination a human confirmed for an account (migration 034).
+--
+-- Retired by migration 054: the admin route that wrote it, the store methods that read it and the
+-- PAYOUTS_IBAN_REVEAL permission that opened a stored number are all gone, and the table was
+-- emptied. It stays defined rather than dropped for the reason the migration gives - a drop is a
+-- one-way door and the owner can decide it separately. Nothing reads or writes it.
 CREATE TABLE IF NOT EXISTS payout_destinations (
     uid TEXT PRIMARY KEY,
     bank_account_holder TEXT NOT NULL,

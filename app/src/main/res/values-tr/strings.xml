@@ -532,12 +532,10 @@
     <string name="agency_approve_add">Onayla ve radara ekle</string>
     <string name="agency_add_stream_unsupported">Yönetici konsolu henüz yayın oluşturamıyor: bunun için seçilen yayıncı adına yayını başlatan bir sunucu uç noktası gerekiyor. Burada hiçbir şey oluşturulmuyor ve yukarıdaki alanlar kaydedilmiyor.</string>
     <string name="agency_payout_dialog_title">Banka ödeme talebi</string>
+    <string name="agency_payout_details_arranged">Ödeme ayrıntıları, talebi gönderdikten sonra ekiple birlikte düzenlenir.</string>
     <string name="agency_amount_label">Puan cinsinden tutar (en az 500)</string>
     <string name="agency_bank_transfer">Banka havalesi</string>
     <string name="agency_cash_wallet">Nakit cüzdan</string>
-    <string name="agency_account_holder">Hesap sahibinin tam adı</string>
-    <string name="agency_bank_name">Banka veya cüzdan adı</string>
-    <string name="agency_iban">IBAN veya hesap numarası</string>
     <string name="agency_err_min">Minimum çekim %1$d puandır.</string>
     <string name="agency_err_insufficient">Çekilebilir bakiyeniz yetersiz.</string>
     <string name="agency_err_incomplete">Lütfen tüm banka hesabı bilgilerini doldurun.</string>
@@ -594,8 +592,6 @@
     <string name="admq_payouts_empty_title">Şu anda ödeme isteği yok</string>
     <string name="admq_payouts_empty_body">Temsilci ve yayıncılardan gelen banka çekim istekleri inceleme ve ödeme onayı için burada görünür.</string>
     <string name="admq_payout_amount">%1$d puan ($%2$s)</string>
-    <string name="admq_payout_beneficiary">Alıcı: %1$s • %2$s</string>
-    <string name="admq_payout_account">Hesap / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">Banka havalesi yapıldı</string>
     <string name="admq_confirm_paid">Ödemeyi onayla (PAID)</string>
     <string name="admq_reject_refund">Reddet ve iade et</string>
@@ -1174,7 +1170,6 @@
     <string name="vm_subscription_unavailable">Aylık abonelik şu anda kullanılamıyor.</string>
     <string name="vm_billing_screen_inactive">Google Play Billing açılamadı: ekran etkin değil.</string>
     <string name="vm_payouts_paused">Ödeme talepleri inceleme sırasında duraklatıldı.</string>
-    <string name="vm_payout_bank_details_required">Talebin incelenebilmesi için ödeme formunda banka hesap bilgilerini doldur.</string>
     <string name="vm_host_agency_payouts_paused">Yayıncı ve ajans ödemeleri inceleme sırasında duraklatıldı.</string>
     <string name="livestream_status_live">Canlı</string>
     <string name="livestream_status_ready">Hazır</string>

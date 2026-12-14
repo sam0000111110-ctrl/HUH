@@ -40,10 +40,6 @@ class PayoutStatusWireTest {
       "amountCoins": 500,
       "usdEquivalentCents": 250,
       "payoutMethod": "BANK_TRANSFER",
-      "bankAccountHolder": "Sam A.",
-      "bankName": "CIB",
-      "ibanOrAccount": "************0002",
-      "ibanMasked": "************0002",
       "createdAtMs": 1765300000000$statusField
     }
   """.trimIndent()

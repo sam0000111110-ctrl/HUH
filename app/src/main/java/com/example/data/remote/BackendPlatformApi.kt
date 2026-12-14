@@ -566,9 +566,6 @@ data class ReviewAgeResponseDto(
 data class CreatePayoutRequestDto(
     val amountCoins: Int,
     val payoutMethod: String = "BANK_TRANSFER",
-    val bankAccountHolder: String,
-    val bankName: String,
-    val ibanOrAccount: String,
     // Minted for one tap. The transport can resend this POST when a connection drops after the
     // server committed; the same key makes the resend answer with the request that exists.
     val idempotencyKey: String = ""
@@ -583,10 +580,6 @@ data class PayoutRequestDto(
     val amountCoins: Int = 0,
     val usdEquivalentCents: Long = 0L,
     val payoutMethod: String = "BANK_TRANSFER",
-    val bankAccountHolder: String = "",
-    val bankName: String = "",
-    val ibanOrAccount: String = "",
-    val ibanMasked: String = "",
     // Empty when the payload carried no status. It must not default to a state that offers an
     // action: "PENDING_REVIEW" here meant a renamed or dropped key made every row look cancelable,
     // and the card then offered a cancel the server refuses with 409. Empty is unknown, and both

@@ -1,33 +1,24 @@
-// What the payout list and the IBAN reveal still lacked against a real database, stated exactly.
+// What the payout list looks like against a real database.
 //
-// payoutDestinationConfirmed.test.js:393 already runs the user-shape list on a real store, inside
-// its Postgres-gated test at :324, and asserts destinationVerified both ways. So the
-// payout_destinations join and that field were not untested, and this file does not claim they were.
+// The admin shape, the status filter in SQL, the keyset cursor, the created_at tie with its id
+// tie-break, and the users join behind accountDeleted. accountDeleted is the one three-state field
+// left: it is non-null only for a query that joined users, and the mapper documents null as "not
+// looked up". A list JOIN that lost that join would make every admin row read null and nothing would
+// fail, which is why the mutation recorded here deletes the join.
 //
-// What no test reached is the rest of the list: the admin shape, the status filter in SQL, the
-// keyset cursor, the created_at tie with its id tie-break, and the users join behind accountDeleted.
-// And revealPayoutIban has a production caller (server.js:3454) but no test call site at all, so its
-// transaction, its audit row and its 404 were carried by nothing in CI.
-//
-// The list is where the two three-state fields are born: accountDeleted and destinationVerified are
-// only non-null for a query that joined users and payout_destinations, and the mapper documents null
-// as "not looked up". A list JOIN that lost either join would make every admin row read null and
-// nothing would fail, which is why two of the mutations below delete a join.
+// The destination half of this file went with migration 054: there is no payout_destinations join
+// and no destinationVerified field, and the reveal it used to cover has no route and no store method.
 process.env.NODE_ENV = 'test';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { PostgresLedgerStore } from '../src/ledgerStore.js';
-import { maskAccountNumber } from '../src/cryptoFields.js';
 import { runMigrations } from '../src/migrator.js';
 import { closePoolAndDropDatabase } from './helpers/pgTeardown.js';
 
 const URL_DB = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL_DB ? false : 'no Postgres configured (set AUDIT_PG_URL)';
 
-const BANK_A = { bankAccountHolder: 'holder', bankName: 'bank', ibanOrAccount: 'SA4420000001234567891234' };
-// A confirmed destination that is not the one a request names: the list has to say so.
-const BANK_B = { bankAccountHolder: 'elsewhere', bankName: 'otherbank', ibanOrAccount: 'SA4499999999999999999999' };
 
 // One migrated database per test, the way every other Postgres test in this suite does it.
 async function withDatabase(fn) {
@@ -45,7 +36,6 @@ async function withDatabase(fn) {
       pool,
       env: {
         NODE_ENV: 'test',
-        BANK_ENCRYPTION_KEY: 'k'.repeat(32),
         PAYOUT_SETTLEMENT_HOLD_HOURS: '0',
         FIRST_PURCHASE_BONUS_PERCENT: '0'
       }
@@ -74,27 +64,23 @@ async function seedHost(store, { fan, host, tag }) {
   }
 }
 
-test('the list returns the caller their own rows, newest first, with the two three-state fields resolved', { skip, timeout: 180_000 }, async () => {
+test('the list returns the caller their own rows, newest first, with accountDeleted resolved', { skip, timeout: 180_000 }, async () => {
   await withDatabase(async ({ store, pool }) => {
     await seedHost(store, { fan: 'fan_1', host: 'host_1', tag: 'a' });
     await seedHost(store, { fan: 'fan_2', host: 'host_2', tag: 'b' });
 
     // One open request per account is a rule, so the first is cancelled before the second is made.
     // Both rows stay in the list, which is the point: two rows for one host, tied on created_at.
-    const first = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, ...BANK_A });
+    const first = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500 });
     await store.cancelPayoutRequest({ uid: 'host_1', requestId: first.request.id });
-    const second = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, ...BANK_A });
-    const otherAccount = await store.createPayoutRequest({ uid: 'host_2', amountCoins: 500, ...BANK_A });
+    const second = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500 });
+    await store.createPayoutRequest({ uid: 'host_2', amountCoins: 500 });
 
     // Two rows share one created_at on purpose: created_at then id is the order the list promises,
     // and a tie is the only case where the id half of it is doing any work.
     const tieMs = Date.now() - 60_000;
     await pool.query(`UPDATE payout_requests SET created_at = $1 WHERE id = ANY($2::text[])`, [new Date(tieMs).toISOString(), [first.request.id, second.request.id]]);
 
-    // host_1's confirmed destination is the one its requests name, so the join finds a match.
-    await store.setConfirmedPayoutDestination({ actorUid: 'admin_a', uid: 'host_1', ...BANK_A, reason: 'first confirmation' });
-    // host_2's is somewhere else, so its row must say the money would not go where the request says.
-    await store.setConfirmedPayoutDestination({ actorUid: 'admin_a', uid: 'host_2', ...BANK_B, reason: 'moved' });
     // host_2's account is deleted after the request: the users join is what carries that fact.
     await pool.query(`UPDATE users SET deleted_at = $1 WHERE uid = 'host_2'`, [Date.now()]);
 
@@ -105,18 +91,17 @@ test('the list returns the caller their own rows, newest first, with the two thr
     assert.deepEqual(mine.map((r) => r.id), tied, 'the greater id wins the tie, and no other account row is in the answer');
     assert.ok(mine.every((r) => r.uid === 'host_1'), 'a user list never carries another account row');
     assert.equal(mine[0].accountDeleted, false, 'a joined, live requester reads false, not null');
-    assert.equal(mine[0].destinationVerified, true, 'the confirmed destination matches what the request names');
+    assert.equal(Object.prototype.hasOwnProperty.call(mine[0], 'destinationVerified'), false,
+      'and there is no destination field left to resolve');
 
     const queue = await store.listPayoutRequests({ uid: 'admin_1', isAdmin: true });
     assert.equal(queue.length, 3, 'the admin queue carries every account');
     const deletedRequester = queue.find((r) => r.uid === 'host_2');
     assert.equal(deletedRequester.accountDeleted, true, 'the users join is the only thing that can say this');
-    assert.equal(deletedRequester.destinationVerified, false, 'and the destination join says the money would go elsewhere');
     assert.equal(queue.filter((r) => r.uid === 'host_1').length, 2);
 
     // A row a query did not join users for would read null here. The list joins, so it never does.
     assert.ok(queue.every((r) => r.accountDeleted !== null), 'no row in the admin queue is "not looked up"');
-    assert.ok(queue.every((r) => r.destinationVerified !== null), 'and none of them is missing the destination join');
   });
 });
 
@@ -125,10 +110,10 @@ test('the admin queue filters by status and pages by the cursor without repeatin
     await seedHost(store, { fan: 'fan_1', host: 'host_1', tag: 'a' });
     await seedHost(store, { fan: 'fan_2', host: 'host_2', tag: 'b' });
 
-    const older = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, ...BANK_A });
+    const older = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500 });
     await store.cancelPayoutRequest({ uid: 'host_1', requestId: older.request.id });
-    const newer = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, ...BANK_A });
-    const newest = await store.createPayoutRequest({ uid: 'host_2', amountCoins: 500, ...BANK_A });
+    const newer = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500 });
+    const newest = await store.createPayoutRequest({ uid: 'host_2', amountCoins: 500 });
 
     // The two host_1 rows tie on created_at and are older than host_2's, so the tie sits at the end
     // of the order and the cursor has to cross it exactly once.
@@ -167,36 +152,5 @@ test('the admin queue filters by status and pages by the cursor without repeatin
     assert.deepEqual(page3.map((r) => r.id), [tied[1]], 'then the lesser id, which a cursor comparing only created_at would repeat');
     const seen = [...page1, ...page2, ...page3].map((r) => r.id);
     assert.equal(new Set(seen).size, 3, 'three pages, three distinct rows');
-  });
-});
-
-test('the reveal returns the full number, masks it in the view, and records only the last four', { skip, timeout: 180_000 }, async () => {
-  await withDatabase(async ({ store, pool }) => {
-    await seedHost(store, { fan: 'fan_1', host: 'host_1', tag: 'a' });
-    const created = await store.createPayoutRequest({ uid: 'host_1', amountCoins: 500, ...BANK_A });
-
-    const revealed = await store.revealPayoutIban({ reviewerUid: 'admin_1', requestId: created.request.id });
-    assert.equal(revealed.iban, BANK_A.ibanOrAccount, 'the operator gets the number they re-authenticated for');
-    assert.equal(revealed.ibanMasked, maskAccountNumber(BANK_A.ibanOrAccount), 'and the same answer carries the mask');
-    assert.equal(revealed.uid, 'host_1');
-    assert.ok(revealed.revealedAtMs > 0);
-
-    const trail = await pool.query(
-      `SELECT actor_uid, details FROM audit_logs WHERE action = 'PAYOUT_IBAN_REVEALED' AND target_id = $1`,
-      [String(created.request.id)]
-    );
-    assert.equal(trail.rowCount, 1, 'one reveal, one audit row');
-    assert.equal(trail.rows[0].actor_uid, 'admin_1', 'attributed to the person who looked');
-    assert.equal(trail.rows[0].details.last4, BANK_A.ibanOrAccount.slice(-4));
-    assert.equal(
-      JSON.stringify(trail.rows[0].details).includes(BANK_A.ibanOrAccount),
-      false,
-      'the trail never holds the number itself'
-    );
-
-    await assert.rejects(
-      () => store.revealPayoutIban({ reviewerUid: 'admin_1', requestId: 'payout_does_not_exist' }),
-      (err) => err.code === 'PAYOUT_NOT_FOUND' && err.statusCode === 404
-    );
   });
 });

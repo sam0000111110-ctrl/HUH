@@ -2186,14 +2186,6 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
 
-    fun withdrawHostEarnings(coins: Int) {
-        if (!featureFlags.value.payoutsEnabled) {
-            _uiNotice.value = msg(R.string.vm_payouts_paused)
-            return
-        }
-        _uiNotice.value = msg(R.string.vm_payout_bank_details_required)
-    }
-
     /**
      * Apply to be a host, under an agency name and, optionally, a recruiting sub-agent's code.
      *

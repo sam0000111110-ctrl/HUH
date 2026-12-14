@@ -532,12 +532,10 @@
     <string name="agency_approve_add">Одобрить и добавить в радар</string>
     <string name="agency_add_stream_unsupported">Консоль администратора пока не может создать трансляцию: для этого нужен серверный эндпоинт, который запускает эфир для выбранного ведущего. Здесь ничего не создаётся, и поля выше не сохраняются.</string>
     <string name="agency_payout_dialog_title">Заявка на банковскую выплату</string>
+    <string name="agency_payout_details_arranged">Детали выплаты согласуются с командой после отправки запроса.</string>
     <string name="agency_amount_label">Сумма в баллах (минимум 500)</string>
     <string name="agency_bank_transfer">Банковский перевод</string>
     <string name="agency_cash_wallet">Денежный кошелёк</string>
-    <string name="agency_account_holder">Полное имя владельца счёта</string>
-    <string name="agency_bank_name">Название банка или кошелька</string>
-    <string name="agency_iban">IBAN или номер счёта</string>
     <string name="agency_err_min">Минимальная сумма вывода — %1$d баллов.</string>
     <string name="agency_err_insufficient">Недостаточно средств для вывода.</string>
     <string name="agency_err_incomplete">Заполните все данные банковского счёта.</string>
@@ -594,8 +592,6 @@
     <string name="admq_payouts_empty_title">Сейчас нет заявок на выплату</string>
     <string name="admq_payouts_empty_body">Заявки на банковский вывод от агентств и ведущих поступают сюда на проверку и подтверждение оплаты.</string>
     <string name="admq_payout_amount">%1$d баллов ($%2$s)</string>
-    <string name="admq_payout_beneficiary">Получатель: %1$s • %2$s</string>
-    <string name="admq_payout_account">Счёт / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">Перевод выполнен</string>
     <string name="admq_confirm_paid">Подтвердить выплату (PAID)</string>
     <string name="admq_reject_refund">Отклонить и вернуть</string>
@@ -1174,7 +1170,6 @@
     <string name="vm_subscription_unavailable">Месячная подписка сейчас недоступна.</string>
     <string name="vm_billing_screen_inactive">Не удалось открыть Google Play Billing: экран неактивен.</string>
     <string name="vm_payouts_paused">Запросы на выплату приостановлены на время проверки.</string>
-    <string name="vm_payout_bank_details_required">Заполните данные банковского счёта в форме выплаты, чтобы запрос рассмотрели.</string>
     <string name="vm_host_agency_payouts_paused">Выплаты ведущим и агентствам приостановлены на время проверки.</string>
     <string name="livestream_status_live">В эфире</string>
     <string name="livestream_status_ready">Готово</string>

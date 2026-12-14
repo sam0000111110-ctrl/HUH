@@ -53,21 +53,25 @@ async function withDatabase(fn) {
 
 test('Postgres: a grant is stored, survives a same-role write, and is cleared by a role change', { skip, timeout: 180_000 }, async () => {
   await withDatabase(async ({ store, pool }) => {
+    // PAYOUTS_IBAN_REVEAL used to be the permission this case granted; migration 054 removed it with
+    // the stored account it opened, and a grant naming it is now refused (retireBankDetails.test.js
+    // pins that). This case is about the row value and the clause that clears it, so it grants a
+    // permission that still exists.
     const granted = await store.adminSetUserPermissions({
       reviewerUid: 'boss',
       targetUid: 'subject',
-      permissions: [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]
+      permissions: [ADMIN_PERMISSIONS.PAYOUTS_REVIEW]
     });
-    assert.deepEqual(granted.next, [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL]);
+    assert.deepEqual(granted.next, [ADMIN_PERMISSIONS.PAYOUTS_REVIEW]);
     const stored = await pool.query(`SELECT admin_permissions FROM users WHERE uid = 'subject'`);
-    assert.deepEqual(stored.rows[0].admin_permissions, [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL], 'the list is a row value, not a memory field');
+    assert.deepEqual(stored.rows[0].admin_permissions, [ADMIN_PERMISSIONS.PAYOUTS_REVIEW], 'the list is a row value, not a memory field');
 
     // Same role: nothing about the preset changed, so the hand grant stays.
     await store.adminSetUserRolesAndCommission({
       reviewerUid: 'boss', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'subject', adminRole: ADMIN_ROLES.FINANCE_ADMIN
     });
     const kept = await pool.query(`SELECT admin_permissions FROM users WHERE uid = 'subject'`);
-    assert.deepEqual(kept.rows[0].admin_permissions, [ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL], 'a same-role write leaves the list alone');
+    assert.deepEqual(kept.rows[0].admin_permissions, [ADMIN_PERMISSIONS.PAYOUTS_REVIEW], 'a same-role write leaves the list alone');
 
     // Different role: "the preset applies" means the hand grants go.
     await store.adminSetUserRolesAndCommission({

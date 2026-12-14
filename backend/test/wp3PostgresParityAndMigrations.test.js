@@ -925,10 +925,12 @@ function createStatefulPgHarness() {
       return { rowCount: found.length > 0 ? 1 : 0, rows: found.slice(0, 1).map((p) => ({ id: p.id })) };
     }
     if (q.startsWith('INSERT INTO payout_requests')) {
-      const [id, uid, amount_coins, usd_equivalent_cents, payout_method, bank_account_holder, bank_name, iban_or_account, iban_masked, from_sub_agents_coins, from_host_coins, earliest_review_at] = params;
+      // Migration 054 retired the four bank columns: the insert names the money, the route and the
+      // client's key, and nothing about where the money goes.
+      const [id, uid, amount_coins, usd_equivalent_cents, payout_method, from_sub_agents_coins, from_host_coins, earliest_review_at, client_request_key] = params;
       const row = {
-        id, uid, amount_coins, usd_equivalent_cents, payout_method, bank_account_holder, bank_name,
-        iban_or_account, iban_masked, from_sub_agents_coins, from_host_coins,
+        id, uid, amount_coins, usd_equivalent_cents, payout_method,
+        from_sub_agents_coins, from_host_coins, client_request_key,
         earliest_review_at, status: 'PENDING_REVIEW', created_at: new Date().toISOString(), reviewed_at: null
       };
       state.payouts.push(row);
@@ -943,32 +945,13 @@ function createStatefulPgHarness() {
       const rows = state.payouts.filter((p) => (q.includes('WHERE p.uid = $1') ? p.uid === params[0] : true));
       return { rowCount: rows.length, rows: rows.map((p) => ({ ...p, deleted_at: null })) };
     }
-    // A payout destination belongs to the account, and the parity fixtures never confirm one, so a
-    // request is the first unverified one. The write handlers are here for the approval and admin
-    // paths; the fixtures' destinations live in this harness's own state, not in the real table.
-    if (q.startsWith('SELECT * FROM payout_destinations WHERE uid = $1')) {
-      const row = state.destinations?.get(params[0]);
-      return row ? { rowCount: 1, rows: [{ ...row }] } : { rowCount: 0, rows: [] };
-    }
-    if (q.includes('INSERT INTO payout_destinations')) {
-      const [uid, holder, bank, encrypted, masked, by] = params;
-      const row = {
-        uid,
-        bank_account_holder: holder,
-        bank_name: bank,
-        iban_encrypted: encrypted,
-        iban_masked: masked,
-        confirmed_at: new Date().toISOString(),
-        confirmed_by: by
-      };
-      if (!state.destinations) state.destinations = new Map();
-      state.destinations.set(uid, row);
-      return { rowCount: 1, rows: q.includes('RETURNING *') ? [{ ...row }] : [] };
-    }
+    // There is no payout destination to read or write any more: migration 054 retired the table's
+    // readers along with the admin route and the reveal. A query for one reaching this harness is a
+    // regression, so it falls through to the unhandled-SQL error below.
     if (q === 'SELECT * FROM payout_requests') {
       return { rowCount: state.payouts.length, rows: state.payouts.map((p) => ({ ...p })) };
     }
-    if (q.startsWith('SELECT p.*, u.display_name, u.deleted_at, d.')) {
+    if (q.startsWith('SELECT p.*, u.display_name, u.deleted_at FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid')) {
       const rows = (q.includes('WHERE p.uid = $1') ? state.payouts.filter((p) => p.uid === params[0]) : state.payouts)
         .map((p) => ({ ...p, display_name: state.users.get(p.uid)?.display_name || '' }));
       return { rowCount: rows.length, rows };
@@ -1623,6 +1606,13 @@ function createStatefulPgHarness() {
     // plain objects, so the DDL is accepted rather than applied; the behaviour is covered against the
     // memory store in agentRewards.test.js and agentTransfer.test.js, and the DDL by the schema drift
     // test and by the migration itself.
+    // Migration 054 retires the bank columns: they stop being written, the values are cleared, and
+    // nothing is dropped. The harness models payout rows as plain objects, so the DDL and the
+    // clearing statements are accepted rather than applied; the behaviour is covered against real
+    // Postgres in retireBankDetails.test.js, and the columns by the schema drift test.
+    if (q.includes('ALTER TABLE payout_requests ALTER COLUMN bank_account_holder SET DEFAULT')
+      || q.includes('DELETE FROM payout_destinations')
+      || q.includes('UPDATE agent_payout_methods SET label')) return { rowCount: 0, rows: [] };
     if (q.includes('CREATE TABLE IF NOT EXISTS agent_reward_issuances')) {
       state.agentRewardIssuances = [];
       state.agentGiftGrants = [];
@@ -1789,16 +1779,17 @@ async function runSharedLedgerContractTests(createStoreForRun) {
   await store.sendGiftAtomic({ senderUid: 'buyer_c1', recipientUid: 'host_c1', giftId: 'gift_rocket', idempotencyKey: 'gift_c1_a' });
   await store.sendGiftAtomic({ senderUid: 'buyer_c1', recipientUid: 'host_c1', giftId: 'gift_rocket', idempotencyKey: 'gift_c1_b' });
 
+  // A payout request names the money and the route, and no destination: the platform holds no bank
+  // detail to compare or to return, in either store.
   const payout = await store.createPayoutRequest({
     uid: 'host_c1',
     amountCoins: 500,
-    bankAccountHolder: 'مضيف العقد',
-    bankName: 'الراجحي',
-    ibanOrAccount: 'SA4420000001234567891234'
+    payoutMethod: 'BANK_TRANSFER'
   });
   assert.equal(payout.request.usdEquivalentCents, 200);
-  assert.equal(payout.request.ibanMasked, '********1234');
-  assert.equal(payout.request.ibanOrAccount, '********1234');
+  assert.equal(payout.request.payoutMethod, 'BANK_TRANSFER');
+  assert.equal(Object.prototype.hasOwnProperty.call(payout.request, 'ibanMasked'), false,
+    'the row carries no account number, masked or otherwise');
 
   const rejectedPayout = await store.reviewPayoutRequest({
     reviewerUid: 'admin_c1',
