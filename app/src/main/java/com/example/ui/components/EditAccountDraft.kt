@@ -9,13 +9,20 @@ import com.example.data.model.UserProfile
  * copies the stored values and invents nothing. That matters for [gender] above all: a profile with
  * no gender stores the empty string, and a default here would send a declaration the person never
  * made - a declaration the match filter then treats as real.
+ *
+ * No field here has a default, and that is the point. A default is the one way a caller can leave a
+ * value out and have one invented for it: for [gender] that invented value is a declaration the
+ * person never made, the save writes it, a blank is an explicit withdrawal in the document, and the
+ * withdrawal reaches their other devices. Every value has to come from the stored profile, so every
+ * value is stated at the one place that builds a draft, and the compiler refuses an omission rather
+ * than letting a blank stand in for one. `EditAccountDraftTest` pins this shape.
  */
 data class EditAccountDraft(
-    val name: String = "",
-    val bio: String = "",
-    val country: String = "",
-    val phoneNumber: String = "",
-    val gender: String = ""
+    val name: String,
+    val bio: String,
+    val country: String,
+    val phoneNumber: String,
+    val gender: String
 ) {
     fun withGender(value: String) = copy(gender = value)
 }
