@@ -450,3 +450,66 @@ for (const [label, makeStore] of [
     assert.ok(!resolveAdminPermissions(ledger.users.get('subject')).includes(ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL));
   });
 }
+
+// The two-person rule is a presence check: it proves a second holder of ADMIN_ROLES_WRITE was named.
+// A holder that cannot sign in is not a second person, and the platform treasury is the case that
+// matters - it is a ledger row born SUPER_ADMIN (so on paper it holds ADMIN_ROLES_WRITE), it has no
+// sign-in, and nothing about it can approve a grant. Naming it satisfied the rule with one person.
+test('the platform treasury cannot be the second approver: a ledger row is not a person', async () => {
+  const srv = await startServer({ PAYOUT_DESTINATION_TWO_PERSON: 'true' });
+  try {
+    // The row exists on any deployment that has minted platform revenue, and it is born SUPER_ADMIN.
+    await srv.ledger.ensureUser({ uid: PLATFORM_TREASURY_UID });
+    const row = await srv.ledger.getUserGateStateReadOnly(PLATFORM_TREASURY_UID);
+    assert.equal(row.user.adminRole, ADMIN_ROLES.SUPER_ADMIN, 'the row this test is about really holds SUPER_ADMIN');
+    assert.equal(
+      hasAdminPermission(row.user, ADMIN_PERMISSIONS.ADMIN_ROLES_WRITE),
+      true,
+      'and on paper it holds the permission the approver check reads, so the refusal is not vacuous'
+    );
+
+    const refused = await srv.call('POST', `/api/admin/users/who_${ADMIN_ROLES.MODERATION_ADMIN}/permissions`, SUPER, {
+      permissions: [ADMIN_PERMISSIONS.PAYOUTS_REVIEW],
+      approvedBy: PLATFORM_TREASURY_UID
+    });
+    assert.equal(refused.status, 409, JSON.stringify(refused.json));
+    assert.equal(refused.json.error, 'PAYOUT_TWO_PERSON_REQUIRED');
+    assert.equal(
+      srv.ledger.auditLogs.some((entry) => entry.action === 'ADMIN_PERMISSIONS_CHANGED'),
+      false,
+      'and nothing was written'
+    );
+
+    // A real second holder is still accepted, so the refusal is about the row and not about the flag.
+    const seconded = await srv.call('POST', `/api/admin/users/who_${ADMIN_ROLES.MODERATION_ADMIN}/permissions`, SUPER, {
+      permissions: [ADMIN_PERMISSIONS.PAYOUTS_REVIEW],
+      approvedBy: 'who_SUPER_ADMIN_2'
+    });
+    assert.equal(seconded.status, 200, JSON.stringify(seconded.json));
+  } finally {
+    await srv.close();
+  }
+});
+
+test('an approver that cannot act is refused, and the same uid works once it can', async () => {
+  const srv = await startServer({ PAYOUT_DESTINATION_TWO_PERSON: 'true' });
+  try {
+    const approver = srv.ledger.users.get('who_SUPER_ADMIN_2');
+    approver.status = 'SUSPENDED';
+    const suspended = await srv.call('POST', `/api/admin/users/who_${ADMIN_ROLES.MODERATION_ADMIN}/permissions`, SUPER, {
+      permissions: [ADMIN_PERMISSIONS.PAYOUTS_REVIEW],
+      approvedBy: 'who_SUPER_ADMIN_2'
+    });
+    assert.equal(suspended.status, 409, JSON.stringify(suspended.json));
+    assert.equal(suspended.json.error, 'PAYOUT_TWO_PERSON_REQUIRED');
+
+    approver.status = 'ACTIVE';
+    const active = await srv.call('POST', `/api/admin/users/who_${ADMIN_ROLES.MODERATION_ADMIN}/permissions`, SUPER, {
+      permissions: [ADMIN_PERMISSIONS.PAYOUTS_REVIEW],
+      approvedBy: 'who_SUPER_ADMIN_2'
+    });
+    assert.equal(active.status, 200, JSON.stringify(active.json));
+  } finally {
+    await srv.close();
+  }
+});

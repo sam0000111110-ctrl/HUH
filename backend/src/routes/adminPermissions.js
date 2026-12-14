@@ -15,6 +15,10 @@ import {
   normalizeAdminPermissions,
   resolveAdminPermissions
 } from '../authMiddleware.js';
+// The two constants that decide whether a named approver could have approved anything: the treasury
+// uid, which is a ledger row rather than a person, and the gate's own rule for an account that
+// cannot act. Imported rather than restated, so a rename or a new status is one decision.
+import { PLATFORM_TREASURY_UID, assertAccountActive } from '../ledgerStore.js';
 
 // Read from the server's own env first, exactly as ledgerStore reads it, so a test that boots the
 // server with the flag set exercises this branch and a deployment's env var does too.
@@ -37,6 +41,28 @@ const view = (targetUid, user) => {
     added: explicit ? resolved.filter((permission) => !preset.includes(permission)) : [],
     removed: explicit ? preset.filter((permission) => !resolved.includes(permission)) : []
   };
+};
+
+/**
+ * Why a named uid could not have approved a grant, or null when it could.
+ *
+ * The two-person rule is a presence check, so the presence has to be an account that can act. The
+ * platform treasury is a ledger row born SUPER_ADMIN (`ledgerStore.js:1041-1061`), which means it
+ * holds ADMIN_ROLES_WRITE on paper while no account can ever authenticate as it: naming it was a way
+ * to satisfy the rule with one person. A deleted, banned or suspended account is the same answer for
+ * the same reason, so that half asks the gate's own predicate instead of restating the status list.
+ */
+const approverRefusal = (uid, row, callerUid) => {
+  if (!row || !row.user) return 'UNKNOWN_APPROVER';
+  if (uid === String(callerUid)) return 'SELF_APPROVAL';
+  if (uid === PLATFORM_TREASURY_UID) return 'RESERVED_ACCOUNT';
+  try {
+    assertAccountActive(row.user);
+  } catch {
+    return 'ACCOUNT_CANNOT_ACT';
+  }
+  if (!hasAdminPermission(row.user, ADMIN_PERMISSIONS.ADMIN_ROLES_WRITE)) return 'MISSING_PERMISSION';
+  return null;
 };
 
 /**
@@ -142,14 +168,16 @@ export async function handleAdminPermissionRoutes({ req, res, method, pathname, 
       // seatbelt, and the audit row records the name it was given so the gap is visible.
       const approverUid = String((body && body.approvedBy) || '').trim();
       const approver = approverUid ? await ledger.getUserGateStateReadOnly(approverUid) : null;
-      const approved = approverUid && approverUid !== String(effectiveUser.uid) && approver && approver.user
-        && hasAdminPermission(approver.user, ADMIN_PERMISSIONS.ADMIN_ROLES_WRITE);
-      if (approved) approvedBy = approverUid;
-      if (!approved) {
+      // A holder that cannot sign in is not a second person: the treasury row and a deleted, banned
+      // or suspended account are refused here rather than counted as the approval.
+      const refusal = approverUid ? approverRefusal(approverUid, approver, effectiveUser.uid) : 'NO_APPROVER';
+      if (!refusal) approvedBy = approverUid;
+      if (!approvedBy) {
         sendJson(res, 409, {
           error: 'PAYOUT_TWO_PERSON_REQUIRED',
           message: 'تغيير صلاحيات الدفع يحتاج موافقة إداري ثانٍ يحمل صلاحية إدارة الأدوار.',
-          requiredApprover: true
+          requiredApprover: true,
+          approverRefused: refusal
         });
         return true;
       }
