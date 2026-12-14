@@ -337,6 +337,11 @@
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun refreshAgencyDashboard(): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun refreshWalletFromBackend(): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun rejoinLiveBroadcast(streamId: String): StreamRejoinResult</ID>
+    <!-- Kept by hand, not regenerated: requestBankPayout answers four early failures with its own
+         return (withdrawals off, no server, no bearer, then the call itself). Flattening a money
+         path into one exit to satisfy the rule would cost more than the rule is worth, which is
+         the answer this repository has taken for the other payout methods on this list. -->
+    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun requestBankPayout( amountCoins: Int, payoutMethod: String ): Result&lt;PayoutRequestDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun requestPaidMediaRefund(friendId: String, messageId: String): Result&lt;PaidMediaRefundOutcome&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun resolveAdminReport(reportId: String, status: String, actionTaken: String): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun reviewAdminAgeVerification(targetUid: String, decision: String, reason: String? = null): Result&lt;Unit&gt;</ID>

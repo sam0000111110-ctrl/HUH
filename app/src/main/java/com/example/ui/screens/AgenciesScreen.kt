@@ -960,7 +960,6 @@ fun AgenciesScreen(
                 val errMin = minPayoutCoins?.let { stringResource(R.string.agency_err_min, it) }
                     ?: stringResource(R.string.agency_err_min_unknown)
                 val errInsufficient = stringResource(R.string.agency_err_insufficient)
-                val errIncomplete = stringResource(R.string.agency_err_incomplete)
                 Button(
                     onClick = {
                         viewModel.updateAgentCommissionFromAdmin(
