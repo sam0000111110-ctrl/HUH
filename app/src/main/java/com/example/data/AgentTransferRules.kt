@@ -43,6 +43,20 @@ object AgentTransferRules {
         return parsed.takeIf { it > 0 && balance > 0 && it <= balance }
     }
 
+    /**
+     * The recipient a transfer would send to, or null when the field does not hold one.
+     *
+     * Trimmed first, because a paste usually carries a trailing newline. Then refused when it is
+     * obviously not a uid: a display name or an email pasted by mistake carries a space or an '@',
+     * and sending it would only come back as RECIPIENT_NOT_FOUND. Anything that could be a uid is
+     * left to the server, which is the only side that knows which uids exist.
+     */
+    fun recipientFor(raw: String): String? {
+        val uid = raw.trim()
+        val looksLikeUid = uid.isNotEmpty() && uid.length <= 128 && uid.none { it.isWhitespace() || it == '@' }
+        return uid.takeIf { looksLikeUid }
+    }
+
     /** The free part of a transfer, so the screen can say plainly what travels as free coins. */
     fun freePartFor(amount: Int, freeCoinsRemaining: Int): Int {
         if (amount <= 0 || freeCoinsRemaining <= 0) return 0
@@ -58,3 +72,10 @@ internal fun agentTransferFailure(code: String, message: String, fallback: () ->
     AgentTransferRules.messageResFor(code)?.let { return AyerError(it) }
     return IllegalStateException(message.ifBlank { fallback() })
 }
+
+/**
+ * A transfer whose request never got an answer: it failed before the server replied, so whether it
+ * landed is unknown. The sheet keeps the same idempotency key for the retry in that case, and mints
+ * a new one only after a definite answer.
+ */
+class AgentTransferUnanswered(cause: Throwable) : IllegalStateException(cause.message, cause)

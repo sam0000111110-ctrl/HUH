@@ -215,8 +215,6 @@ data class WalletSummaryResponseDto(
     val agentRewards: AgentRewardsDto? = null
 )
 
-@Keep
-@JsonClass(generateAdapter = true)
 /**
  * A gift the platform gave an agent, and what became of it.
  *

@@ -297,7 +297,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     val peerAgentBadges: StateFlow<Map<String, String?>> = _peerAgentBadges.asStateFlow()
 
     /** What the wallet says about the agent program: whether this account may pass things on, and what it holds. */
-    val agentRewards: StateFlow<com.example.data.remote.AgentRewardsDto?> = repository.agentRewards
+    val agentRewards: StateFlow<com.example.data.remote.AgentRewardsDto?> get() = repository.agentRewards
 
     private val _firestoreMatchMessages = MutableStateFlow<List<FirestoreRandomChatMessage>>(emptyList())
     val firestoreMatchMessages: StateFlow<List<FirestoreRandomChatMessage>> = _firestoreMatchMessages.asStateFlow()
@@ -3284,16 +3284,18 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun transferAgentCoins(
         recipientUid: String,
         coins: Int,
-        note: String?
+        note: String?,
+        idempotencyKey: String
     ): Result<com.example.data.remote.AgentTransferResponseDto> =
-        repository.transferAgentCoins(recipientUid, coins, note)
+        repository.transferAgentCoins(recipientUid, coins, note, idempotencyKey)
 
     /** Passes on a gift the platform gave this account. */
     suspend fun transferAgentGift(
         grantId: String,
-        recipientUid: String
+        recipientUid: String,
+        idempotencyKey: String
     ): Result<com.example.data.remote.AgentGiftTransferResponseDto> =
-        repository.transferAgentGift(grantId, recipientUid)
+        repository.transferAgentGift(grantId, recipientUid, idempotencyKey)
 
     /** Retry for the public gift feed after a failed read. */
     fun retryGiftFeed() {

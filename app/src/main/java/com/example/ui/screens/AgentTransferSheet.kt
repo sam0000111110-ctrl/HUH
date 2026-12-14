@@ -44,11 +44,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.AgentTransferRules
+import com.example.data.AgentTransferUnanswered
 import com.example.data.AyerError
 import com.example.data.model.FriendItem
 import com.example.data.remote.AgentGiftGrantDto
 import com.example.ui.AyerViewModel
-import com.example.ui.components.HuhTheme
+import com.example.ui.theme.HuhTheme
 import com.example.ui.text.UiText
 import com.example.ui.text.resolve
 import kotlinx.coroutines.CoroutineScope
@@ -87,7 +88,8 @@ fun AgentTransferSheet(
     val state = remember { TransferSheetState() }
     val actions = TransferActions(viewModel, context, state, scope)
     val amount = AgentTransferRules.amountFor(state.amountText, wallet.balanceCoins)
-    val recipientUid = state.recipient.trim()
+    // Exactly what the confirm names and the request carries: trimmed, and null when it is not a uid.
+    val recipientUid = AgentTransferRules.recipientFor(state.recipient)
     val freePart = amount?.let { AgentTransferRules.freePartFor(it, wallet.freeCoinsRemaining) } ?: 0
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -111,11 +113,17 @@ fun AgentTransferSheet(
                     fontSize = 12.sp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                AgentRecipientFields(state = state, balanceCoins = wallet.balanceCoins, freePart = freePart, friends = friends)
+                AgentRecipientFields(
+                    state = state,
+                    balanceCoins = wallet.balanceCoins,
+                    freePart = freePart,
+                    recipientInvalid = state.recipient.isNotBlank() && recipientUid == null,
+                    friends = friends
+                )
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(
                     onClick = { state.confirmingCoins = true },
-                    enabled = !state.sending && amount != null && recipientUid.isNotBlank(),
+                    enabled = !state.sending && amount != null && recipientUid != null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("agent_transfer_send")
@@ -129,14 +137,28 @@ fun AgentTransferSheet(
                 Spacer(modifier = Modifier.height(14.dp))
                 AgentGiftsSection(
                     heldGifts = wallet.heldGifts,
-                    sending = state.sending,
+                    canSend = !state.sending && recipientUid != null,
                     onSend = { state.confirmingGift = it }
                 )
             }
         }
     }
 
-    if (state.confirmingCoins && amount != null) {
+    TransferConfirmations(state = state, amount = amount, recipientUid = recipientUid, actions = actions)
+}
+
+/**
+ * The two confirmations, kept out of the sheet body so the layout reads as layout. Each names the
+ * recipient and exactly what travels before anything moves.
+ */
+@Composable
+private fun TransferConfirmations(
+    state: TransferSheetState,
+    amount: Int?,
+    recipientUid: String?,
+    actions: TransferActions
+) {
+    if (state.confirmingCoins && amount != null && recipientUid != null) {
         CoinConfirmDialog(
             amount = amount,
             recipientUid = recipientUid,
@@ -148,15 +170,15 @@ fun AgentTransferSheet(
             onDismiss = { state.confirmingCoins = false }
         )
     }
-
-    state.confirmingGift?.let { grant ->
+    val confirmingGift = state.confirmingGift
+    if (confirmingGift != null && recipientUid != null) {
         GiftConfirmDialog(
-            grant = grant,
+            grant = confirmingGift,
             recipientUid = recipientUid,
             sending = state.sending,
             onConfirm = {
                 state.confirmingGift = null
-                actions.sendGift(grant, recipientUid)
+                actions.sendGift(confirmingGift, recipientUid)
             },
             onDismiss = { state.confirmingGift = null }
         )
@@ -172,7 +194,17 @@ private class TransferSheetState {
     var sending by mutableStateOf(false)
     var confirmingCoins by mutableStateOf(false)
     var confirmingGift by mutableStateOf<AgentGiftGrantDto?>(null)
+
+    // One key per attempt: minted when the attempt starts, kept while the server has not answered,
+    // released once it has. A double tap, or a retry of a send that may have landed, then cannot
+    // move coins or a gift twice. `*KeyFor` is the payload the key belongs to.
+    var coinKey by mutableStateOf(newAttemptKey())
+    var coinKeyFor by mutableStateOf<String?>(null)
+    var giftKey by mutableStateOf(newAttemptKey())
+    var giftKeyFor by mutableStateOf<String?>(null)
 }
+
+private fun newAttemptKey(): String = java.util.UUID.randomUUID().toString()
 
 /**
  * The two sends, kept out of the composable so the layout reads as layout.
@@ -188,14 +220,21 @@ private class TransferActions(
 ) {
     fun sendCoins(amount: Int, recipientUid: String) {
         if (state.sending) return
+        val payload = "$recipientUid|$amount|${state.note.trim()}"
+        if (state.coinKeyFor != payload) {
+            state.coinKey = newAttemptKey()
+            state.coinKeyFor = payload
+        }
+        val key = state.coinKey
         state.sending = true
         scope.launch {
-            val result = viewModel.transferAgentCoins(recipientUid, amount, state.note)
+            val result = viewModel.transferAgentCoins(recipientUid, amount, state.note, key)
             state.sending = false
             state.notice = result.fold(
                 onSuccess = { context.getString(R.string.agent_transfer_done) },
                 onFailure = { messageFor(it) }
             )
+            if (answered(result)) state.coinKeyFor = null
             if (result.isSuccess) {
                 state.amountText = ""
                 state.note = ""
@@ -205,20 +244,33 @@ private class TransferActions(
 
     fun sendGift(grant: AgentGiftGrantDto, recipientUid: String) {
         if (state.sending || recipientUid.isBlank()) return
+        val payload = "${grant.id}|$recipientUid"
+        if (state.giftKeyFor != payload) {
+            state.giftKey = newAttemptKey()
+            state.giftKeyFor = payload
+        }
+        val key = state.giftKey
         state.sending = true
         scope.launch {
-            val result = viewModel.transferAgentGift(grant.id, recipientUid)
+            val result = viewModel.transferAgentGift(grant.id, recipientUid, key)
             state.sending = false
             state.notice = result.fold(
                 onSuccess = { context.getString(R.string.agent_transfer_gift_done) },
                 onFailure = { messageFor(it) }
             )
+            if (answered(result)) state.giftKeyFor = null
         }
     }
+
+    /** A refusal is an answer; a request that never got there is not, and keeps its key. */
+    private fun answered(result: Result<*>): Boolean =
+        result.isSuccess || result.exceptionOrNull() !is AgentTransferUnanswered
 
     private fun messageFor(failure: Throwable): String = when (failure) {
         is AyerError -> runCatching { UiText.Resource(failure.resId, failure.args).resolve(context) }
             .getOrDefault(context.getString(R.string.agent_transfer_err_generic))
+        // No answer is no server sentence: say it in the reader's language, not in the socket's.
+        is AgentTransferUnanswered -> context.getString(R.string.agent_transfer_err_generic)
         else -> failure.message ?: context.getString(R.string.agent_transfer_err_generic)
     }
 }
@@ -248,6 +300,7 @@ private fun AgentRecipientFields(
     state: TransferSheetState,
     balanceCoins: Int,
     freePart: Int,
+    recipientInvalid: Boolean,
     friends: List<FriendItem>
 ) {
     OutlinedTextField(
@@ -260,6 +313,14 @@ private fun AgentRecipientFields(
             .fillMaxWidth()
             .testTag("agent_transfer_recipient_field")
     )
+    if (recipientInvalid) {
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.agent_transfer_err_recipient_invalid),
+            color = HuhTheme.colors.textSecondary,
+            fontSize = 11.sp
+        )
+    }
     if (friends.isNotEmpty()) {
         Spacer(modifier = Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -354,7 +415,7 @@ private fun GiftConfirmDialog(
 @Composable
 private fun AgentGiftsSection(
     heldGifts: List<AgentGiftGrantDto>,
-    sending: Boolean,
+    canSend: Boolean,
     onSend: (AgentGiftGrantDto) -> Unit
 ) {
     Text(
@@ -390,7 +451,7 @@ private fun AgentGiftsSection(
                 Spacer(modifier = Modifier.weight(1f))
                 TextButton(
                     onClick = { onSend(grant) },
-                    enabled = !sending,
+                    enabled = canSend,
                     modifier = Modifier.testTag("agent_transfer_gift_send")
                 ) {
                     Text(stringResource(R.string.agent_transfer_gift_send))

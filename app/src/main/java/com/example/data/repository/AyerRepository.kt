@@ -5,6 +5,8 @@ import android.util.Log
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.AyerError
+import com.example.data.AgentTransferUnanswered
+import com.example.data.agentTransferFailure
 import com.example.data.InsufficientCoinsException
 import com.example.data.SecurityErrorState
 import com.example.data.spendFailure
@@ -1566,7 +1568,12 @@ open class AyerRepository(
      * because an agent distributes what the platform gave it and the app must not describe a shop
      * that does not exist.
      */
-    suspend fun transferAgentCoins(recipientUid: String, coins: Int, note: String?): Result<com.example.data.remote.AgentTransferResponseDto> {
+    suspend fun transferAgentCoins(
+        recipientUid: String,
+        coins: Int,
+        note: String?,
+        idempotencyKey: String
+    ): Result<com.example.data.remote.AgentTransferResponseDto> {
         val api = platformApi
         val bearer = getBearerHeader()
         val target = recipientUid.trim()
@@ -1576,7 +1583,7 @@ open class AyerRepository(
         return try {
             val res = api.transferAgentCoins(
                 bearer,
-                java.util.UUID.randomUUID().toString(),
+                idempotencyKey,
                 com.example.data.remote.AgentTransferRequestDto(
                     recipientUid = target,
                     coins = coins,
@@ -1593,12 +1600,17 @@ open class AyerRepository(
                 Result.failure(agentTransferFailure(code, message) { context.getString(R.string.agent_transfer_err_generic) })
             }
         } catch (t: Throwable) {
-            Result.failure(t)
+            // No answer: whether it landed is unknown, so the sheet keeps its key for the retry.
+            Result.failure(AgentTransferUnanswered(t))
         }
     }
 
     /** Passes on a gift the platform gave this account. The grant moves; no coin moves. */
-    suspend fun transferAgentGift(grantId: String, recipientUid: String): Result<com.example.data.remote.AgentGiftTransferResponseDto> {
+    suspend fun transferAgentGift(
+        grantId: String,
+        recipientUid: String,
+        idempotencyKey: String
+    ): Result<com.example.data.remote.AgentGiftTransferResponseDto> {
         val api = platformApi
         val bearer = getBearerHeader()
         val target = recipientUid.trim()
@@ -1608,7 +1620,7 @@ open class AyerRepository(
         return try {
             val res = api.transferAgentGift(
                 bearer,
-                java.util.UUID.randomUUID().toString(),
+                idempotencyKey,
                 com.example.data.remote.AgentGiftTransferRequestDto(grantId = grantId, recipientUid = target)
             )
             val body = res.body()
@@ -1620,7 +1632,8 @@ open class AyerRepository(
                 Result.failure(agentTransferFailure(code, message) { context.getString(R.string.agent_transfer_err_generic) })
             }
         } catch (t: Throwable) {
-            Result.failure(t)
+            // No answer: whether it landed is unknown, so the sheet keeps its key for the retry.
+            Result.failure(AgentTransferUnanswered(t))
         }
     }
 

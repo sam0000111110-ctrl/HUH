@@ -45,6 +45,15 @@ class AgentTransferRulesTest {
     }
 
     @Test
+    fun `the recipient is trimmed, and something that is obviously not a uid is refused`() {
+        assertEquals("abc123", AgentTransferRules.recipientFor("  abc123\n"))
+        assertNull(AgentTransferRules.recipientFor("   "))
+        assertNull(AgentTransferRules.recipientFor("Sam Adam"))
+        assertNull(AgentTransferRules.recipientFor("sam@example.com"))
+        assertNull(AgentTransferRules.recipientFor("x".repeat(129)))
+    }
+
+    @Test
     fun `the free part is what the wallet says, never more than the transfer`() {
         assertEquals(30, AgentTransferRules.freePartFor(50, 30))
         assertEquals(50, AgentTransferRules.freePartFor(50, 80))
