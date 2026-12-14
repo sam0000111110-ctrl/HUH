@@ -869,8 +869,8 @@ export function createCallServer({
    * notification, not whether the invite exists.
    */
   const inviteDeliveryOutcome = (result) => (result?.sent === true
-    ? { delivered: true, reason: 'DELIVERED' }
-    : { delivered: false, reason: String(result?.reason || 'NOT_DELIVERED').slice(0, 40) });
+    ? { delivered: true, reasonCode: 'DELIVERED' }
+    : { delivered: false, reasonCode: String(result?.reason || 'NOT_DELIVERED').slice(0, 40) });
   const countRateLimited = metrics.counter('http_rate_limited_total');
   const appCheck = createAppCheckVerifier({ env, fetchImpl });
   // Said out loud at boot, once, because "App Check is off" is invisible otherwise and the limits it

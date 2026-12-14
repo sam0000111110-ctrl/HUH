@@ -241,14 +241,14 @@ test('the create answer says whether the invite was delivered or only stored', a
     const delivered = await api(srv.baseUrl, 'POST', '/api/agency/invites', 'u:agent_1', { inviteePhone: INVITEE_PHONE });
     assert.equal(delivered.status, 201);
     assert.equal(delivered.json.delivery?.delivered, true, 'a notification reached a device, and the answer says so');
-    assert.equal(delivered.json.delivery?.reason, 'DELIVERED');
+    assert.equal(delivered.json.delivery?.reasonCode, 'DELIVERED');
 
     // The common case, and the one the app used to lie about: no account has verified this contact,
     // and there is no SMS and no email anywhere in this backend, so nothing was sent.
     const stored = await api(srv.baseUrl, 'POST', '/api/agency/invites', 'u:agent_1', { inviteePhone: '+201000000999' });
     assert.equal(stored.status, 201, 'the offer stands whether or not it reached anyone');
     assert.equal(stored.json.delivery?.delivered, false, 'nothing was sent, and the answer says so');
-    assert.equal(stored.json.delivery?.reason, 'NO_VERIFIED_ACCOUNT');
+    assert.equal(stored.json.delivery?.reasonCode, 'NO_VERIFIED_ACCOUNT');
 
     // And delivery is not the same question as "does the account exist": an account that proved the
     // contact but has no device to notify is a third case, and it is also not delivered.
@@ -257,7 +257,7 @@ test('the create answer says whether the invite was delivered or only stored', a
     const noDevice = await api(srv.baseUrl, 'POST', '/api/agency/invites', 'u:agent_1', { inviteePhone: '+201000000555' });
     assert.equal(noDevice.status, 201);
     assert.equal(noDevice.json.delivery?.delivered, false, 'the account exists, but no notification went out');
-    assert.equal(noDevice.json.delivery?.reason, 'NO_DEVICE_TOKEN');
+    assert.equal(noDevice.json.delivery?.reasonCode, 'NO_DEVICE_TOKEN');
   } finally {
     await srv.close();
   }

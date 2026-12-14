@@ -22,7 +22,7 @@ class InviteNoticeTest {
     fun `a delivered invite says it went to the person`() {
         assertEquals(
             R.string.vm_subagent_invited,
-            inviteNoticeRes(AgencyInviteDeliveryDto(delivered = true, reason = "DELIVERED"))
+            inviteNoticeRes(AgencyInviteDeliveryDto(delivered = true, reasonCode = "DELIVERED"))
         )
     }
 
@@ -30,7 +30,7 @@ class InviteNoticeTest {
     fun `an invite that reached nobody says it was saved`() {
         assertEquals(
             R.string.vm_subagent_invite_saved,
-            inviteNoticeRes(AgencyInviteDeliveryDto(delivered = false, reason = "NO_VERIFIED_ACCOUNT"))
+            inviteNoticeRes(AgencyInviteDeliveryDto(delivered = false, reasonCode = "NO_VERIFIED_ACCOUNT"))
         )
     }
 

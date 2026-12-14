@@ -827,8 +827,14 @@ data class CreateAgencyInviteResponseDto(
 data class AgencyInviteDeliveryDto(
     /** True only when a notification actually reached a device. */
     val delivered: Boolean = false,
-    /** The server's own reason code when nothing was delivered; DELIVERED when it was. */
-    val reason: String = ""
+    /**
+     * The server's own reason code when nothing was delivered; DELIVERED when it was.
+     *
+     * Not called `reason`, which is what the field is on the server: `dtoNullParity.test.js` only
+     * watches field names exactly one response DTO owns, and a second `reason` would take
+     * ModerationReportDto's own `reason` out of that check without anyone deciding to.
+     */
+    val reasonCode: String = ""
 )
 
 @Keep
