@@ -1618,6 +1618,18 @@ function createStatefulPgHarness() {
       state.coinTransfers = [];
       return { rowCount: 0, rows: [] };
     }
+    // Migration 053 adds the agent program: platform reward issuances, held gift grants,
+    // agent-to-account transfers and the per-agent payout method. The harness models these rows as
+    // plain objects, so the DDL is accepted rather than applied; the behaviour is covered against the
+    // memory store in agentRewards.test.js and agentTransfer.test.js, and the DDL by the schema drift
+    // test and by the migration itself.
+    if (q.includes('CREATE TABLE IF NOT EXISTS agent_reward_issuances')) {
+      state.agentRewardIssuances = [];
+      state.agentGiftGrants = [];
+      state.agentCoinTransfers = [];
+      state.agentPayoutMethods = [];
+      return { rowCount: 0, rows: [] };
+    }
     throw new Error(`Unhandled SQL in WP-3 PG harness: ${q}`);
   }
 

@@ -28,10 +28,11 @@ test('every permission the platform has appears in the catalogue exactly once', 
   const catalog = adminPermissionCatalog();
   assert.equal(catalog.length, Object.values(ADMIN_PERMISSIONS).length);
   assert.equal(new Set(catalog.map((entry) => entry.name)).size, catalog.length);
-  // The five money permissions are a list, not a judgement made at a rule site.
+  // The money permissions are a list, not a judgement made at a rule site.
   assert.deepEqual(
     catalog.filter((entry) => entry.money).map((entry) => entry.name).sort(),
     [
+      ADMIN_PERMISSIONS.AGENT_REWARDS_ADMIN,
       ADMIN_PERMISSIONS.BILLING_VOID,
       ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN,
       ADMIN_PERMISSIONS.ECONOMY_CONFIG_WRITE,
@@ -70,7 +71,8 @@ const ROLE_HOLDS = {
     ADMIN_PERMISSIONS.APP_COPY_WRITE,
     ADMIN_PERMISSIONS.CONTENT_PURGE_READ,
     ADMIN_PERMISSIONS.CONTENT_PURGE_REQUEUE,
-    ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN
+    ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN,
+    ADMIN_PERMISSIONS.AGENT_REWARDS_ADMIN
   ],
   [ADMIN_ROLES.FINANCE_ADMIN]: [
     ADMIN_PERMISSIONS.PAYOUTS_REVIEW,

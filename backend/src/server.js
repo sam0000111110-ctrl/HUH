@@ -183,6 +183,10 @@ export function resolveFeatureFlags(env = process.env) {
     // Paid in-chat video. Off, and closed even when on until PAID_VIDEO_MIN_PRICE_COINS is set.
     paidVideoEnabled: parseBoolFlag(env.PAID_VIDEO_ENABLED, false),
     agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
+    // The agent program: the badge, platform rewards, an agent-only transfer and the per-agent
+    // payout method. Off until Sam turns it on, and off is today's behaviour - no badge, no mint,
+    // no transfer, and the routes answer 503 rather than half-working.
+    agentRewardsEnabled: parseBoolFlag(env.AGENT_REWARDS_ENABLED, false),
     // The app keeps a failed write on disk and replays it later. Off by default.
     offlineWriteQueue: parseBoolFlag(env.OFFLINE_WRITE_QUEUE_ENABLED, false),
     // Chat images are scored only when this is on: every scored image is a provider call the owner
@@ -224,6 +228,8 @@ const MONEY_ROUTES = new Set([
   '/api/payouts/request',
   '/api/payouts/cancel',
   '/api/coin-transfer',
+  '/api/agent/transfer',
+  '/api/agent/gift-transfer',
   '/api/paid-media/unlock',
   '/api/paid-media/refund',
   '/api/match/join'
@@ -1998,6 +2004,43 @@ export function createCallServer({
         return sendJson(res, sent.duplicate ? 200 : 201, sent);
       }
 
+      // An agent passing coins to another account. Not a sale: no price is read here and nothing is
+      // offered for one. The account is read from the ledger - a normal user is refused with its own
+      // code, because a user's coins stay inside their own account.
+      if (method === 'POST' && pathname === '/api/agent/transfer') {
+        assertFeatureEnabled(featureFlags.agentRewardsEnabled, 'AGENT_REWARDS_ENABLED', 'تحويل الوكلاء');
+        const body = await readJsonBody(req);
+        const rawKey = String(req.headers['idempotency-key'] || body.idempotencyKey || '').trim();
+        if (!rawKey || rawKey.length > 128 || !/^[A-Za-z0-9_-]+$/.test(rawKey)) {
+          throw new CallEngineError('IDEMPOTENCY_KEY_INVALID', 'مفتاح التحويل مطلوب وغير صالح', 400);
+        }
+        const sent = await activeLedger.transferAgentCoins({
+          uid: user.uid,
+          recipientUid: body.recipientUid,
+          coins: body.coins,
+          note: body.note,
+          idempotencyKey: rawKey
+        });
+        return sendJson(res, sent.duplicate ? 200 : 201, sent);
+      }
+
+      // An agent passing on a gift the platform gave it. Same account rule as the coins above.
+      if (method === 'POST' && pathname === '/api/agent/gift-transfer') {
+        assertFeatureEnabled(featureFlags.agentRewardsEnabled, 'AGENT_REWARDS_ENABLED', 'تحويل الوكلاء');
+        const body = await readJsonBody(req);
+        const rawKey = String(req.headers['idempotency-key'] || body.idempotencyKey || '').trim();
+        if (!rawKey || rawKey.length > 128 || !/^[A-Za-z0-9_-]+$/.test(rawKey)) {
+          throw new CallEngineError('IDEMPOTENCY_KEY_INVALID', 'مفتاح التحويل مطلوب وغير صالح', 400);
+        }
+        const sent = await activeLedger.transferAgentGift({
+          uid: user.uid,
+          grantId: body.grantId,
+          recipientUid: body.recipientUid,
+          idempotencyKey: rawKey
+        });
+        return sendJson(res, sent.duplicate ? 200 : 201, sent);
+      }
+
       if (method === 'POST' && pathname === '/api/payouts/cancel') {
         assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'سحب الأرباح');
         const body = await readJsonBody(req);
@@ -3731,6 +3774,70 @@ export function createCallServer({
             event: result.enabled ? 'COIN_TRANSFER_ENABLED' : 'COIN_TRANSFER_DISABLED',
             actorUid: user.uid,
             targetUid: result.uid
+          });
+          return sendJson(res, 200, result);
+        }
+
+        // The platform paying an agent for work: streams, activities, invitations, other tasks.
+        // A mint with a reason code, not a transfer between two accounts, so the coins have a
+        // provenance and the reconcile's supply arithmetic expects exactly this many new ones.
+        const agentRewardMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/rewards$/);
+        if (method === 'POST' && agentRewardMatch) {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.AGENT_REWARDS_ADMIN);
+          assertFeatureEnabled(featureFlags.agentRewardsEnabled, 'AGENT_REWARDS_ENABLED', 'مكافآت الوكلاء');
+          const rewardTargetUid = decodeURIComponent(agentRewardMatch[1]);
+          const body = await readJsonBody(req);
+          const rawKey = String(req.headers['idempotency-key'] || body.idempotencyKey || '').trim();
+          if (!rawKey || rawKey.length > 128 || !/^[A-Za-z0-9_-]+$/.test(rawKey)) {
+            throw new CallEngineError('IDEMPOTENCY_KEY_INVALID', 'مفتاح المكافأة مطلوب وغير صالح', 400);
+          }
+          const result = await activeLedger.issueAgentReward({
+            actorUid: user.uid,
+            uid: rewardTargetUid,
+            coins: body.coins,
+            giftId: body.giftId,
+            giftQuantity: body.giftQuantity,
+            reasonCode: body.reasonCode,
+            note: body.note,
+            idempotencyKey: rawKey
+          });
+          logger.warn('security_event', {
+            event: 'AGENT_REWARD_ISSUED',
+            actorUid: user.uid,
+            targetUid: rewardTargetUid,
+            coins: result.issuance ? result.issuance.coins : 0,
+            reasonCode: result.issuance ? result.issuance.reasonCode : null
+          });
+          return sendJson(res, result.duplicate ? 200 : 201, result);
+        }
+
+        // How one agent is paid, recorded per agent. The money still leaves through the manual
+        // payout that already exists; this is the route an operator promised this agent.
+        const agentPayoutMethodMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/payout-method$/);
+        if (agentPayoutMethodMatch && (method === 'GET' || method === 'POST')) {
+          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.AGENT_REWARDS_ADMIN);
+          assertFeatureEnabled(featureFlags.agentRewardsEnabled, 'AGENT_REWARDS_ENABLED', 'مكافآت الوكلاء');
+          const methodTargetUid = decodeURIComponent(agentPayoutMethodMatch[1]);
+          if (method === 'GET') {
+            return sendJson(res, 200, {
+              uid: methodTargetUid,
+              payoutMethod: await activeLedger.getAgentPayoutMethod(methodTargetUid)
+            });
+          }
+          const body = await readJsonBody(req);
+          const result = await activeLedger.setAgentPayoutMethod({
+            actorUid: user.uid,
+            uid: methodTargetUid,
+            method: body.method,
+            label: body.label,
+            note: body.note,
+            reason: body.reason
+          });
+          logger.warn('security_event', {
+            event: 'AGENT_PAYOUT_METHOD_SET',
+            actorUid: user.uid,
+            targetUid: methodTargetUid,
+            method: result.method
           });
           return sendJson(res, 200, result);
         }

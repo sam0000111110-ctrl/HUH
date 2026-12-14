@@ -72,7 +72,7 @@ restart.
 The server read covers the rest - a write lost to a process death, a reinstall, a charge made on
 another device: `GET /api/paid-media/recovery` answers the caller's own paid-media purchases
 (`backend/src/routes/wallet.js:291`), built from the charge rows themselves
-(`backend/src/ledgerStore.js:6495` memory, `:12257` Postgres). Each purchase carries the coins still
+(`backend/src/ledgerStore.js:6936` memory, `:13156` Postgres). Each purchase carries the coins still
 owed. Zero means the content arrived or the money already went back, and that answer is what lets the
 app drop an action it should no longer show; a purchase the server could not read is left out
 entirely, and the app keeps whatever it holds rather than reading an omission as a settlement.
