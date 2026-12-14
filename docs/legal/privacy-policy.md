@@ -35,7 +35,7 @@ HUH is an app for adults, 18 and over: live streams, one-to-one chat, voice and 
 
 We do **not** collect or use your precise or approximate location, and we do not work out where you are from your IP address. We do not collect your contacts, SMS, calendar, health data, files, browsing history or installed apps. We do not collect an ID document or a selfie. We do not use an advertising identifier, and the app has no advertising or analytics software other than crash reporting.
 
-We do not hold your card details: purchases go through Google Play, and a card number never reaches us. For withdrawals we hold the one bank detail a payout needs, which is the account number (IBAN) you give us, with the account holder's name and the bank's name. We hold it because that is where your earnings would be paid, and it is stored encrypted in our database. It is shown masked in our admin screens; the full number is shown only to a finance administrator, for one payout request at a time, and only after that person signs in again for that request. Withdrawals are switched off in the current version of the app, and while they are off we accept neither a withdrawal request nor a change to a payout destination.
+We do not hold your card details: purchases go through Google Play, and a card number never reaches us. The app and its backend do not collect or store bank details for payouts: no account number, no account holder's name and no bank name. A withdrawal request in the app records the amount, the route you asked for, when you asked, the decision taken on it and, once it is paid, the payment reference. Where the money is sent is arranged with our team outside the app. Withdrawals are switched off in the current version of the app, and while they are off we accept no withdrawal request.
 
 ## 3. How we use it
 
@@ -82,6 +82,7 @@ Account, chat and media data are in Google Cloud (Firestore and Cloud Storage). 
 | The record of a finished stream | 12 months after it ends. Your totals for level and rank stay as totals |
 | The result of a moderation check on a frame | 180 days, and longer while a report that depends on it is open. We keep the result, not the image |
 | Your database record after you delete your account | 30 days, if nothing else needs it |
+| The record of a payout: amount, route, the decision, and the payment reference | 1 year after the payout is paid, rejected or cancelled |
 | The emptied account record that our reports, moderation records and payout rows point at | No fixed period. It holds no name, photo, contact details or date of birth |
 | Database backups | Up to 14 days |
 
@@ -95,7 +96,7 @@ In the app: **Profile**, then **Account preferences**, then **Delete account and
 
 Deleted: your sign-in record, your 18+ declaration, your blocks, your friends list on both sides, your notification token, the messages you sent and the chat media they point at, streams you hosted, calls you started, reports you filed, unlocks you bought, and paid media you were selling that nobody bought. Your profile is emptied: the name, photo, bio, country, phone number, email address and date of birth are removed, and what is left is an account that shows as deleted and holds only its status, its role and the decisions taken about it, so that reports and records which point at it still make sense.
 
-Kept: purchase, gift and ledger records (5 years), call records (12 months), the record of a finished stream (12 months), moderation results (180 days), paid media somebody already bought (it is their purchase), a stream chat under an open report until the report closes, and backups for up to 14 days.
+Kept: purchase, gift and ledger records (5 years), call records (12 months), the record of a finished stream (12 months), moderation results (180 days), the record of a payout (1 year), paid media somebody already bought (it is their purchase), a stream chat under an open report until the report closes, and backups for up to 14 days.
 
 Your sign-in record is deleted, and any session still open stops working. We cannot contact you on that address again.
 

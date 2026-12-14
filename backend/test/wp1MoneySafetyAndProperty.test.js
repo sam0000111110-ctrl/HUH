@@ -17,16 +17,10 @@ import { reconcileLedgerSnapshot } from '../src/reconcileLedger.js';
 // The bonus itself is covered by firstPurchaseBonus.test.js.
 process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
 process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
-import {
-  resolveBankEncryptionKey,
-  encryptSensitiveField,
-  decryptSensitiveField
-} from '../src/cryptoFields.js';
 import { seedLedgerAdminRolesSync } from './helpers/ledgerAdminRoles.js';
 
 function startWp1Server({
-  nowMsRef = { value: 1_750_000_000_000 },
-  bankKeyHex = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+  nowMsRef = { value: 1_750_000_000_000 }
 } = {}) {
   const ledger = new MemoryLedgerStore({
   // Authority lives in the ledger, so the fixture puts the admin role there rather than on
@@ -34,7 +28,7 @@ function startWp1Server({
     nowProvider: () => nowMsRef.value,
     // The split reads AGENCIES_ENABLED from the store's env, which in production is the same env
     // the server parses its flags from. This fixture models a deployment with agencies on.
-    env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', BANK_ENCRYPTION_KEY: bankKeyHex, AGENCIES_ENABLED: 'true' }
+    env: { PAYOUT_SETTLEMENT_HOLD_HOURS: '0', AGENCIES_ENABLED: 'true' }
   });
   seedLedgerAdminRolesSync(ledger, {
     admin_1: 'SUPER_ADMIN',
@@ -49,8 +43,7 @@ function startWp1Server({
     PAYOUTS_ENABLED: 'true',
     MISSION_REWARDS_ENABLED: 'true',
     PAID_MEDIA_ENABLED: 'true',
-    AGENCIES_ENABLED: 'true',
-    BANK_ENCRYPTION_KEY: bankKeyHex
+    AGENCIES_ENABLED: 'true'
   };
   const playBillingVerifier = async ({ productId, purchaseToken, expectedObfuscatedAccountId }) => ({
     orderId: `GPA.${purchaseToken.slice(0, 8)}`,
@@ -284,17 +277,10 @@ test('WP-1 A2 + A5 + R-4: Server gift catalog, strict entryType allowlist, and g
   }
 });
 
-test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active payout, 24h hold, self-approval block, dual-bucket refund', async () => {
-  // Verify fail-closed production guard for BANK_ENCRYPTION_KEY
-  assert.throws(
-    () => resolveBankEncryptionKey({ NODE_ENV: 'production' }),
-    /BANK_ENCRYPTION_KEY is required in production/
-  );
-  const keyBuf = resolveBankEncryptionKey({ BANK_ENCRYPTION_KEY: 'my-secret-passphrase' });
-  const enc = encryptSensitiveField('SA4420000001234567891234', keyBuf);
-  assert.ok(enc.startsWith('enc:v1:'));
-  assert.equal(decryptSensitiveField(enc, keyBuf), 'SA4420000001234567891234');
-
+test('WP-1 A3 + A6: 250 coins = $1, max-1 active payout, 24h hold, self-approval block, dual-bucket refund', async () => {
+  // The encrypted-IBAN half of this test went with migration 054: the platform holds no bank detail,
+  // so there is nothing to encrypt, mask or read back. cryptoFields.js keeps its own envelope test in
+  // auditCrypto.test.js; what is left here is the money path, unchanged.
   const srv = await startWp1Server();
   try {
     // One wallet with earnings in BOTH buckets, to test separation of duties and the dual-bucket
@@ -342,29 +328,24 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     // Submit 500-coin payout (takes 108 from subAgentsEarnings + 392 from hostEarnings)
     const createRes = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:' + subOwner, {
       amountCoins: 500,
-      bankAccountHolder: 'أحمد الإداري',
-      bankName: 'AlRajhi',
-      ibanOrAccount: 'SA4420000001234567891234'
+      payoutMethod: 'BANK_TRANSFER'
     });
     assert.equal(createRes.status, 201);
     assert.equal(createRes.json.request.usdEquivalentCents, 200); // 500 / 250 = $2.00
-    assert.equal(createRes.json.request.ibanMasked, '********1234');
-    assert.equal(createRes.json.request.ibanOrAccount, '********1234');
     assert.equal(createRes.json.wallet.subAgentsEarningsCoins, 0);
     assert.equal(createRes.json.wallet.hostEarningsCoins, 208);
     assert.equal(createRes.json.wallet.reservedPayoutCoins, 500);
 
-    // Encrypted at rest in internal store (plaintext IBAN must NOT appear)
+    // Nothing about a destination is on the row, in the store or in the answer.
     const rawStored = srv.ledger.payoutRequests.get(createRes.json.request.id);
-    assert.ok(rawStored.ibanOrAccount.startsWith('enc:v1:'));
-    assert.ok(!rawStored.ibanOrAccount.includes('1234567891234'));
+    for (const field of ['bankAccountHolder', 'bankName', 'ibanOrAccount', 'ibanMasked']) {
+      assert.equal(Object.prototype.hasOwnProperty.call(rawStored, field), false, `the stored row carries no ${field}`);
+    }
 
     // Second concurrent payout rejected (409 ACTIVE_PAYOUT_EXISTS)
     const dupActive = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:' + subOwner, {
       amountCoins: 500,
-      bankAccountHolder: 'أحمد الإداري',
-      bankName: 'AlRajhi',
-      ibanOrAccount: 'SA4420000001234567891234'
+      payoutMethod: 'BANK_TRANSFER'
     });
     assert.equal(dupActive.status, 409);
     assert.equal(dupActive.json.error, 'ACTIVE_PAYOUT_EXISTS');
@@ -398,9 +379,7 @@ test('WP-1 A3 + A6: Encrypted IBAN, masked output, 250 coins = $1, max-1 active 
     // Resubmit, advance 24h, admin_2 approves & pays
     const res2 = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:' + subOwner, {
       amountCoins: 500,
-      bankAccountHolder: 'أحمد الإداري',
-      bankName: 'AlRajhi',
-      ibanOrAccount: 'SA4420000001234567891234'
+      payoutMethod: 'BANK_TRANSFER'
     });
     assert.equal(res2.status, 201);
     srv.nowMsRef.value += 24 * 60 * 60 * 1000 + 5000;
@@ -568,9 +547,7 @@ test('WP-1 Exit Gate Property Test: 200 randomized financial operations maintain
       } else if (op === 6) {
         // Payout request by host/agent
         const uid = pick([...hosts, ...agents]);
-        const res = await store.createPayoutRequest({
-          uid, amountCoins: 500, bankAccountHolder: 'Test Host', bankName: 'TestBank', ibanOrAccount: 'SA11223344556677'
-        });
+        const res = await store.createPayoutRequest({ uid, amountCoins: 500, payoutMethod: 'BANK_TRANSFER' });
         openPayoutIds.push(res.request.id);
       } else if (op === 7 && openPayoutIds.length > 0) {
         // Admin reviews open payout (REJECTED or PAID)
@@ -924,10 +901,12 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         return { rowCount: 1, rows: [{ ...w }] };
       }
       if (q.startsWith('INSERT INTO payout_requests')) {
-        const [id, uid, amount_coins, usd_equivalent_cents, payout_method, bank_account_holder, bank_name, iban_or_account, iban_masked, from_sub_agents_coins, from_host_coins, earliest_review_at] = params;
+        // Migration 054 retired the four bank columns: the insert names the money, the route and the
+        // client's key, and nothing about where the money goes.
+        const [id, uid, amount_coins, usd_equivalent_cents, payout_method, from_sub_agents_coins, from_host_coins, earliest_review_at, client_request_key] = params;
         const row = {
-          id, uid, amount_coins, usd_equivalent_cents, payout_method, bank_account_holder, bank_name,
-          iban_or_account, iban_masked, from_sub_agents_coins, from_host_coins,
+          id, uid, amount_coins, usd_equivalent_cents, payout_method,
+          from_sub_agents_coins, from_host_coins, client_request_key,
           earliest_review_at, status: 'PENDING_REVIEW', created_at: new Date().toISOString()
         };
         db.payouts.push(row);
@@ -937,27 +916,8 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
         const r = db.payouts.find((p) => p.id === params[0]);
         return { rowCount: r ? 1 : 0, rows: r ? [{ ...r }] : [] };
       }
-      // Same as the WP-3 harness: no destination is confirmed in these fixtures, and the write
-      // handlers exist for the approval and admin paths.
-      if (q.startsWith('SELECT * FROM payout_destinations WHERE uid = $1')) {
-        const row = db.destinations?.get(params[0]);
-        return row ? { rowCount: 1, rows: [{ ...row }] } : { rowCount: 0, rows: [] };
-      }
-      if (q.includes('INSERT INTO payout_destinations')) {
-        const [uid, holder, bank, encrypted, masked, by] = params;
-        const row = {
-          uid,
-          bank_account_holder: holder,
-          bank_name: bank,
-          iban_encrypted: encrypted,
-          iban_masked: masked,
-          confirmed_at: new Date().toISOString(),
-          confirmed_by: by
-        };
-        if (!db.destinations) db.destinations = new Map();
-        db.destinations.set(uid, row);
-        return { rowCount: 1, rows: q.includes('RETURNING *') ? [{ ...row }] : [] };
-      }
+      // There is no payout destination to read or write any more (migration 054): a query for one
+      // reaching this harness is a regression and falls through to the unhandled-SQL error below.
       if (q === 'SELECT * FROM payout_requests' || q.startsWith('SELECT * FROM payout_requests ORDER BY created_at')) {
         return { rowCount: db.payouts.length, rows: db.payouts.map((p) => ({ ...p })) };
       }
@@ -1130,6 +1090,12 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
       if (q.startsWith('SELECT coin_transfer_enabled FROM users WHERE uid = $1')) {
         return { rowCount: 1, rows: [{ coin_transfer_enabled: false }] };
       }
+      // Migration 054 retires the bank columns: they stop being written and the values are cleared.
+      // This harness models payout rows as plain objects, so the DDL is accepted rather than applied;
+      // the behaviour is covered against real Postgres in retireBankDetails.test.js.
+      if (q.includes('ALTER TABLE payout_requests ALTER COLUMN bank_account_holder SET DEFAULT')
+        || q.includes('DELETE FROM payout_destinations')
+        || q.includes('UPDATE agent_payout_methods SET label')) return { rowCount: 0, rows: [] };
       throw new Error(`Unhandled PG SQL in WP-1 parity test: ${q}`);
     },
     release() {}
@@ -1178,11 +1144,9 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
   assert.equal(r2.wallet.pointsBalance, 196);
 
   // Payout 500 -> reject (restores)
-  const po = await pgStore.createPayoutRequest({
-    uid: 'pg_host', amountCoins: 500, bankAccountHolder: 'PG Host', bankName: 'SABB', ibanOrAccount: 'SA99000011112222'
-  });
+  const po = await pgStore.createPayoutRequest({ uid: 'pg_host', amountCoins: 500, payoutMethod: 'BANK_TRANSFER' });
   assert.equal(po.request.usdEquivalentCents, 200);
-  assert.equal(po.request.ibanMasked, '********2222');
+  assert.equal(Object.prototype.hasOwnProperty.call(po.request, 'ibanMasked'), false, 'and no masked number in the Postgres view either');
   const rej = await pgStore.reviewPayoutRequest({ reviewerUid: 'admin_b', requestId: po.request.id, decision: 'REJECTED', note: 'retry' });
   assert.equal(rej.wallet.hostEarningsCoins, 720);
 

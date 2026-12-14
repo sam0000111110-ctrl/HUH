@@ -183,7 +183,7 @@ test('a gift reward is held by the agent and is not a coin', async () => {
   assert.deepEqual(report.discrepancies, []);
 });
 
-test('an agent payout method is recorded per agent, needs a reason, and is not a destination', async () => {
+test('an agent payout method is recorded per agent, needs a reason, and holds no account number', async () => {
   const store = await storeWithAgent();
   await assert.rejects(
     () => store.setAgentPayoutMethod({ actorUid: 'admin_a', uid: 'agent_1', method: 'WALLET_CASH' }),
@@ -197,15 +197,20 @@ test('an agent payout method is recorded per agent, needs a reason, and is not a
     () => store.setAgentPayoutMethod({ actorUid: 'admin_a', uid: 'user_1', method: 'WALLET_CASH', reason: 'pilot' }),
     (err) => err.code === 'PAYOUT_METHOD_TARGET_NOT_AGENT' && err.statusCode === 409
   );
+  // Migration 054 took the free-text label and note off this row: a wallet route in this market is
+  // a phone number, so those fields were an account identifier under another name. A caller that
+  // still sends one gets the method recorded and nothing else.
   const set = await store.setAgentPayoutMethod({
-    actorUid: 'admin_a', uid: 'agent_1', method: 'wallet_cash', label: 'Vodafone Cash', reason: 'he asked for it'
+    actorUid: 'admin_a', uid: 'agent_1', method: 'wallet_cash', label: '01000000000', note: 'Vodafone Cash', reason: 'he asked for it'
   });
   assert.equal(set.method, 'WALLET_CASH');
+  assert.equal(Object.prototype.hasOwnProperty.call(set, 'label'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(set, 'note'), false);
   const read = await store.getAgentPayoutMethod('agent_1');
   assert.equal(read.method, 'WALLET_CASH');
   assert.equal(read.setBy, 'admin_a');
+  assert.equal(JSON.stringify(read).includes('01000000000'), false, 'the number the caller sent is not stored');
   const audit = await store.getAuditLogs({ action: 'AGENT_PAYOUT_METHOD_SET', limit: 5 });
   assert.equal(audit[0].details.method, 'WALLET_CASH');
-  assert.equal(audit[0].details.hasLabel, true);
-  assert.equal(audit[0].details.label, undefined, 'the label can hold a phone number, so the log says one was set, not what it says');
+  assert.equal(audit[0].details.hasLabel, undefined, 'there is no label left to report on');
 });

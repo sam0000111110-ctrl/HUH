@@ -306,9 +306,7 @@ test('Atomic gift splits host earnings and parent agency commission and supports
     // host_1 must verify +18 age before payout
     const payoutBeforeVerify = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:host_1', {
       amountCoins: 500,
-      bankAccountHolder: 'هدى أحمد',
-      bankName: 'بنك مصر',
-      ibanOrAccount: 'EG1234567890'
+      payoutMethod: 'BANK_TRANSFER'
     });
     assert.equal(payoutBeforeVerify.status, 403);
 
@@ -334,9 +332,7 @@ test('Atomic gift splits host earnings and parent agency commission and supports
     // host_1 submits payout of 500 coins -> reserved
     const p1 = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:host_1', {
       amountCoins: 500,
-      bankAccountHolder: 'هدى أحمد',
-      bankName: 'بنك مصر',
-      ibanOrAccount: 'EG1234567890'
+      payoutMethod: 'BANK_TRANSFER'
     });
     assert.equal(p1.status, 201);
     assert.equal(p1.json.wallet.hostEarningsCoins, 100);
@@ -345,7 +341,7 @@ test('Atomic gift splits host earnings and parent agency commission and supports
     // Admin rejects p1 -> funds refunded atomically
     const rej = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${p1.json.request.id}/review`, 'u:admin_1', {
       decision: 'REJECTED',
-      note: 'IBAN mismatch'
+      note: 'amount not recognised'
     });
     assert.equal(rej.status, 200);
     assert.equal(rej.json.wallet.hostEarningsCoins, 600);
@@ -354,12 +350,11 @@ test('Atomic gift splits host earnings and parent agency commission and supports
     // host_1 resubmits -> 24h hold blocks immediate approval, then passes after 24h
     const p2 = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:host_1', {
       amountCoins: 500,
-      bankAccountHolder: 'هدى أحمد',
-      bankName: 'بنك مصر',
-      ibanOrAccount: 'EG999988887777'
+      payoutMethod: 'BANK_TRANSFER'
     });
     assert.equal(p2.status, 201);
-    assert.equal(p2.json.request.ibanOrAccount, '********7777');
+    // The row carries no account number to mask: the platform holds none (migration 054).
+    assert.equal(Object.prototype.hasOwnProperty.call(p2.json.request, 'ibanOrAccount'), false);
     assert.equal(p2.json.request.usdEquivalentCents, 200); // 500 coins @ 250/$1 = $2.00
 
     const tooEarly = await api(srv.baseUrl, 'POST', `/api/admin/payouts/${p2.json.request.id}/review`, 'u:admin_1', {
@@ -535,9 +530,7 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
 
     const payoutBlocked = await api(srv.baseUrl, 'POST', '/api/payouts/request', 'u:flag_user_1', {
       amountCoins: 500,
-      bankAccountHolder: 'User',
-      bankName: 'Bank',
-      ibanOrAccount: 'SA1234'
+      payoutMethod: 'BANK_TRANSFER'
     });
     assert.equal(payoutBlocked.status, 503);
     assert.equal(payoutBlocked.json.error, 'FEATURE_DISABLED');

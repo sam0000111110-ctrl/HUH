@@ -131,25 +131,20 @@ back to - is refused with the same 409. Missing provenance is not permission: pa
 single-person path the control exists to close. The operator approves the request again (that records
 who approved it), and a different reviewer confirms the transfer.
 
-## Payout bank details (who sees what)
+## Payout bank details: there are none
 
-The full IBAN or account number on a payout request is Finance Admin only. The super admin and the
-agency manager do not get it, even though the super admin can do everything else. The permission is
-`PAYOUTS_IBAN_REVEAL`, and it is deliberately excluded from the super-admin set in
-`src/authMiddleware.js`.
+The platform holds no bank details. The app does not collect an account number, an account holder's
+name or a bank name, and the backend does not store them: migration `054_retire_bank_details.sql`
+cleared what the four `payout_requests` columns held and the code stopped writing them. The account
+a payout goes to is arranged with the owner outside the app.
 
-- Every list and detail response carries the mask only (last four digits), for every role and for
-  the owner of the request.
-- The full number is one request at a time: `POST /api/admin/payouts/{id}/reveal-iban` with the
-  operator's normal session token plus `x-reauth-token`, a token from a sign-in that happened in the
-  last `ADMIN_REAUTH_MAX_AGE_SECONDS` (default 300). The app has to re-authenticate the operator
-  first; a long-lived session alone is refused with `REAUTH_REQUIRED`.
-- Each reveal writes an `audit_logs` row (`PAYOUT_IBAN_REVEALED`, actor, request id, target uid,
-  last four digits, never the number) and logs a `security_event` line without the value. It also
-  increments `payout_iban_revealed_total`.
-- Decryption happens on the server only, with `BANK_ENCRYPTION_KEY` from the secret manager. The
-  decrypted value is never written to a log, a metric, or the audit row. If that key is lost, the
-  stored numbers cannot be recovered and finance has to ask the host for their details again.
-- The reveal has no push alert yet: there is no admin alert push type in the Android app. Until one
-  exists, the alert is the audit row plus the metric (alert on any `payout_iban_revealed_total`
-  increase).
+- There is no reveal route and no permission for one. `POST /api/admin/payouts/{id}/reveal-iban`
+  and `PAYOUTS_IBAN_REVEAL` were removed with the column they read; a request for either is a 404.
+- No list, detail or queue response carries an account number or a mask, because there is none to
+  carry. What a payout row holds is the amount, the route the requester asked for, the decision, the
+  approver and the payment reference.
+- `BANK_ENCRYPTION_KEY` is no longer read by anything. A deployment that still sets it is harmless
+  and does not need its env file edited.
+- What to watch instead: the queue is the control. `PAYOUTS_REVIEW`, the 24-hour hold, the
+  two-person approve/pay rule and the payment reference are what stand between a request and money
+  leaving, and each writes its own `audit_logs` row.

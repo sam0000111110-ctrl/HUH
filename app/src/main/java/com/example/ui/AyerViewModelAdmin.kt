@@ -91,9 +91,6 @@ internal fun AyerViewModel.removeRestrictedKeyword(keyword: String) {
 internal fun AyerViewModel.requestBankPayout(
     amountCoins: Int,
     payoutMethod: String,
-    bankAccountHolder: String,
-    bankName: String,
-    ibanOrAccount: String,
     onComplete: (Boolean) -> Unit = {}
 ) {
     if (!featureFlags.value.payoutsEnabled) {
@@ -104,10 +101,7 @@ internal fun AyerViewModel.requestBankPayout(
     viewModelScope.launch {
         val res = repository.requestBankPayout(
             amountCoins = amountCoins,
-            payoutMethod = payoutMethod,
-            bankAccountHolder = bankAccountHolder,
-            bankName = bankName,
-            ibanOrAccount = ibanOrAccount
+            payoutMethod = payoutMethod
         )
         if (res.isSuccess) {
             // The route prices at coinsPerUsd from /api/pricing; a literal rate here disagreed with

@@ -285,10 +285,7 @@ class PayoutCancelRefreshTest {
 
             val res = repo.requestBankPayout(
                 amountCoins = 500,
-                payoutMethod = "BANK_TRANSFER",
-                bankAccountHolder = "  Sam Adam  ",
-                bankName = "  NBE  ",
-                ibanOrAccount = "  EG3800190005000000002631  "
+                payoutMethod = "BANK_TRANSFER"
             )
 
             assertTrue("the create must succeed, not be refused before the call", res.isSuccess)
@@ -296,9 +293,8 @@ class PayoutCancelRefreshTest {
             assertEquals("Bearer test-token", bearers.single())
             val body = bodies.single()
             assertEquals(500, body.amountCoins)
-            assertEquals("Sam Adam", body.bankAccountHolder)
-            assertEquals("NBE", body.bankName)
-            assertEquals("EG3800190005000000002631", body.ibanOrAccount)
+            assertEquals("BANK_TRANSFER", body.payoutMethod)
+            // The body carries no bank detail: the app does not collect one (migration 054).
             assertTrue("one key per tap", body.idempotencyKey.isNotEmpty())
             assertEquals("req_2", res.getOrNull()?.id)
             // Only the create response body can put 900 in the row: the dashboard refresh threw, so
@@ -309,10 +305,7 @@ class PayoutCancelRefreshTest {
             // server answer the first request instead of creating the second.
             val second = repo.requestBankPayout(
                 amountCoins = 500,
-                payoutMethod = "BANK_TRANSFER",
-                bankAccountHolder = " Sam Adam ",
-                bankName = " NBE ",
-                ibanOrAccount = " EG3800190005000000002631 "
+                payoutMethod = "BANK_TRANSFER"
             )
             assertTrue(second.isSuccess)
             assertEquals(2, bodies.size)

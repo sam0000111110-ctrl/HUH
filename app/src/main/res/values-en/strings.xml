@@ -532,12 +532,10 @@
     <string name="agency_approve_add">Approve and add to the radar</string>
     <string name="agency_add_stream_unsupported">The admin console cannot create a stream yet: that needs a server endpoint which starts a broadcast for the chosen host. Nothing here creates one, and the fields above are not saved.</string>
     <string name="agency_payout_dialog_title">Bank payout request</string>
+    <string name="agency_payout_details_arranged">Payout details are arranged with the team after you send the request.</string>
     <string name="agency_amount_label">Amount in points (minimum 500)</string>
     <string name="agency_bank_transfer">Bank transfer</string>
     <string name="agency_cash_wallet">Cash wallet</string>
-    <string name="agency_account_holder">Full account holder name</string>
-    <string name="agency_bank_name">Bank or wallet name</string>
-    <string name="agency_iban">IBAN or account number</string>
     <string name="agency_err_min">The minimum withdrawal is %1$d coins.</string>
     <string name="agency_err_insufficient">Your withdrawable balance is not enough.</string>
     <string name="agency_err_incomplete">Please fill in all the bank account details.</string>
@@ -594,8 +592,6 @@
     <string name="admq_payouts_empty_title">No payout requests right now</string>
     <string name="admq_payouts_empty_body">Bank withdrawal requests from agents and hosts arrive here for review and payment confirmation.</string>
     <string name="admq_payout_amount">%1$d points ($%2$s)</string>
-    <string name="admq_payout_beneficiary">Beneficiary: %1$s • %2$s</string>
-    <string name="admq_payout_account">Account / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">Bank transfer done</string>
     <string name="admq_confirm_paid">Confirm payout (PAID)</string>
     <string name="admq_reject_refund">Reject &amp; refund</string>
@@ -1174,7 +1170,6 @@
     <string name="vm_subscription_unavailable">The monthly subscription is not available right now.</string>
     <string name="vm_billing_screen_inactive">Could not open Google Play Billing: the screen is not active.</string>
     <string name="vm_payouts_paused">Payout requests are paused while the review is under way.</string>
-    <string name="vm_payout_bank_details_required">Fill in your bank account details in the payout form so the request can be reviewed.</string>
     <string name="vm_host_agency_payouts_paused">Host and agency payouts are paused while the review is under way.</string>
     <string name="livestream_status_live">Live</string>
     <string name="livestream_status_ready">Ready</string>

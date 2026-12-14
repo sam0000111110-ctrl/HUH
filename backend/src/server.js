@@ -1970,13 +1970,15 @@ export function createCallServer({
             409
           );
         }
+        // The request carries the amount and the route it asks for, and nothing about where the
+        // money should go. The account is agreed with the owner outside the app (he collects it
+        // himself), and the app holds no bank detail to send the money to: a body that names one
+        // has it ignored here rather than stored, so the published promise that no bank details are
+        // held is a property of this route and not of the client's good behaviour.
         const created = await activeLedger.createPayoutRequest({
           uid: user.uid,
           amountCoins: body.amountCoins,
           payoutMethod: body.payoutMethod || 'BANK_TRANSFER',
-          bankAccountHolder: body.bankAccountHolder,
-          bankName: body.bankName,
-          ibanOrAccount: body.ibanOrAccount,
           idempotencyKey
         });
         // A resend of an attempt the server already recorded answers with that request - 200 and
@@ -3656,53 +3658,6 @@ export function createCallServer({
           });
         }
 
-        // The full bank account number on one payout request. Finance only (the super admin is
-        // deliberately excluded by the permission matrix), and only after a fresh sign-in: the
-        // session token is not enough, the operator has to prove it is them again for this request.
-        const revealIbanMatch = pathname.match(/^\/api\/admin\/payouts\/([^/]+)\/reveal-iban$/);
-        if (method === 'POST' && revealIbanMatch) {
-          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_IBAN_REVEAL);
-          assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'مراجعة السحوبات');
-          const requestId = decodeURIComponent(revealIbanMatch[1]);
-          const reauthToken = String(req.headers['x-reauth-token'] || '').trim();
-          const reauthMaxAgeMs = (Number(env.ADMIN_REAUTH_MAX_AGE_SECONDS) || 300) * 1000;
-          let reauthUser = null;
-          if (reauthToken) {
-            try {
-              reauthUser = await authenticateRequest({ headers: { authorization: `Bearer ${reauthToken}` } }, env, tokenVerifier);
-            } catch {
-              reauthUser = null;
-            }
-          }
-          const authenticatedAtMs = Number(reauthUser?.authenticatedAtMs || 0);
-          if (!reauthUser || reauthUser.uid !== user.uid || !authenticatedAtMs || Date.now() - authenticatedAtMs > reauthMaxAgeMs) {
-            throw new CallEngineError(
-              'REAUTH_REQUIRED',
-              'لازم تعيد تسجيل الدخول بنفسك قبل كشف رقم الحساب الكامل.',
-              403,
-              { reauthMaxAgeSeconds: Math.floor(reauthMaxAgeMs / 1000) }
-            );
-          }
-          const revealed = await activeLedger.revealPayoutIban({ reviewerUid: user.uid, requestId });
-          metrics.inc('payout_iban_revealed_total');
-          // Security trail without the value: the audit row and this line never carry the account
-          // number, only who looked and which request.
-          logger.warn('security_event', {
-            event: 'PAYOUT_IBAN_REVEALED',
-            actorUid: user.uid,
-            requestId: revealed.requestId,
-            targetUid: revealed.uid
-          });
-          res.setHeader('Cache-Control', 'no-store');
-          return sendJson(res, 200, {
-            requestId: revealed.requestId,
-            uid: revealed.uid,
-            iban: revealed.iban,
-            ibanMasked: revealed.ibanMasked,
-            revealedAtMs: revealed.revealedAtMs
-          });
-        }
-
         if (method === 'GET' && pathname === '/api/admin/payments-alerts') {
           assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW);
           const cfg = resolveMonitorConfig(env);
@@ -3724,35 +3679,6 @@ export function createCallServer({
             decision: body.decision,
             note: body.note || null,
             paymentReference: body.paymentReference || null
-          });
-          return sendJson(res, 200, result);
-        }
-
-        // Where a payout can be sent. A change is an admin action and not a request field: it needs
-        // the payout-review permission, a reason that is stored, and it leaves a row naming the
-        // actor, the account and both destinations in masked form. A payout request that names a
-        // different destination is refused, so the only way to move the money elsewhere is here.
-        const payoutDestinationMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/payout-destination$/);
-        if (method === 'POST' && payoutDestinationMatch) {
-          assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUTS_REVIEW);
-          // The same switch every other payout route answers to. Without it a PAYOUTS_REVIEW
-          // operator could store an account number for an account while withdrawals are off: a
-          // bank detail held for a feature that cannot run, which is the one thing the privacy
-          // policy now promises does not happen. The permission stays on top of the flag.
-          assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'مراجعة السحوبات');
-          const body = await readJsonBody(req);
-          const result = await activeLedger.setConfirmedPayoutDestination({
-            actorUid: user.uid,
-            uid: decodeURIComponent(payoutDestinationMatch[1]),
-            bankAccountHolder: body.bankAccountHolder,
-            bankName: body.bankName,
-            ibanOrAccount: body.ibanOrAccount,
-            reason: body.reason
-          });
-          logger.warn('security_event', {
-            event: 'ADMIN_PAYOUT_DESTINATION_CHANGED',
-            actorUid: user.uid,
-            targetUid: result.uid
           });
           return sendJson(res, 200, result);
         }
@@ -3825,12 +3751,13 @@ export function createCallServer({
             });
           }
           const body = await readJsonBody(req);
+          // The route records which way this agent is paid, and nothing about where the money
+          // lands: a free-text label here is where a wallet number or an account nickname used to
+          // go, and the platform holds no bank detail. A body that carries one is ignored.
           const result = await activeLedger.setAgentPayoutMethod({
             actorUid: user.uid,
             uid: methodTargetUid,
             method: body.method,
-            label: body.label,
-            note: body.note,
             reason: body.reason
           });
           logger.warn('security_event', {
@@ -3858,8 +3785,8 @@ export function createCallServer({
           if (!account) {
             throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
           }
-          // The trail the IBAN reveal leaves: who looked at which account, ids only, never the
-          // fields the lookup returned.
+          // Who looked at which account, ids only, never the fields the lookup returned. The
+          // lookup exists for a ban aimed at a uid, and the row is the only record of who ran it.
           logger.warn('security_event', {
             event: 'ADMIN_ACCOUNT_LOOKUP',
             actorUid: user.uid,

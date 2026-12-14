@@ -206,7 +206,6 @@
     <ID>LongParameterList:AyerViewModel.kt$AyerViewModel$( name: String, bio: String, country: String, phoneNumber: String, avatarResId: Int = com.example.R.drawable.img_user_avatar, avatarCustomUri: String? = null, gender: String? )</ID>
     <ID>LongParameterList:AyerViewModel.kt$AyerViewModel$( streamId: String, streamTitle: String, hostName: String, reason: String, details: String = "", onResult: (ReportSubmissionOutcome) -&gt; Unit = {} )</ID>
     <ID>LongParameterList:AyerViewModel.kt$AyerViewModel$(targetUserId: String, targetUserName: String, reason: String, details: String, chatId: String? = null, messageId: String? = null)</ID>
-    <ID>LongParameterList:AyerViewModelAdmin.kt$( amountCoins: Int, payoutMethod: String, bankAccountHolder: String, bankName: String, ibanOrAccount: String, onComplete: (Boolean) -&gt; Unit = {} )</ID>
     <ID>LongParameterList:AyerViewModelAdmin.kt$( targetUid: String, isAgent: Boolean?, isHost: Boolean?, agentCommissionPercent: Int?, agencyName: String?, isAdmin: Boolean? = null, adminRole: String? = null )</ID>
     <ID>LongParameterList:BroadcastBadgeWidget.kt$( icon: @Composable () -&gt; Unit, label: String, valueText: String, progress: Float, progressTag: String, valueTag: String )</ID>
     <ID>LongParameterList:CachedLiveStreamVideoCard.kt$( stream: LiveStreamRoom, onClick: () -&gt; Unit, modifier: Modifier = Modifier, height: Dp = 230.dp, showMuteBadge: Boolean = true, showDetails: Boolean = true, /** * Kept for the call sites that pass it, but zero by default: there is no player and no cache * behind this card, so a waiting skeleton would flash for work nobody is doing. */ initCacheDelayMillis: Long = 0L, onShareClick: (() -&gt; Unit)? = null )</ID>
@@ -338,7 +337,6 @@
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun refreshAgencyDashboard(): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun refreshWalletFromBackend(): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun rejoinLiveBroadcast(streamId: String): StreamRejoinResult</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun requestBankPayout( amountCoins: Int, payoutMethod: String, bankAccountHolder: String, bankName: String, ibanOrAccount: String ): Result&lt;PayoutRequestDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun requestPaidMediaRefund(friendId: String, messageId: String): Result&lt;PaidMediaRefundOutcome&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun resolveAdminReport(reportId: String, status: String, actionTaken: String): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun reviewAdminAgeVerification(targetUid: String, decision: String, reason: String? = null): Result&lt;Unit&gt;</ID>

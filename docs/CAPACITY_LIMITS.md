@@ -41,7 +41,9 @@ on one Postgres is in `docs/AUDIT_2026-12-06.md` (pass 4), and the plan for goin
 
 ## Follow-ups, not done now
 
-- An Android admin alert type for payout IBAN reveals. Until it exists the alert is the audit row and
-  the `payout_iban_revealed_total` metric.
+- An Android admin alert type for a payout decision. The reveal this limit used to be about no
+  longer exists (migration 054 removed the stored account number and the route that opened it);
+  what is left to alert on is the approve/pay pair, and until a push type exists the alert is the
+  audit row.
 - A real load test at 1,000 concurrent with a mixed workload, to set the caps from measurement
   rather than from a guess. Until then the caps ship unset (no limit) and are an operator lever.

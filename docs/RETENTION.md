@@ -11,6 +11,9 @@ The job that makes the retention periods on the published pages true. Code: `bac
 | Call records (`call_completions`, `call_sessions`) | 12 months after the call | `RETENTION_DEFAULTS.callRecordMonths`, overridable with `RETENTION_CALL_RECORD_MONTHS` |
 | Raw stream rows (`broadcast_sessions`) | 12 months after the stream ended | `RETENTION_DEFAULTS.streamRecordMonths`, overridable with `RETENTION_STREAM_RECORD_MONTHS` |
 | Moderation evidence (`moderation_samples`) | 180 days after capture, and longer while a report that references it is open | `RETENTION_DEFAULTS.moderationEvidenceDays`, overridable with `RETENTION_MODERATION_EVIDENCE_DAYS` |
+| Payout records (`payout_requests`) | 1 year after the request was decided (paid, rejected or cancelled). A request still in review or approved is an open obligation and is never deleted by the window | `RETENTION_DEFAULTS.payoutRecordMonths`, overridable with `RETENTION_PAYOUT_RECORD_MONTHS` |
+
+The payout window is the owner's answer for how long a payout record is kept, and the published retention table states the same year. It counts from the decision, not from the request: a request filed in January and paid in March is kept until the following March. Migration 050 kept those rows for ever because the period was an open question; it is not one any more.
 
 The call window covers an abuse investigation and a billing dispute long after the fact without keeping a permanent call history. The stream window removes the raw row of a finished stream; the aggregates ranks are computed from (`broadcaster_stats`: total hours, total views) are **never** deleted, and neither are the spend totals in `ledger_entries`, which follow the money window. A sample is kept while a `PENDING_REVIEW` report names its stream or its user, and is removed on a later pass once that report closes.
 

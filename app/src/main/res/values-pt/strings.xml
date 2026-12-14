@@ -532,12 +532,10 @@
     <string name="agency_approve_add">Aprovar e adicionar ao radar</string>
     <string name="agency_add_stream_unsupported">A consola de administração ainda não pode criar uma emissão: isso exige um endpoint do servidor que inicie a transmissão para o anfitrião escolhido. Nada é criado aqui e os campos acima não são guardados.</string>
     <string name="agency_payout_dialog_title">Pedido de saque bancário</string>
+    <string name="agency_payout_details_arranged">Os dados do pagamento são combinados com a equipa depois de enviar o pedido.</string>
     <string name="agency_amount_label">Valor em pontos (mínimo 500)</string>
     <string name="agency_bank_transfer">Transferência bancária</string>
     <string name="agency_cash_wallet">Carteira em dinheiro</string>
-    <string name="agency_account_holder">Nome completo do titular</string>
-    <string name="agency_bank_name">Nome do banco ou carteira</string>
-    <string name="agency_iban">IBAN ou número da conta</string>
     <string name="agency_err_min">O saque mínimo é de %1$d pontos.</string>
     <string name="agency_err_insufficient">Seu saldo disponível não é suficiente.</string>
     <string name="agency_err_incomplete">Preencha todos os dados da conta bancária.</string>
@@ -594,8 +592,6 @@
     <string name="admq_payouts_empty_title">Nenhuma solicitação de saque no momento</string>
     <string name="admq_payouts_empty_body">Solicitações de saque bancário de agentes e anfitriões chegam aqui para revisão e confirmação do pagamento.</string>
     <string name="admq_payout_amount">%1$d pontos ($%2$s)</string>
-    <string name="admq_payout_beneficiary">Beneficiário: %1$s • %2$s</string>
-    <string name="admq_payout_account">Conta / IBAN: %1$s (%2$s)</string>
     <string name="admq_paid">Transferência realizada</string>
     <string name="admq_confirm_paid">Confirmar pagamento (PAID)</string>
     <string name="admq_reject_refund">Rejeitar e reembolsar</string>
@@ -1174,7 +1170,6 @@
     <string name="vm_subscription_unavailable">A assinatura mensal não está disponível agora.</string>
     <string name="vm_billing_screen_inactive">Não foi possível abrir o Google Play Billing: a tela não está ativa.</string>
     <string name="vm_payouts_paused">As solicitações de saque estão pausadas durante a revisão.</string>
-    <string name="vm_payout_bank_details_required">Preencha os dados da sua conta bancária no formulário de saque para que o pedido seja analisado.</string>
     <string name="vm_host_agency_payouts_paused">Os pagamentos de anfitriões e agências estão pausados durante a revisão.</string>
     <string name="livestream_status_live">Ao vivo</string>
     <string name="livestream_status_ready">Pronto</string>

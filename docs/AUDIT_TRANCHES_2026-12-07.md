@@ -112,12 +112,12 @@ What is wrong: when the role allows no section at all, selectedSection falls bac
 Correct: render nothing when allowedSections is empty, and gate the when on `selectedSection in allowedSections`.
 Test: effectiveRole NONE with a non-empty auditLogs list.
 
-H45 MEDIUM, admin-visible, money default. ui/screens/AdminPlatformQueuesTab.kt:644.
+H45 MEDIUM, admin-visible, money default. ui/screens/AdminPlatformQueuesTab.kt:646.
 What is wrong: `commissionInput.toIntOrNull()?.coerceIn(5, 50) ?: 20`. Clearing the field, or typing something the digit filter lets through as out of range, silently saves 20% commission for the target. Same class as the fabricated defaults you asked me to keep flagging: a money value invented at the moment of a role grant.
 Correct: refuse to save when the field is empty or out of range, and show the valid range.
 Test: clear the field, press save roles.
 
-H46 MEDIUM, reward threshold. ui/screens/AdminPlatformQueuesTab.kt:883-884.
+H46 MEDIUM, reward threshold. ui/screens/AdminPlatformQueuesTab.kt:885-886.
 What is wrong: `(hoursInputs[level] ?: "0").toLongOrNull() ?: 0L` and the same for views. Clearing one box writes a threshold of 0 for that level, which makes the badge attainable by every account, and nothing checks that levels stay increasing. It is a one-tap way to hand out every badge by accident.
 Correct: block save when any field is empty or non-numeric, and validate strictly increasing thresholds client-side before sending (the server should too).
 Test: clear level 2 hours, save, then check who earns level 2.
@@ -127,7 +127,7 @@ What is wrong: `req.ibanMasked.ifBlank { req.ibanOrAccount }` - when the server 
 Correct: mask server-side and never send the full IBAN to the admin client; if the mask is empty, show a placeholder rather than the raw value.
 Test: any payout whose ibanMasked is empty.
 
-H48 MEDIUM, wrong-person risk. ui/screens/AdminPlatformQueuesTab.kt:540-578.
+H48 MEDIUM, wrong-person risk. ui/screens/AdminPlatformQueuesTab.kt:542-580.
 What is wrong: suspend, ban and reactivate all act on a raw UID typed into a text field, with no lookup, no display of who that account is (name, phone, status), and no confirmation dialog. The reason defaults to a canned string. One mistyped character bans a different account, and the operator cannot see that it happened.
 Correct: resolve the UID to a profile first and show the target before the action, then confirm. The server endpoint (POST /api/admin/users/:uid/status) should also require the reason to be non-empty rather than accepting the client's canned text.
 Test: type a UID with one character changed and press ban.
@@ -182,7 +182,7 @@ H59 LOW, user-visible gap. ui/screens/FriendsScreen.kt:331-334: FriendCard accep
 
 H60 LOW, fail-open. com/example/MainActivity.kt:131-134: `userProfile?.status?.trim()?.uppercase() ?: "ACTIVE"` and `underageLocked != true`. A profile that has not loaded its status, or an underage lock stored as anything but a literal true, lets the account into the app. `profileLoaded` only checks the uid, so a partially written profile passes the gate. Correct: require an explicit known status, and treat unknown as blocked.
 
-H61 LOW, crash. ui/AyerViewModelAdmin.kt:166: `val notif = res.getOrNull()!!` on a Result that can be success with a null body - an NPE in the recruit path rather than a notice.
+H61 LOW, crash. ui/AyerViewModelAdmin.kt:160: `val notif = res.getOrNull()!!` on a Result that can be success with a null body - an NPE in the recruit path rather than a notice.
 
 H62 LOW, money display. ui/AyerViewModelAdmin.kt:89: the payout confirmation notice again hardcodes `amountCoins / 250.0` (same defect as H29), and :108 invents `?: 30` for the platform commission in the message when the response omits it.
 
@@ -191,7 +191,7 @@ What is wrong: startStreamModerationSampling waits up to 20s for the host's loca
 Correct: retry or fall back to a periodic still capture, and surface the degraded state.
 Test: start a broadcast on a slow network and check whether any sample reaches /api/moderation/samples.
 
-H38 UPGRADE (from tranche 1, now confirmed at MEDIUM/HIGH). ui/screens/AgenciesScreen.kt:135 seeds the admin commission slider from `userProfile.agentCommissionPercent` (the signed-in admin's own rate), and ui/AyerViewModelAdmin.kt:105 confirms the save goes to repository.updateEconomyConfigAdmin, which is the platform-wide economy config. So an admin who opens the modal and presses save without touching the slider sets the global agent commission to their own personal percentage. The slider's 5..35 range is also a client constant. Correct: seed from the economy config the screen already fetches (_adminEconomyConfig) and use the server's min/max.
+H38 UPGRADE (from tranche 1, now confirmed at MEDIUM/HIGH). ui/screens/AgenciesScreen.kt:135 seeds the admin commission slider from `userProfile.agentCommissionPercent` (the signed-in admin's own rate), and ui/AyerViewModelAdmin.kt:101 confirms the save goes to repository.updateEconomyConfigAdmin, which is the platform-wide economy config. So an admin who opens the modal and presses save without touching the slider sets the global agent commission to their own personal percentage. The slider's 5..35 range is also a client constant. Correct: seed from the economy config the screen already fetches (_adminEconomyConfig) and use the server's min/max.
 
 Clean in tranche 2, with what I checked: ProfileSettingsRows.kt (pure SettingRow composable, no state); AyerViewModelTypes.kt (constants match the server: MAX_PAID_MEDIA_PRICE_COINS 1000, leaderboard page 20; toLeaderboardItem copies server fields and invents nothing); AgeVerificationGateScreen beyond H56 (state machine over the statuses, underage lock treated as terminal, sign-out always available); FriendsScreen beyond H51/H59 (loading vs failed vs empty states, no balances); AdminPlatformQueuesTab's gift editor (:914-1002 - rejects empty, non-numeric and zero prices, keeps the old price on an unparsable edit, requires at least one active gift - this one is well built); AyerViewModelAdmin's role gates on every mutation (:98-370 - each checks canWrite*/canReview* before calling the repository, which is the right shape even though the tab's own default is wrong per H43).
 

@@ -48,10 +48,6 @@ class PayoutCancelScreenshotTest {
     amountCoins = 500,
     usdEquivalentCents = 250L,
     payoutMethod = "BANK_TRANSFER",
-    bankAccountHolder = "Sam A.",
-    bankName = "CIB",
-    ibanOrAccount = "EG380019000500000000263180002",
-    ibanMasked = "************0002",
     status = status
   )
 
