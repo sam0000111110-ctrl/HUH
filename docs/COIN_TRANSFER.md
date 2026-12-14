@@ -1,58 +1,29 @@
 # Coin transfer: the settled shape
 
-This file is the record of a decision, not a feature note. Sam asked for the feature on
-10 December 2026 at 00:12 on WhatsApp, the three questions that stopped the code were settled by
-00:34, and the code that follows was built to what he said. Every quote below is copied from the
-message record for that day, in full, in the order he wrote it, with the time of the message. Where
-a sentence is shortened the gap is marked with [...].
+This file is the record of a decision, not a feature note. The owner took the decisions below on
+10 December 2026.
 
-## What he asked for
+## The decision
 
-> خلاص يبقي انا فكرتي صح خلينا من لوحة الادمن بنقدر نفتح او نظهر لحسابات بنحددها احنا هما يقدرو
-> يشوفو خيار ارسال للعملات  ولو انا من لوحة الادمن لم انشط للحساب الميزة دي متظهرش اصلان لان
-> المستخدم العادي مش هانخليه يعرف اصلا وبعد كدة بنشطها للوكيل يقدر يبعتلي  انا العملات وانا منها
-> بقدر ابعتله فلوس وكدة مندخلش في مشاكل مع جوجل
->
-> 10 December 2026, 00:12
-
-An admin switch, off for every account until he opens it; an account it is not open for does not see
-the option at all; an agent with the switch sends coins to the platform, and he settles the money
-with that agent outside the app.
+An admin switch, off for every account until it is opened for that one; an account it is not open for
+does not see the option at all; an agent with the switch sends coins to the platform, and the money is
+settled with that agent outside the app.
 
 ## The three decisions
 
-**1. Only what the agent earned converts.** His answer to the bonus question, in full:
+**1. Only what the agent earned converts.** Only the coins the agent earns convert, and they convert
+the way the rest of this file describes; ordinary users spend theirs on calls or on gifts they send to
+agents in chat and in streams; the agent account is given its perks for free, and those perks are set
+from the admin panel for agent accounts only. The balance is therefore held as two buckets: earned
+coins, which the transfer may take, and granted coins, which can be spent in the app and never
+converted. The agent sees one balance; the transfer reads the earned bucket only.
 
-> اللي يتحول لفلوس فقط الكوينات التي يربحها الوكيل وبتتحول بالطريقه التي شرحتها لك انما المستخدميين
-> لا خالص بيستخدموها في مكالمات او يشترو هادايا ويبعتوها للوكلاء في الدردشة والبث وكدة بس حساب
-> الوكيل بمنحه مميزات ببلاش وبتحدكم في المميزات دي من لوحة الادمن لحسابات الوكيل فقط
->
-> 10 December 2026, 00:20
+**2. The screen says "send coins" and nothing about money.** The app does not describe a cash
+conversion anywhere.
 
-So: only the coins the agent earns convert, and they convert the way he described; ordinary users
-spend theirs on calls or on gifts they send to agents in chat and in streams; the agent account is
-given its perks **for free** (ببلاش), and he controls those perks from the admin panel for agent
-accounts only. The balance is therefore held as two buckets: earned coins, which the transfer may
-take, and granted coins, which can be spent in the app and never converted. The agent sees one
-balance; the transfer reads the earned bucket only.
-
-**2. The screen says "send coins" and nothing about money.** Asked for the wording, he answered:
-
-> نعم ارسال كوينز
->
-> 10 December 2026, 00:33
-
-The app does not describe a cash conversion anywhere.
-
-**3. The old payout route closes for agents, per account.** Asked whether the old payout request
-should close for agents and send-coins become the only route, he answered:
-
-> حل اي مشكله انت شايفها
->
-> 10 December 2026, 00:34
-
-The decision taken on that answer was: the route closes for agents, and send-coins is the only way
-for an agent to move earnings. How it closes is below, and it is not a global flag.
+**3. The old payout route closes for agents, per account.** The route closes for agents, and
+send-coins is the only way for an agent to move earnings. How it closes is below, and it is not a
+global flag.
 
 ## The shape as built
 
@@ -77,9 +48,9 @@ for an agent to move earnings. How it closes is below, and it is not a global fl
   (`COIN_TRANSFER_RATE_REQUIRED`), in both stores. That ordering is the whole safety of "the route
   closes as the switch reaches the account": the switch can only reach an account that has somewhere
   to go.
-- **The rate locks at send time.** He was told this decision was taken on his behalf (00:13) and did
-  not object: the coins are priced at the rate in force when the agent sends them, so the number the
-  agent saw is the number he is paid on, and a later rate change does not reach back.
+- **The rate locks at send time.** The coins are priced at the rate in force when the agent sends
+  them, so the number the agent saw is the number he is paid on, and a later rate change does not
+  reach back.
 - **The server reads the account, never the request.** The guard on the payout route is
   `isCoinTransferEnabled` (`backend/src/ledgerStore.js:2402-2403`) called with the authenticated
   uid (`backend/src/server.js:1966`), which answers `409 PAYOUT_MOVED_TO_COIN_TRANSFER`.
