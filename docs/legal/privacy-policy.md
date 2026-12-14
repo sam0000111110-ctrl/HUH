@@ -18,6 +18,7 @@ HUH is an app for adults, 18 and over: live streams, one-to-one chat, voice and 
 | Name, email address, profile photo, account id | Your Google account, through Firebase Authentication | Create and secure your account, show your profile |
 | Date of birth, country | You, when you confirm you are 18 and in your profile | Apply the 18+ rule, show your profile, matching choices |
 | Phone number (optional) | You, in your profile | Your account record, and so our administrators can identify you in the admin screens. It is not shown on your public profile |
+| The phone number or email address of a person you invite to your agency | You, when you invite them from the agency screens. The person may not use HUH, and this is the only thing we hold about them | Address the invitation to them and match it to the account they sign up with. We send no SMS and no email: if they already have a HUH account with that verified contact, the invitation reaches them as a notification in the app, and if they sign up with that contact and verify it, the invitation waits for them on the agency screen. It is erased 30 days after the invitation is decided (section 7) |
 | Bio and profile settings: who can see your profile, who can message you | You | Your profile and your privacy choices |
 | Your 18+ declaration: the date of birth you entered and when you accepted these documents | You | Show that you confirmed your age and accepted the terms and this policy |
 | Private messages, images, voice notes and paid media you send | You | Deliver them to the person you sent them to, or sell them |
@@ -33,7 +34,7 @@ HUH is an app for adults, 18 and over: live streams, one-to-one chat, voice and 
 | Crash reports and diagnostics | Release builds only | Find and fix crashes |
 | Network address (IP) | Your connection to our servers | Rate limiting, security, and server access logs |
 
-We do **not** collect or use your precise or approximate location, and we do not work out where you are from your IP address. We do not collect your contacts, SMS, calendar, health data, files, browsing history or installed apps. We do not collect an ID document or a selfie. We do not use an advertising identifier, and the app has no advertising or analytics software other than crash reporting.
+We do **not** collect or use your precise or approximate location, and we do not work out where you are from your IP address. We do not collect your contacts, SMS, calendar, health data, files, browsing history or installed apps. We never read your address book: an agency invitation is one phone number or email address a manager types by hand, and it is the only contact detail we hold about a person who is not a user. We do not collect an ID document or a selfie. We do not use an advertising identifier, and the app has no advertising or analytics software other than crash reporting.
 
 We do not hold your card details: purchases go through Google Play, and a card number never reaches us. The app and its backend do not collect or store bank details for payouts: no account number, no account holder's name and no bank name. A withdrawal request in the app records the amount, the route you asked for, when you asked, the decision taken on it and, once it is paid, the payment reference. Where the money is sent is arranged with our team outside the app. Withdrawals are switched off in the current version of the app, and while they are off we accept no withdrawal request.
 
@@ -53,6 +54,7 @@ We do not sell your data. We do not use it for advertising.
 |---|---|
 | Other users | Your public profile: name, profile photo, bio, country, badges and level, your rank, gifts you received publicly, and whether you are live. Your stream chat messages. Messages and media you send them |
 | The person you are chatting with | The messages, images and voice notes you send them |
+| The agency that invited you | The phone number or email address its manager typed, until it is erased (section 7) |
 | Our staff, by role | Moderation staff see reports, the 18+ declarations and moderation results. Finance staff see purchase, gift and payout records. Super administrators see account records including the phone number you entered. Access is limited by role, and administrator changes are written to an audit log |
 | Our service providers | See section 5 |
 
@@ -83,6 +85,7 @@ Account, chat and media data are in Google Cloud (Firestore and Cloud Storage). 
 | The result of a moderation check on a frame | 180 days, and longer while a report that depends on it is open. We keep the result, not the image |
 | Your database record after you delete your account | 30 days, if nothing else needs it |
 | The record of a payout: amount, route, the decision, and the payment reference | 1 year after the payout is paid, rejected or cancelled |
+| The phone number or email address on an agency invitation | 30 days after the invitation is accepted, declined, cancelled or expires, and at once if either account is deleted. An invitation nobody answers expires 14 days after it is sent, and the 30 days run from then. The invitation record stays, with a hash of the contact instead of the contact |
 | The emptied account record that our reports, moderation records and payout rows point at | No fixed period. It holds no name, photo, contact details or date of birth |
 | Database backups | Up to 14 days |
 
@@ -94,7 +97,7 @@ Your messages, media and profile stay while your account exists. Translation is 
 
 In the app: **Profile**, then **Account preferences**, then **Delete account and all data permanently**, then confirm, then sign in with Google once more so we know it is you. The app calls our server, which closes the account and deletes your content.
 
-Deleted: your sign-in record, your 18+ declaration, your blocks, your friends list on both sides, your notification token, the messages you sent and the chat media they point at, streams you hosted, calls you started, reports you filed, unlocks you bought, and paid media you were selling that nobody bought. Your profile is emptied: the name, photo, bio, country, phone number, email address and date of birth are removed, and what is left is an account that shows as deleted and holds only its status, its role and the decisions taken about it, so that reports and records which point at it still make sense.
+Deleted: your sign-in record, your 18+ declaration, your blocks, your friends list on both sides, your notification token, the messages you sent and the chat media they point at, streams you hosted, calls you started, reports you filed, the agency invitations you sent or received and the phone number or email address on them, unlocks you bought, and paid media you were selling that nobody bought. Your profile is emptied: the name, photo, bio, country, phone number, email address and date of birth are removed, and what is left is an account that shows as deleted and holds only its status, its role and the decisions taken about it, so that reports and records which point at it still make sense.
 
 Kept: purchase, gift and ledger records (5 years), call records (12 months), the record of a finished stream (12 months), moderation results (180 days), the record of a payout (1 year), paid media somebody already bought (it is their purchase), a stream chat under an open report until the report closes, and backups for up to 14 days.
 

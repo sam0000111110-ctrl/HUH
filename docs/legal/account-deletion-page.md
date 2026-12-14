@@ -28,6 +28,7 @@ Write to `[[PRIVACY EMAIL]]` from the address on your Google account, with the s
 - Your profile: the name, photo, bio, country, phone number, email address and date of birth are removed from it. What is left is an account that shows as deleted, so that reports and records which point at it still make sense. It holds nothing that names or shows a person: only the account's status, its role, and the decisions taken about it.
 - Your 18+ declaration, your blocks, your friends list on both sides, and your notification token.
 - The messages you sent, and the chat images and voice notes they point at. In a one-to-one chat the other person's copy of those messages goes too.
+- Agency invitations you sent or received, and the phone number or email address on them.
 - Streams you hosted, calls you started, reports you filed, unlocks you bought, and paid images or videos you were selling that nobody bought.
 
 Your sign-in record is deleted, and any session still open stops working. Nothing left behind can sign in as you.
