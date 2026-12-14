@@ -1793,4 +1793,34 @@
          on an English device. -->
     <string name="vm_paid_video_moderation_on">بيع الفيديو المدفوع متوقف حالياً وقت تشغيل فحص المحتوى، فمش هينفع ترفع فيديو للبيع دلوقتي.</string>
     <string name="pchat_delivery_failed">تعذّر إيصال هذا الملف.</string>
+    <string name="agent_transfer_title">تحويل عملات أو هدايا</string>
+    <string name="agent_transfer_close">إغلاق</string>
+    <string name="agent_transfer_balance">الرصيد المتاح: %1$d</string>
+    <string name="agent_transfer_recipient">معرّف المستلم</string>
+    <string name="agent_transfer_recipient_hint">الصق معرّف الحساب أو اختر من أصدقائك</string>
+    <string name="agent_transfer_amount">عدد العملات</string>
+    <string name="agent_transfer_all">الكل</string>
+    <string name="agent_transfer_free_note">منها %1$d عملة مجانية، وتنتقل مجانية كما هي</string>
+    <string name="agent_transfer_note">ملاحظة (اختياري)</string>
+    <string name="agent_transfer_send">تحويل</string>
+    <string name="agent_transfer_cancel">إلغاء</string>
+    <string name="agent_transfer_confirm_title">تأكيد التحويل</string>
+    <string name="agent_transfer_confirm_body">سيتم تحويل %1$d عملة إلى %2$s. لا يمكن التراجع.</string>
+    <string name="agent_transfer_done">تم التحويل.</string>
+    <string name="agent_transfer_gifts_title">هدايا من المنصة</string>
+    <string name="agent_transfer_no_gifts">لا توجد هدايا من المنصة في حسابك.</string>
+    <string name="agent_transfer_gift_send">إرسال الهدية</string>
+    <string name="agent_transfer_gift_confirm">سيتم إرسال هدية %1$s إلى %2$s.</string>
+    <string name="agent_transfer_gift_done">تم إرسال الهدية.</string>
+    <string name="agent_transfer_entry_subtitle">للحسابات الوكيلة فقط</string>
+    <string name="agent_transfer_open">فتح</string>
+    <string name="agent_transfer_err_agent_only">هذه الميزة للحسابات الوكيلة فقط.</string>
+    <string name="agent_transfer_err_insufficient">رصيدك لا يكفي لهذا التحويل.</string>
+    <string name="agent_transfer_err_recipient_unknown">لا يوجد حساب بهذا المعرّف.</string>
+    <string name="agent_transfer_err_recipient_invalid">معرّف المستلم غير صالح.</string>
+    <string name="agent_transfer_err_disabled">هذه الميزة متوقفة حالياً.</string>
+    <string name="agent_transfer_err_gift_gone">هذه الهدية لم تعد في حسابك.</string>
+    <string name="agent_transfer_err_amount">المبلغ غير صالح.</string>
+    <string name="agent_transfer_err_retry">أُعيدت المحاولة بمبلغ مختلف. أعد فتح الشاشة.</string>
+    <string name="agent_transfer_err_generic">لم يتم التحويل. حاول مرة أخرى.</string>
 </resources>

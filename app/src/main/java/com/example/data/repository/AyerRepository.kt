@@ -599,6 +599,15 @@ open class AyerRepository(
         )
     }
 
+    /**
+     * What the wallet says about the agent program, as the server published it on the last read.
+     *
+     * Null means the server build predates the program, or the program is off; either way there is
+     * nothing to show and nothing to offer. It is never derived on the client.
+     */
+    private val _agentRewards = MutableStateFlow<com.example.data.remote.AgentRewardsDto?>(null)
+    val agentRewards: StateFlow<com.example.data.remote.AgentRewardsDto?> = _agentRewards.asStateFlow()
+
     private suspend fun applyAuthoritativeSummary(
         backendUser: BackendUserDto? = null,
         wallet: BackendWalletDto,
@@ -849,6 +858,7 @@ open class AyerRepository(
                     _featureFlags.value = body.featureFlags
                     _subscriptionStatus.value = body.subscription
                     _profileShareUrl.value = body.profileShareUrl?.trim()?.takeIf { it.isNotBlank() }
+                    _agentRewards.value = body.agentRewards
                     applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
                     // The offers addressed to this account come with the sign-in answer, so an invitee
                     // finds out on the call every account makes rather than by opening a screen they
@@ -1526,9 +1536,72 @@ open class AyerRepository(
                 _subscriptionStatus.value = body.subscription
                 applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
                 _earningsAvailability.value = body.earningsAvailability
+                _agentRewards.value = body.agentRewards
                 Result.success(Unit)
             } else {
                 Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_wallet_refresh_failed) }))
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    /**
+     * Passes coins to another account. Agents only, and the server is the one that decides that: a
+     * normal account answers AGENT_ONLY whatever this client thinks it is.
+     *
+     * Nothing here is a sale. There is no price field on the request and no wording about buying,
+     * because an agent distributes what the platform gave it and the app must not describe a shop
+     * that does not exist.
+     */
+    suspend fun transferAgentCoins(recipientUid: String, coins: Int, note: String?): Result<com.example.data.remote.AgentTransferResponseDto> {
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_finance_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_invalid))
+        val target = recipientUid.trim()
+        if (target.isBlank()) return Result.failure(AyerError(R.string.agent_transfer_err_recipient_invalid))
+        return try {
+            val res = api.transferAgentCoins(
+                bearer,
+                java.util.UUID.randomUUID().toString(),
+                com.example.data.remote.AgentTransferRequestDto(
+                    recipientUid = target,
+                    coins = coins,
+                    note = note?.trim()?.takeIf { it.isNotBlank() }
+                )
+            )
+            val body = res.body()
+            if (res.isSuccessful && body != null) {
+                // The wallet moved, so the balance the sheet shows is the server's new one.
+                refreshWalletFromBackend()
+                Result.success(body)
+            } else {
+                val (code, message) = BackendPlatformApi.extractErrorInfo(res) { context.getString(R.string.agent_transfer_err_generic) }
+                Result.failure(agentTransferFailure(code, message) { context.getString(R.string.agent_transfer_err_generic) })
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    /** Passes on a gift the platform gave this account. The grant moves; no coin moves. */
+    suspend fun transferAgentGift(grantId: String, recipientUid: String): Result<com.example.data.remote.AgentGiftTransferResponseDto> {
+        val api = platformApi ?: return Result.failure(AyerError(R.string.err_finance_server_unavailable))
+        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_invalid))
+        val target = recipientUid.trim()
+        if (target.isBlank()) return Result.failure(AyerError(R.string.agent_transfer_err_recipient_invalid))
+        return try {
+            val res = api.transferAgentGift(
+                bearer,
+                java.util.UUID.randomUUID().toString(),
+                com.example.data.remote.AgentGiftTransferRequestDto(grantId = grantId, recipientUid = target)
+            )
+            val body = res.body()
+            if (res.isSuccessful && body != null) {
+                refreshWalletFromBackend()
+                Result.success(body)
+            } else {
+                val (code, message) = BackendPlatformApi.extractErrorInfo(res) { context.getString(R.string.agent_transfer_err_generic) }
+                Result.failure(agentTransferFailure(code, message) { context.getString(R.string.agent_transfer_err_generic) })
             }
         } catch (t: Throwable) {
             Result.failure(t)

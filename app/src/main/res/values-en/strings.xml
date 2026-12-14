@@ -1779,4 +1779,34 @@
          sentence as the default one: no buyer, no plural, because the chat is one buyer. -->
     <string name="vm_paid_video_moderation_on">Paid video selling is paused while content moderation is on, so a video cannot be listed right now.</string>
     <string name="pchat_delivery_failed">This file could not be delivered.</string>
+    <string name="agent_transfer_title">Send coins or gifts</string>
+    <string name="agent_transfer_close">Close</string>
+    <string name="agent_transfer_balance">Available: %1$d</string>
+    <string name="agent_transfer_recipient">Recipient ID</string>
+    <string name="agent_transfer_recipient_hint">Paste an account ID or pick a friend</string>
+    <string name="agent_transfer_amount">Coins</string>
+    <string name="agent_transfer_all">All</string>
+    <string name="agent_transfer_free_note">%1$d of these are free coins, and they stay free</string>
+    <string name="agent_transfer_note">Note (optional)</string>
+    <string name="agent_transfer_send">Send</string>
+    <string name="agent_transfer_cancel">Cancel</string>
+    <string name="agent_transfer_confirm_title">Confirm the transfer</string>
+    <string name="agent_transfer_confirm_body">%1$d coins will go to %2$s. This cannot be undone.</string>
+    <string name="agent_transfer_done">Sent.</string>
+    <string name="agent_transfer_gifts_title">Gifts from the platform</string>
+    <string name="agent_transfer_no_gifts">No gifts from the platform on this account.</string>
+    <string name="agent_transfer_gift_send">Send the gift</string>
+    <string name="agent_transfer_gift_confirm">The %1$s gift will go to %2$s.</string>
+    <string name="agent_transfer_gift_done">Gift sent.</string>
+    <string name="agent_transfer_entry_subtitle">Agent accounts only</string>
+    <string name="agent_transfer_open">Open</string>
+    <string name="agent_transfer_err_agent_only">This is for agent accounts only.</string>
+    <string name="agent_transfer_err_insufficient">Your balance is too low for this transfer.</string>
+    <string name="agent_transfer_err_recipient_unknown">No account has that ID.</string>
+    <string name="agent_transfer_err_recipient_invalid">That recipient ID is not valid.</string>
+    <string name="agent_transfer_err_disabled">This feature is switched off right now.</string>
+    <string name="agent_transfer_err_gift_gone">That gift is no longer on your account.</string>
+    <string name="agent_transfer_err_amount">That amount is not valid.</string>
+    <string name="agent_transfer_err_retry">That retry carried a different amount. Reopen the screen.</string>
+    <string name="agent_transfer_err_generic">The transfer did not go through. Try again.</string>
 </resources>
