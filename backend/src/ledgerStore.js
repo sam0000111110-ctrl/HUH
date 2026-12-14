@@ -13,7 +13,6 @@ import { DEFAULT_GIFT_CATALOG, giftPriceForUser, normalizeGiftCatalog, publicGif
 import { DEFAULT_RANK_TIERS, DEFAULT_RANK_WEIGHTS, LEADERBOARD_LIMITS, RANK_LIMITS, computeRankScore, giftDiscountPercentForIndex, resolveRankTier, validateRankTiers } from './ranks.js';
 import { BOOST_ENTRY_TYPE, BOOST_ENTRY_TYPES, SUBSCRIPTION_BOOST_ENTRY_TYPE, boostExpiryFrom } from './boost.js';
 import {
-  AGENT_PAYOUT_METHODS,
   AGENT_REWARD_ENTRY_TYPE,
   AGENT_REWARD_REASONS,
   AGENT_TRANSFER_IN_ENTRY_TYPE,
@@ -21,7 +20,6 @@ import {
   MAX_REWARD_COINS,
   MAX_REWARD_GIFTS,
   MAX_TRANSFER_COINS,
-  normalizeAgentPayoutMethod,
   normalizeRewardNote,
   normalizeRewardReason,
   publicAgentTransfer,
@@ -990,7 +988,6 @@ export class MemoryLedgerStore {
     this.agentGiftGrants = new Map(); // grantId -> grant
     this.agentGiftTransferKeys = new Map(); // `${agentUid}|${clientKey}` -> grantId
     this.agentCoinTransfers = new Map(); // `${fromUid}|${clientKey}` -> transfer
-    this.agentPayoutMethods = new Map(); // uid -> { method, label, note, setBy, setAtMs }
     this._lockChain = Promise.resolve();
   }
 
@@ -2854,61 +2851,6 @@ export class MemoryLedgerStore {
         details: { grantId: grant.id, giftId: grant.giftId, issuanceId: grant.issuanceId }
       });
       return { grant: publicGiftGrant(grant), duplicate: false };
-    });
-  }
-
-  /** How this agent is paid, as the operator set it. Null until an operator sets one. */
-  async getAgentPayoutMethod(uid) {
-    return this._withLock(() => {
-      this._requireAgentRewardsSync();
-      const record = this.agentPayoutMethods.get(String(uid || '').trim());
-      return record ? { ...record } : null;
-    });
-  }
-
-  /**
-   * The payout route for one agent, set in the admin panel.
-   *
-   * The money still leaves through the manual payout that already exists; this is the record of
-   * which route was promised to this agent, so the operator paying by hand does not have to
-   * remember. A reason is required for the same reason a destination change needs one: nobody can
-   * reconstruct afterwards why an account was paid one way rather than another.
-   */
-  async setAgentPayoutMethod({ actorUid = '', uid, method, reason }) {
-    return this._withLock(() => {
-      this._requireAgentRewardsSync();
-      const targetUid = String(uid || '').trim();
-      const { user } = this._ensureUserSync({ uid: targetUid });
-      if (!user || user.deletedAt) throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
-      if (user.isAgent !== true) {
-        throw new CallEngineError('PAYOUT_METHOD_TARGET_NOT_AGENT', 'طريقة السحب تُسجّل لحساب وكيل فقط', 409);
-      }
-      const normalized = normalizeAgentPayoutMethod(method);
-      if (!normalized) {
-        throw new CallEngineError('INVALID_PAYOUT_METHOD', 'طريقة السحب غير معروفة', 400, { allowed: AGENT_PAYOUT_METHODS });
-      }
-      const why = String(reason || '').trim();
-      if (!why) {
-        throw new CallEngineError('PAYOUT_METHOD_REASON_REQUIRED', 'سبب تحديد طريقة السحب مطلوب', 400);
-      }
-      // The method and nothing else. There used to be a free-text label and note beside it, and the
-      // comment here said what they were for: a phone number or an account nickname. That is an
-      // account identifier, which is the one thing this table must not hold, so both fields are gone
-      // rather than filtered - a filter is a rule someone can get past, a missing column is not.
-      const record = {
-        uid: targetUid,
-        method: normalized,
-        setBy: String(actorUid || ''),
-        setAtMs: this.now()
-      };
-      this.agentPayoutMethods.set(targetUid, record);
-      this._auditSync({
-        actorUid: String(actorUid || ''),
-        action: 'AGENT_PAYOUT_METHOD_SET',
-        targetId: targetUid,
-        details: { method: normalized, reason: why }
-      });
-      return { ...record };
     });
   }
 
@@ -9596,64 +9538,6 @@ export class PostgresLedgerStore {
         [fromUid, toUid, JSON.stringify({ grantId: grant.id, giftId: grant.gift_id, issuanceId: grant.issuance_id })]
       );
       return { grant: this._mapGiftGrant(upd.rows[0]), duplicate: false };
-    });
-  }
-
-  async getAgentPayoutMethod(uid) {
-    if (!this._agentRewardsEnabledSync()) {
-      throw new CallEngineError('FEATURE_DISABLED', 'ميزة الوكلاء متوقفة مؤقتاً (AGENT_REWARDS_ENABLED) حتى يشغّلها المالك.', 503, { feature: 'AGENT_REWARDS_ENABLED' });
-    }
-    const res = await this.pool.query(`SELECT * FROM agent_payout_methods WHERE uid = $1`, [String(uid || '').trim()]);
-    if (res.rowCount === 0) return null;
-    const row = res.rows[0];
-    return {
-      uid: row.uid,
-      method: row.method,
-      setBy: row.set_by || '',
-      setAtMs: row.set_at ? new Date(row.set_at).getTime() : null
-    };
-  }
-
-  async setAgentPayoutMethod({ actorUid = '', uid, method, reason }) {
-    if (!this._agentRewardsEnabledSync()) {
-      throw new CallEngineError('FEATURE_DISABLED', 'ميزة الوكلاء متوقفة مؤقتاً (AGENT_REWARDS_ENABLED) حتى يشغّلها المالك.', 503, { feature: 'AGENT_REWARDS_ENABLED' });
-    }
-    const targetUid = String(uid || '').trim();
-    const normalized = normalizeAgentPayoutMethod(method);
-    if (!normalized) {
-      throw new CallEngineError('INVALID_PAYOUT_METHOD', 'طريقة السحب غير معروفة', 400, { allowed: AGENT_PAYOUT_METHODS });
-    }
-    const why = String(reason || '').trim();
-    if (!why) {
-      throw new CallEngineError('PAYOUT_METHOD_REASON_REQUIRED', 'سبب تحديد طريقة السحب مطلوب', 400);
-    }
-    return this._withTx(async (c) => {
-      const target = await c.query(`SELECT uid, is_agent, deleted_at FROM users WHERE uid = $1`, [targetUid]);
-      if (target.rowCount === 0 || target.rows[0].deleted_at) {
-        throw new CallEngineError('USER_NOT_FOUND', 'لا يوجد حساب بهذا المعرّف.', 404);
-      }
-      if (target.rows[0].is_agent !== true) {
-        throw new CallEngineError('PAYOUT_METHOD_TARGET_NOT_AGENT', 'طريقة السحب تُسجّل لحساب وكيل فقط', 409);
-      }
-      const res = await c.query(
-        `INSERT INTO agent_payout_methods (uid, method, set_by, set_at)
-         VALUES ($1,$2,$3,NOW())
-         ON CONFLICT (uid) DO UPDATE
-           SET method = EXCLUDED.method, set_by = EXCLUDED.set_by, set_at = NOW()
-         RETURNING *`,
-        [targetUid, normalized, String(actorUid || '')]
-      );
-      await c.query(
-        `INSERT INTO audit_logs (actor_uid, action, target_id, details) VALUES ($1,'AGENT_PAYOUT_METHOD_SET',$2,$3)`,
-        [String(actorUid || ''), targetUid, JSON.stringify({ method: normalized, reason: why })]
-      );
-      const row = res.rows[0];
-      return {
-        uid: row.uid,
-        method: row.method,
-        setBy: row.set_by || '',
-        setAtMs: row.set_at ? new Date(row.set_at).getTime() : null
-      };
     });
   }
 

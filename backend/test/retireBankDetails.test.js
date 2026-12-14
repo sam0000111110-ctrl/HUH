@@ -208,24 +208,6 @@ test('neither store has a method left to set a destination or to reveal a number
   }
 });
 
-test('the agent payout method keeps the label and drops the free text an account number would live in', async () => {
-  const store = await hostStore();
-  await store.adminSetUserRolesAndCommission({ reviewerUid: 'super_1', reviewerAdminRole: 'SUPER_ADMIN', targetUid: 'agent_1', isAgent: true });
-  const set = await store.setAgentPayoutMethod({
-    actorUid: 'fin_1',
-    uid: 'agent_1',
-    method: 'WALLET_CASH',
-    label: '01000000000',
-    note: 'Vodafone Cash 01000000000',
-    reason: 'asked for a wallet'
-  });
-  assert.equal(set.method, 'WALLET_CASH', 'the method is recorded');
-  assert.equal(Object.prototype.hasOwnProperty.call(set, 'label'), false, 'the free-text label is gone from the record');
-  assert.equal(Object.prototype.hasOwnProperty.call(set, 'note'), false, 'and so is the note');
-  const read = await store.getAgentPayoutMethod('agent_1');
-  assert.equal(JSON.stringify(read).includes('01000000000'), false, 'the phone number the caller sent is not stored anywhere on the row');
-});
-
 test('migration 054 clears what was stored and drops no structure', () => {
   const sql = readFileSync(join(import.meta.dirname, '..', 'migrations', '054_retire_bank_details.sql'), 'utf8');
   assert.match(sql, /UPDATE payout_requests[\s\S]*bank_account_holder = ''/, 'the stored values are cleared');

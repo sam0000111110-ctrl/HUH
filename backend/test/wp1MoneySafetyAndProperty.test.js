@@ -1095,7 +1095,9 @@ test('WP-1 PostgresLedgerStore SQL parity: hold/capture/release, gift splits, ec
       // the behaviour is covered against real Postgres in retireBankDetails.test.js.
       if (q.includes('ALTER TABLE payout_requests ALTER COLUMN bank_account_holder SET DEFAULT')
         || q.includes('DELETE FROM payout_destinations')
-        || q.includes('UPDATE agent_payout_methods SET label')) return { rowCount: 0, rows: [] };
+        || q.includes('UPDATE agent_payout_methods SET label')
+        // Migration 055 retires the per-agent payout method: it clears the rows and drops nothing.
+        || q.includes('DELETE FROM agent_payout_methods')) return { rowCount: 0, rows: [] };
       throw new Error(`Unhandled PG SQL in WP-1 parity test: ${q}`);
     },
     release() {}
