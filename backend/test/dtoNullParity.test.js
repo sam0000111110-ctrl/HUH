@@ -126,7 +126,11 @@ const ALLOWED = new Map([
   ],
   [
     'ModerationReportDto.reason @ backend/src/ledgerStore.js',
-    'both sites (:406, :412) are user.statusReason in the status-change helpers, and the report mapper sends r.reason; ModerationReportDto.reason is nullable anyway'
+    'The same allowed reason field occurs in the report mappers at backend/src/ledgerStore.js:4233 and :10998 and the moved status-helper error details at backend/src/ledger/ledgerRules.js:513 and :519; the path-keyed allowlist is split only because code now lives at two paths, with the scan and predicate unchanged.'
+  ],
+  [
+    'ModerationReportDto.reason @ backend/src/ledger/ledgerRules.js',
+    'The same allowed reason field occurs in the report mappers at backend/src/ledgerStore.js:4233 and :10998 and the moved status-helper error details at backend/src/ledger/ledgerRules.js:513 and :519; the path-keyed allowlist is split only because code now lives at two paths, with the scan and predicate unchanged.'
   ],
   [
     'ModerationReportDto.reason @ backend/src/server.js',
