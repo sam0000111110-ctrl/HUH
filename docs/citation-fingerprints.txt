@@ -2,7 +2,7 @@
 # Written by `node scripts/check-doc-citations.mjs --write-fingerprints`. Every changed line here is
 # a citation whose content a person is accepting; --check-fingerprints fails on a mismatch, on a
 # citation with no line here, and on a mismatch that lands in more than one place in the file.
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:1636|685465f450b3c41a|suspend fun deleteAccountPermanently(): Result<Unit> =
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:1337|685465f450b3c41a|suspend fun deleteAccountPermanently(): Result<Unit> =
 docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:444|48e60dcf4745508b|val api = platformApi
 docs/account-deletion.md|02072b8b59487490|AyerRepositoryAuthSession.kt:747|1e08b82882260e42|val bearer = getBearerHeader()
 docs/account-deletion.md|02072b8b59487490|AyerRepositoryAuthSession.kt:751|4836b0febd0c3763|val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
@@ -15,7 +15,7 @@ docs/account-deletion.md|294444bdf576b587|BackendPlatformApi.kt:304-306|c6fbe2be
 docs/account-deletion.md|3d6caf3fc2ad9e32|UserProfileSettingsCards.kt:612-635|36a5a2e0d47a33e5|text = stringResource(R.string.up_delete_confirm_title),
 docs/account-deletion.md|3f7ef44714a055bb|backend/src/server.js:58|357f4acbec9225d0|import { cleanupContentForDeletedUser } from './contentRetention.js';
 docs/account-deletion.md|4ff128500e0ac7ae|backend/src/server.js:72|28cfeee66cbf053f|async function releaseHoldSafely(activeLedger, holdId, reason) {
-docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:1636-1637|d5cbbb559978c94c|suspend fun deleteAccountPermanently(): Result<Unit> =
+docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:1337-1338|d5cbbb559978c94c|suspend fun deleteAccountPermanently(): Result<Unit> =
 docs/account-deletion.md|53cb2e8955efbb76|AyerRepositoryAuthSession.kt:760|a19cd16795654083|val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
 docs/account-deletion.md|53cb2e8955efbb76|AyerRepositoryAuthSession.kt:800|8d13ac23d3efffda|clearLocalSessionData()
 docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2256-2299|e975abc906334a11|if (method === 'DELETE' && pathname === '/api/account') {
@@ -40,7 +40,7 @@ docs/account-deletion.md|7fed6266b8df47c7|UserProfileScreen.kt:848-849|26f096f16
 docs/account-deletion.md|a3c516d40cf6860d|backend/src/server.js:667|76518c9d9bc2881b|const terminateAllUserRealtimeSessions = async ({ uid, activeLedger, reason = 'ACCOUNT_SUSPENDED', a
 docs/account-deletion.md|c84402b45598f387|backend/src/server.js:28|7e287ff9606d665c|import { deleteAccountScopedDocuments } from './accountDocuments.js';
 docs/account-deletion.md|d657be3f3a94c9a6|UserProfileSettingsCards.kt:543-553|c2fb3019e1e441e0|.testTag("btn_delete_account_action")
-docs/account-deletion.md|da6262d518c5b1df|AyerRepository.kt:1636|685465f450b3c41a|suspend fun deleteAccountPermanently(): Result<Unit> =
+docs/account-deletion.md|da6262d518c5b1df|AyerRepository.kt:1337|685465f450b3c41a|suspend fun deleteAccountPermanently(): Result<Unit> =
 docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:2306-2310|a0796c91aadbc709|}
 docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:71|d888a2167ef59b9c|import com.example.data.repository.AyerRepository
 docs/account-deletion.md|da6262d518c5b1df|UserProfileScreen.kt:850|bad547ee1f663e28|reauthenticate = { AccountDeletionReauth.reauthenticate(context) }
