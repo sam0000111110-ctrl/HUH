@@ -71,10 +71,22 @@ class SignOutCallerTest {
       "BackendPlatformApi no longer declares POST api/auth/logout",
       api.contains("@POST(\"api/auth/logout\")")
     )
-    val repository = source("src/main/java/com/example/data/repository/AyerRepository.kt")
+    // The call can live in either repository file: the restructure moved it into the session one,
+    // and this reads both rather than the one it happened to live in when the guard was written.
+    // Exactly one, so a copy left behind in the old file fails as loudly as no call at all.
+    val repositoryFiles = listOf(
+      "src/main/java/com/example/data/repository/AyerRepository.kt",
+      "src/main/java/com/example/data/repository/AyerRepositoryAuthSession.kt"
+    ).map { source(it) }
+    val callers = repositoryFiles.count { it.contains("postSignOutRevocation(") }
     assertTrue(
       "nothing in the repository calls postSignOutRevocation, so the endpoint has no caller",
-      repository.contains("postSignOutRevocation(")
+      callers >= 1
+    )
+    assertTrue(
+      "postSignOutRevocation is called from $callers repository files: the sign-out sequence has to " +
+        "reach the endpoint exactly once, and a copy left behind in the old file is not a caller",
+      callers == 1
     )
   }
 }
