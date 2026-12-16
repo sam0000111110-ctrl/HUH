@@ -20,7 +20,7 @@ There is no Settings screen in the flow: the button lives on the Profile tab. Th
 
 | # | Step | Code | If it fails |
 |---|---|---|---|
-| 1 | `DELETE api/account` with the bearer token | `BackendPlatformApi.kt:1413` | any non-2xx stops the flow: nothing else is deleted and the user sees `err_account_delete_failed`. If `platformApi` is null or the bearer is blank the flow fails here, before anything is deleted (`AyerRepository.kt:3002-3006`); the call cannot be skipped. |
+| 1 | `DELETE api/account` with the bearer token | `BackendPlatformApi.kt:304-306` | any non-2xx stops the flow: nothing else is deleted and the user sees `err_account_delete_failed`. If `platformApi` is null or the bearer is blank the flow fails here, before anything is deleted (`AyerRepository.kt:3002-3006`); the call cannot be skipped. |
 | 2 | `FirebaseAuth.currentUser.delete()` | `AyerRepository.kt:3045` | `RecentLoginRequired` → failure with "تتطلب سياسة الأمان إعادة تسجيل الدخول قبل حذف حساب المصادقة نهائياً." (gap G3); a record that is already gone → the goal state; any other exception → the deletion still stands (`AccountDeletionAuth.Step.LEFT_BEHIND`, `AccountDeletionAuth.kt:51-55`), because the server has already removed the record and refuses sign-in for the account |
 | 3 | clear the local session: stop Firestore observers, empty the Room user/transaction/notification tables, reset engagement state | `AyerRepository.kt:1077` | n/a |
 

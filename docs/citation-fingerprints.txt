@@ -11,7 +11,7 @@ docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:878|7d68a5b4b2cbb2f5
 docs/account-deletion.md|090d56c5eb7436f1|backend/src/server.js:15|7a96ebb04c63d4f8|import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerSto
 docs/account-deletion.md|231438a491c607b7|backend/src/server.js:2235|9074ddcb04da8dd8|if (method === 'DELETE' && pathname === '/api/account') {
 docs/account-deletion.md|294444bdf576b587|AyerRepository.kt:3002-3006|72de35c68654bd83|suspend fun deleteAccountPermanently(): Result<Unit> {
-docs/account-deletion.md|294444bdf576b587|BackendPlatformApi.kt:1413|c43eaf9d7cb115be|@POST("api/paid-media/unlock")
+docs/account-deletion.md|294444bdf576b587|BackendPlatformApi.kt:304-306|c6fbe2be481259b6|@DELETE("api/account")
 docs/account-deletion.md|3d6caf3fc2ad9e32|UserProfileSettingsCards.kt:612-635|36a5a2e0d47a33e5|text = stringResource(R.string.up_delete_confirm_title),
 docs/account-deletion.md|3f7ef44714a055bb|backend/src/server.js:62|33685c9b8b1c3a48|import { cleanupContentForDeletedUser, isPurgeQueueId } from './contentRetention.js';
 docs/account-deletion.md|4ff128500e0ac7ae|backend/src/server.js:76|28cfeee66cbf053f|async function releaseHoldSafely(activeLedger, holdId, reason) {
@@ -319,7 +319,7 @@ docs/legal/evidence-notes.md|8e39869d9ffc1274|ModerationDisclosure.kt:28|26c61d8
 docs/legal/evidence-notes.md|8e39869d9ffc1274|StreamModerationSampler.kt:37|68ff83580d9150a3|private val intervalMs: Long = 45_000L,
 docs/legal/evidence-notes.md|8e39869d9ffc1274|StreamModerationSampler.kt:71|58855211114f1457|if (!disclosureAccepted) {
 docs/legal/evidence-notes.md|90aa0c8270ef659f|001_initial_schema.sql:12|765d70a1ad9ccb34|gender TEXT NOT NULL DEFAULT '',
-docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/remote/BackendPlatformApi.kt:140|5a1cff92c679c17b|val adminLiveHostPickerEnabled: Boolean = false, val genderFieldEnabled: Boolean = false,
+docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/remote/BackendPlatformDtos.kt:122|5a1cff92c679c17b|val adminLiveHostPickerEnabled: Boolean = false, val genderFieldEnabled: Boolean = false,
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:651|4ead3021a7c98a08|gender?.let { payload["gender"] = it.trim().uppercase() }
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:661|2b1ab353d29f2461|suspend fun updateUserProfileFields(
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/data/repository/AyerRepository.kt:798|28d32393d3999c0b|country = retriedFields?.country ?: remoteDoc.country,
@@ -328,7 +328,7 @@ docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/ui/s
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/migrations/001_initial_schema.sql:12|765d70a1ad9ccb34|gender TEXT NOT NULL DEFAULT '',
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/migrations/001_initial_schema.sql:4|168fc54929cecaec|CREATE TABLE IF NOT EXISTS users (
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/src/server.js:2680|ec270f2e12898ff5|userGender: body.userGender || 'ANY',
-docs/legal/evidence-notes.md|90aa0c8270ef659f|BackendPlatformApi.kt:140|5a1cff92c679c17b|val adminLiveHostPickerEnabled: Boolean = false, val genderFieldEnabled: Boolean = false,
+docs/legal/evidence-notes.md|90aa0c8270ef659f|BackendPlatformDtos.kt:122|5a1cff92c679c17b|val adminLiveHostPickerEnabled: Boolean = false, val genderFieldEnabled: Boolean = false,
 docs/legal/evidence-notes.md|90aa0c8270ef659f|FirestoreChatService.kt:651|4ead3021a7c98a08|gender?.let { payload["gender"] = it.trim().uppercase() }
 docs/legal/evidence-notes.md|90aa0c8270ef659f|UserProfileScreen.kt:1302|cb5911a072abfcec|if (featureFlags.genderFieldEnabled) {
 docs/legal/evidence-notes.md|92a41fda3f7a9b74|backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25|df14fe25c81f8395|CREATE TABLE IF NOT EXISTS moderation_samples (
