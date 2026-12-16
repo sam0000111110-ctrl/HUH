@@ -268,9 +268,15 @@ test('the app reads the trusted name, the newest comments, and blocks through th
   const viewModel = fs.readFileSync(
     path.join(repo, 'app/src/main/java/com/example/ui/AyerViewModel.kt'), 'utf8'
   );
-  const repository = fs.readFileSync(
-    path.join(repo, 'app/src/main/java/com/example/data/repository/AyerRepository.kt'), 'utf8'
-  );
+  // The repository is more than one file since the restructure: the class, the session slice and
+  // the stream slice. A call can live in any of them, so this reads all of them.
+  const repositoryFiles = [
+    'AyerRepository.kt',
+    'AyerRepositoryAuthSession.kt',
+    'AyerRepositoryStreams.kt'
+  ].map((name) => fs.readFileSync(
+    path.join(repo, 'app/src/main/java/com/example/data/repository/' + name), 'utf8'
+  ));
   const api = fs.readFileSync(
     path.join(repo, 'app/src/main/java/com/example/data/remote/BackendPlatformApi.kt'), 'utf8'
   );
@@ -288,9 +294,20 @@ test('the app reads the trusted name, the newest comments, and blocks through th
   assert.match(sendCommentBody, /repository\.ownDisplayNameForPublish\(\)/);
   assert.doesNotMatch(sendCommentBody, /userProfile\.value\?\.name/);
 
-  // The block is a server call, not a Firestore update on a document nothing creates.
-  const blockFn = repository.slice(repository.indexOf('suspend fun setStreamViewerBlocked'));
-  assert.match(blockFn.slice(0, 900), /api\.setStreamViewerBlocked\(/);
+  // The block is a server call, not a Firestore update on a document nothing creates. Two claims,
+  // both of them kept from the original single-file version: the call is inside the block function
+  // (the same 900-character window, counted from the declaration), and it is made exactly once
+  // across the repository files, so a copy left behind in the class file fails here.
+  const callSites = repositoryFiles
+    .map((src) => ({ src, call: src.search(/api\.setStreamViewerBlocked\(/) }))
+    .filter((found) => found.call >= 0);
+  assert.equal(callSites.length, 1, 'the viewer block makes exactly one server call across the repository files');
+  const declarationAt = callSites[0].src.lastIndexOf('setStreamViewerBlocked', callSites[0].call);
+  assert.ok(declarationAt >= 0, 'the server call sits in a file with no setStreamViewerBlocked declaration');
+  assert.ok(
+    callSites[0].call - declarationAt < 900,
+    'the server call is inside the setStreamViewerBlocked function, not somewhere else in the file'
+  );
   assert.doesNotMatch(chatService, /FieldValue\.arrayUnion\(viewerUid\)/);
   assert.match(api, /@POST\("api\/streams\/\{id\}\/block"\)/);
 
