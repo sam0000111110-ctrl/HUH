@@ -615,9 +615,7 @@ open class AyerRepository(
     internal fun seedAccountScopedStateForTesting() =
         seedAccountScopedStateForTestingImpl()
 
-    fun observeFirestoreMatchMessages(matchId: String): Flow<List<FirestoreRandomChatMessage>> {
-        return firestoreChatService.observeMatchMessages(matchId)
-    }
+    fun observeFirestoreMatchMessages(matchId: String): Flow<List<FirestoreRandomChatMessage>> = observeFirestoreMatchMessagesImpl(matchId)
 
     suspend fun sendFirestoreMatchMessage(
         matchId: String,
@@ -625,19 +623,9 @@ open class AyerRepository(
         senderName: String,
         text: String,
         translatedText: String? = null
-    ): Result<FirestoreRandomChatMessage> {
-        return firestoreChatService.sendMessage(
-            matchId = matchId,
-            senderId = senderId,
-            senderName = senderName,
-            text = text,
-            translatedText = translatedText
-        )
-    }
+    ): Result<FirestoreRandomChatMessage> = sendFirestoreMatchMessageImpl(matchId, senderId, senderName, text, translatedText)
 
-    fun stopFirestoreChat() {
-        firestoreChatService.stopObserving()
-    }
+    fun stopFirestoreChat() = stopFirestoreChatImpl()
 
     /**
      * The offline write queue, when the app was given a database to keep it in. Off unless the
@@ -658,26 +646,9 @@ open class AyerRepository(
     suspend fun pendingOfflineWrites(): Int = offlineQueue?.pendingCount() ?: 0
 
 
-    suspend fun recordChatMessageEngagement() {
-        val current = _engagementState.value
-        _engagementState.value = current.copy(
-            todayEngagementPoints = current.todayEngagementPoints + 2
-        )
-    }
+    suspend fun recordChatMessageEngagement() = recordChatMessageEngagementImpl()
 
-    suspend fun recordMatchEngagement() {
-        val current = _engagementState.value
-        val newMatches = current.todayMatchesCount + 1
-        _engagementState.value = current.copy(
-            todayMatchesCount = newMatches,
-            todayEngagementPoints = current.todayEngagementPoints + 5
-        )
-        _dailyMissions.value = _dailyMissions.value.map { mission ->
-            if (mission.id == "mission_matches") {
-                mission.copy(currentProgress = newMatches.coerceAtMost(mission.targetProgress))
-            } else mission
-        }
-    }
+    suspend fun recordMatchEngagement() = recordMatchEngagementImpl()
 
     suspend fun recordStreamWatchEngagement(minutes: Int = 5) = recordStreamWatchEngagementImpl(minutes)
 
@@ -1185,104 +1156,26 @@ open class AyerRepository(
 
     suspend fun cancelPayoutRequest(requestId: String): Result<PayoutRequestDto> = cancelPayoutRequestImpl(requestId)
 
-    // Admin Endpoints
-    suspend fun fetchAdminAgeVerifications(status: String = "PENDING_REVIEW"): Result<List<AdminAgeVerificationItemDto>> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.listAdminAgeVerifications(bearer, status)
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.submissions)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب طلبات +18" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun fetchAdminAgeVerifications(status: String = "PENDING_REVIEW"): Result<List<AdminAgeVerificationItemDto>> = fetchAdminAgeVerificationsImpl(status)
 
-    suspend fun reviewAdminAgeVerification(targetUid: String, decision: String, reason: String? = null): Result<Unit> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.reviewAdminAgeVerification(bearer, targetUid, ReviewAgeRequestDto(decision, reason))
-            if (res.isSuccessful) Result.success(Unit)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر مراجعة طلب +18" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun reviewAdminAgeVerification(targetUid: String, decision: String, reason: String? = null): Result<Unit> = reviewAdminAgeVerificationImpl(targetUid, decision, reason)
 
-    /** The hosts who are live now, in the order the server sent them (most watched first). */
-    suspend fun fetchAdminLiveHosts(limit: Int = 50): Result<List<AdminLiveHostDto>> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.listAdminLiveHosts(bearer, limit)
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.hosts)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب المذيعين المباشرين" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun fetchAdminLiveHosts(limit: Int = 50): Result<List<AdminLiveHostDto>> = fetchAdminLiveHostsImpl(limit)
 
     suspend fun fetchAdminPayouts(status: String? = null): Result<List<PayoutRequestDto>> = fetchAdminPayoutsImpl(status)
 
     suspend fun reviewAdminPayout(requestId: String, decision: String, note: String? = null, paymentReference: String? = null): Result<Unit> = reviewAdminPayoutImpl(requestId, decision, note, paymentReference)
 
-    suspend fun fetchAdminPermissionCatalog(): Result<com.example.data.remote.AdminPermissionCatalogDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("backend not configured"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("not signed in"))
-        return runCatching {
-            val res = api.getAdminPermissionCatalog(bearer)
-            if (!res.isSuccessful) throw IllegalStateException(adminPermissionsErrorMessage(res.errorBody()?.string(), res.code()))
-            res.body() ?: throw IllegalStateException("empty catalogue")
-        }
-    }
+    suspend fun fetchAdminPermissionCatalog(): Result<com.example.data.remote.AdminPermissionCatalogDto> = fetchAdminPermissionCatalogImpl()
 
-    suspend fun fetchAdminUserPermissions(targetUid: String): Result<com.example.data.remote.AdminUserPermissionsDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("backend not configured"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("not signed in"))
-        return runCatching {
-            val res = api.getAdminUserPermissions(bearer, targetUid.trim())
-            if (!res.isSuccessful) throw IllegalStateException(adminPermissionsErrorMessage(res.errorBody()?.string(), res.code()))
-            res.body() ?: throw IllegalStateException("empty permissions")
-        }
-    }
+    suspend fun fetchAdminUserPermissions(targetUid: String): Result<com.example.data.remote.AdminUserPermissionsDto> = fetchAdminUserPermissionsImpl(targetUid)
 
-    /**
-     * The server owns every refusal - escalation, self-lockout, the last holder, the two-person
-     * payout rule - so a failure carries the server's own sentence and the code, never a status line.
-     */
     suspend fun setAdminUserPermissions(
         targetUid: String,
         permissions: List<String>,
         approvedBy: String? = null
-    ): Result<com.example.data.remote.AdminUserPermissionsDto> {
-        val api = platformApi ?: return Result.failure(IllegalStateException("backend not configured"))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("not signed in"))
-        return runCatching {
-            val res = api.setAdminUserPermissions(
-                bearer,
-                targetUid.trim(),
-                com.example.data.remote.AdminPermissionsUpdateDto(permissions = permissions, approvedBy = approvedBy)
-            )
-            if (!res.isSuccessful) throw IllegalStateException(adminPermissionsErrorMessage(res.errorBody()?.string(), res.code()))
-            res.body() ?: throw IllegalStateException("empty permissions")
-        }
-    }
+    ): Result<com.example.data.remote.AdminUserPermissionsDto> = setAdminUserPermissionsImpl(targetUid, permissions, approvedBy)
 
-    /** `{"error":"FORBIDDEN_PERMISSION_ESCALATION","message":"..."}` -> the message, with the code kept. */
-    private fun adminPermissionsErrorMessage(body: String?, status: Int): String {
-        val text = body?.takeIf { it.isNotBlank() } ?: return "HTTP $status"
-        return runCatching {
-            val json = org.json.JSONObject(text)
-            val code = json.optString("error")
-            val message = json.optString("message")
-            when {
-                message.isNotBlank() && code.isNotBlank() -> "$message ($code)"
-                message.isNotBlank() -> message
-                else -> "HTTP $status"
-            }
-        }.getOrDefault("HTTP $status")
-    }
 
     suspend fun updateUserRolesAdmin(
         targetUid: String,
@@ -1293,117 +1186,26 @@ open class AyerRepository(
         agentCommissionPercent: Int? = null,
         hostCommissionPercent: Int? = null,
         agencyName: String? = null
-    ): Result<BackendUserDto> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.updateUserRolesAdmin(
-                bearer,
-                targetUid,
-                AdminUpdateRolesRequestDto(
-                    isAgent = isAgent,
-                    isHost = isHost,
-                    isAdmin = isAdmin,
-                    adminRole = adminRole,
-                    agentCommissionPercent = agentCommissionPercent,
-                    hostCommissionPercent = hostCommissionPercent,
-                    agencyName = agencyName
-                )
-            )
-            if (res.isSuccessful && res.body() != null) {
-                refreshWalletFromBackend()
-                Result.success(res.body()!!.user)
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر تحديث صلاحيات المستخدم" }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    ): Result<BackendUserDto> = updateUserRolesAdminImpl(targetUid, isAgent, isHost, isAdmin, adminRole, agentCommissionPercent, hostCommissionPercent, agencyName)
 
     suspend fun updateUserStatusAdmin(
         targetUid: String,
         status: String,
         reason: String
-    ): Result<UpdateUserStatusResponseDto> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.updateUserStatusAdmin(bearer, targetUid, UpdateUserStatusRequestDto(status, reason))
-            if (res.isSuccessful && res.body() != null) {
-                Result.success(res.body()!!)
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر تحديث حالة الحساب" }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    ): Result<UpdateUserStatusResponseDto> = updateUserStatusAdminImpl(targetUid, status, reason)
 
-    /**
-     * H48: the account an operator is about to suspend or ban. A 404 is a real answer - there is
-     * no such account - so it comes back as a successful null rather than as a failure, and the
-     * screen can say so before the operator confirms.
-     */
-    suspend fun getAdminUser(targetUid: String): Result<AdminUserSummaryDto?> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.getAdminUser(bearer, targetUid.trim())
-            when {
-                res.isSuccessful -> Result.success(res.body())
-                res.code() == 404 -> Result.success(null)
-                else -> Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر قراءة بيانات الحساب" }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun getAdminUser(targetUid: String): Result<AdminUserSummaryDto?> = getAdminUserImpl(targetUid)
 
-    suspend fun fetchAdminHostApplications(status: String = "PENDING"): Result<List<BackendUserDto>> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.listAdminHostApplications(bearer, status)
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.applications)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب طلبات المضيفين" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun fetchAdminHostApplications(status: String = "PENDING"): Result<List<BackendUserDto>> = fetchAdminHostApplicationsImpl(status)
 
     suspend fun reviewAdminHostApplication(
         targetUid: String,
         decision: String,
         hostCommissionPercent: Int? = null,
         reason: String? = null
-    ): Result<BackendUserDto> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.reviewAdminHostApplication(
-                bearer,
-                targetUid,
-                ReviewHostApplicationRequestDto(decision, hostCommissionPercent, reason)
-            )
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.user)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر مراجعة طلب المضيف" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    ): Result<BackendUserDto> = reviewAdminHostApplicationImpl(targetUid, decision, hostCommissionPercent, reason)
 
-    suspend fun fetchAdminAuditLogs(limit: Int = 100): Result<List<AuditLogItemDto>> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.listAdminAuditLogs(bearer, limit)
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.logs)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب سجل التدقيق" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun fetchAdminAuditLogs(limit: Int = 100): Result<List<AuditLogItemDto>> = fetchAdminAuditLogsImpl(limit)
 
     suspend fun submitModerationSample(
         streamId: String? = null,
@@ -1424,42 +1226,12 @@ open class AyerRepository(
 
     suspend fun emergencyStopLiveStream(streamId: String, reason: String = ""): Result<EmergencyStopStreamResponseDto> = emergencyStopLiveStreamImpl(streamId, reason)
 
-    suspend fun fetchEconomyConfigAdmin(): Result<EconomyConfigDto> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.getEconomyConfigAdmin(bearer)
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب إعدادات الاقتصاد" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun fetchEconomyConfigAdmin(): Result<EconomyConfigDto> = fetchEconomyConfigAdminImpl()
 
     suspend fun updateEconomyConfigAdmin(
         hostCommissionPercent: Int? = null,
         agentCommissionPercent: Int? = null
-    ): Result<EconomyConfigDto> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.updateEconomyConfigAdmin(
-                bearer,
-                UpdateEconomyConfigRequestDto(
-                    hostCommissionPercent = hostCommissionPercent,
-                    agentCommissionPercent = agentCommissionPercent
-                )
-            )
-            if (res.isSuccessful && res.body() != null) {
-                refreshWalletFromBackend()
-                Result.success(res.body()!!)
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر تحديث إعدادات العمولة العامة" }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    ): Result<EconomyConfigDto> = updateEconomyConfigAdminImpl(hostCommissionPercent, agentCommissionPercent)
 
     suspend fun fetchBadgeConfig(): Result<List<BadgeLevelDto>> {
         val api = platformApi ?: return Result.failure(AyerError(R.string.err_server_unavailable))
@@ -1485,90 +1257,19 @@ open class AyerRepository(
         }
     }
 
-    suspend fun fetchBadgeLevelsAdmin(): Result<List<BadgeLevelDto>> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.getBadgeLevelsAdmin(bearer)
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.levels)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب مستويات الشارات" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun fetchBadgeLevelsAdmin(): Result<List<BadgeLevelDto>> = fetchBadgeLevelsAdminImpl()
 
-    suspend fun updateBadgeLevelsAdmin(levels: List<BadgeLevelDto>): Result<List<BadgeLevelDto>> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.updateBadgeLevelsAdmin(bearer, UpdateBadgeLevelsRequestDto(levels = levels))
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.levels)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر حفظ مستويات الشارات" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun updateBadgeLevelsAdmin(levels: List<BadgeLevelDto>): Result<List<BadgeLevelDto>> = updateBadgeLevelsAdminImpl(levels)
 
-    suspend fun fetchGiftCatalogAdmin(): Result<List<com.example.data.remote.AdminGiftDto>> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.getGiftCatalogAdmin(bearer)
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.gifts)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر حفظ الهدايا" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun fetchGiftCatalogAdmin(): Result<List<com.example.data.remote.AdminGiftDto>> = fetchGiftCatalogAdminImpl()
 
-    /** Sends the whole catalog: the server validates it, audits it and replaces the old one. */
-    suspend fun updateGiftCatalogAdmin(gifts: List<com.example.data.remote.AdminGiftDto>): Result<List<com.example.data.remote.AdminGiftDto>> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.updateGiftCatalogAdmin(bearer, com.example.data.remote.AdminGiftCatalogDto(gifts = gifts))
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.gifts)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر حفظ الهدايا" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun updateGiftCatalogAdmin(gifts: List<com.example.data.remote.AdminGiftDto>): Result<List<com.example.data.remote.AdminGiftDto>> = updateGiftCatalogAdminImpl(gifts)
 
-    suspend fun fetchAdminBadgeUsers(phoneOnly: Boolean = true): Result<List<BadgeUserDto>> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.listAdminBadgeUsers(bearer, phoneOnly)
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.users)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب قائمة شارات المستخدمين" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun fetchAdminBadgeUsers(phoneOnly: Boolean = true): Result<List<BadgeUserDto>> = fetchAdminBadgeUsersImpl(phoneOnly)
 
-    suspend fun fetchAdminReports(status: String = "PENDING_REVIEW"): Result<List<ModerationReportDto>> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.listAdminReports(bearer, status)
-            if (res.isSuccessful && res.body() != null) Result.success(res.body()!!.reports)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر جلب البلاغات" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun fetchAdminReports(status: String = "PENDING_REVIEW"): Result<List<ModerationReportDto>> = fetchAdminReportsImpl(status)
 
-    suspend fun resolveAdminReport(reportId: String, status: String, actionTaken: String): Result<Unit> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_admin_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.resolveAdminReport(bearer, reportId, ResolveReportRequestDto(status, actionTaken))
-            if (res.isSuccessful) Result.success(Unit)
-            else Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { "تعذر البت في البلاغ" }))
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun resolveAdminReport(reportId: String, status: String, actionTaken: String): Result<Unit> = resolveAdminReportImpl(reportId, status, actionTaken)
 
     suspend fun blockUser(blockedUid: String): Result<Set<String>> {
         // The client no longer writes the friend document: the rules refuse it. /api/friends/block
@@ -1831,63 +1532,11 @@ open class AyerRepository(
         chatType: String,
         genderFilter: String,
         countryFilter: String
-    ): Result<MatchJoinPollResponseDto> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_match_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.joinMatchQueue(
-                bearer,
-                JoinMatchRequestDto(
-                    displayName = displayName,
-                    country = country,
-                    countryCode = countryCode,
-                    userGender = userGender,
-                    bio = bio,
-                    chatType = chatType,
-                    genderFilter = genderFilter,
-                    countryFilter = countryFilter
-                )
-            )
-            if (res.isSuccessful && res.body() != null) {
-                val body = res.body()!!
-                if (body.wallet != null) {
-                    applyAuthoritativeSummary(wallet = body.wallet)
-                    refreshWalletFromBackend()
-                }
-                Result.success(body)
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_match_queue_join_failed) }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    ): Result<MatchJoinPollResponseDto> = joinMatchQueueImpl(displayName, country, countryCode, userGender, bio, chatType, genderFilter, countryFilter)
 
-    suspend fun pollMatchQueue(): Result<MatchJoinPollResponseDto> {
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_match_server_unavailable))
-        val bearer = getBearerHeader() ?: return Result.failure(AyerError(R.string.err_login_required))
-        return try {
-            val res = api.pollMatchQueue(bearer)
-            if (res.isSuccessful && res.body() != null) {
-                val body = res.body()!!
-                if (body.wallet != null) {
-                    applyAuthoritativeSummary(wallet = body.wallet)
-                    refreshWalletFromBackend()
-                }
-                Result.success(body)
-            } else {
-                Result.failure(IllegalStateException(BackendPlatformApi.extractErrorMessage(res) { context.getString(R.string.err_match_queue_continue_failed) }))
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun pollMatchQueue(): Result<MatchJoinPollResponseDto> = pollMatchQueueImpl()
 
-    suspend fun leaveMatchQueue(matchId: String? = null) {
-        val api = platformApi ?: return
-        val bearer = getBearerHeader() ?: return
-        runCatching { api.leaveMatchQueue(bearer, LeaveMatchRequestDto(matchId)) }
-    }
+    suspend fun leaveMatchQueue(matchId: String? = null) = leaveMatchQueueImpl(matchId)
 
     // ==========================================================
     // Phase E: Firestore Friends, Privacy & Private Chat
@@ -1957,104 +1606,32 @@ open class AyerRepository(
         friendUid: String,
         onSnapshot: () -> Unit = {},
         onError: (Throwable) -> Unit = {}
-    ): Flow<List<com.example.data.model.PrivateChatMessage>> =
-        firestoreChatService.observePrivateChatMessages(
-            myUid,
-            friendUid,
-            onSnapshot = onSnapshot,
-            onError = onError
-        )
+    ): Flow<List<com.example.data.model.PrivateChatMessage>> = observePrivateChatMessagesImpl(myUid, friendUid, onSnapshot, onError)
 
     suspend fun canSendDirectMessage(
         targetUid: String,
         isAcceptedFriend: Boolean,
         isSenderVerified: Boolean
-    ): Result<Unit> = firestoreChatService.canSendDirectMessage(
-        targetUid = targetUid,
-        isAcceptedFriend = isAcceptedFriend,
-        isSenderVerified = isSenderVerified
-    )
+    ): Result<Unit> = canSendDirectMessageImpl(targetUid, isAcceptedFriend, isSenderVerified)
 
-    /** Chat document id shared by both participants (the sorted uid pair). */
-    fun privateChatId(uid1: String, uid2: String): String = firestoreChatService.privateChatId(uid1, uid2)
+    fun privateChatId(uid1: String, uid2: String): String = privateChatIdImpl(uid1, uid2)
 
     suspend fun sendPrivateMessage(
         friendUid: String,
         message: com.example.data.model.PrivateChatMessage
-    ): Result<com.example.data.model.PrivateChatMessage> {
-        val result = firestoreChatService.sendPrivateMessage(friendUid, message)
-        if (result.isSuccess) {
-            notifyPartnerOfNewMessage(friendUid, message)
-        }
-        return result
-    }
+    ): Result<com.example.data.model.PrivateChatMessage> = sendPrivateMessageImpl(friendUid, message)
 
-    /**
-     * Best-effort fan-out: asks the backend to send an FCM push to the chat partner
-     * so a message reaches them even when their app is closed. Never fails the send itself.
-     */
-    private suspend fun notifyPartnerOfNewMessage(
-        friendUid: String,
-        message: com.example.data.model.PrivateChatMessage
-    ) {
-        val api = platformApi ?: return
-        val senderUid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        val bearer = getBearerHeader() ?: return
-        runCatching {
-            api.notifyChatMessage(
-                bearer,
-                chatPushNotifyBody(
-                    senderUid = senderUid,
-                    friendUid = friendUid,
-                    messageId = message.id,
-                    text = message.text
-                )
-            )
-        }
-    }
 
-    suspend fun updatePrivateMessageTranslation(friendUid: String, messageId: String, translatedText: String) =
-        firestoreChatService.updatePrivateMessageTranslation(friendUid, messageId, translatedText)
+    suspend fun updatePrivateMessageTranslation(friendUid: String, messageId: String, translatedText: String) = updatePrivateMessageTranslationImpl(friendUid, messageId, translatedText)
 
-    suspend fun clearOwnPrivateChatMessages(friendUid: String) =
-        firestoreChatService.clearOwnPrivateChatMessages(friendUid)
+    suspend fun clearOwnPrivateChatMessages(friendUid: String) = clearOwnPrivateChatMessagesImpl(friendUid)
 
-    /**
-     * Asks the server to score a paid image this seller just uploaded.
-     *
-     * Called after the message and its protected document are written, because the server reads the
-     * object's path from that document rather than from the request. With the moderation flag off -
-     * how it ships - the decision helper answers NotAsked before the request is built, so no call
-     * leaves the device and this changes nothing. The answer is a verdict, not an error: a refusal,
-     * a `503` from a server whose flag is off, and a failed call all leave the message where it is.
-     *
-     * At the end of the class on purpose: docs cite this file by line number, and a method inserted
-     * above them would move every address below it.
-     */
     internal open suspend fun verifyPaidChatUpload(
         chatId: String,
         messageId: String,
         paidStoragePath: String?,
         flagEnabled: Boolean
-    ): com.example.data.ChatMediaVerification.Outcome =
-        com.example.data.ChatMediaVerification.verifyPaidUpload(flagEnabled, paidStoragePath) {
-            val api = platformApi
-                ?: return@verifyPaidUpload com.example.data.ChatMediaVerification.Answer.Failed("no backend api")
-        val bearer = getBearerHeader()
-                ?: return@verifyPaidUpload com.example.data.ChatMediaVerification.Answer.Failed("no bearer token")
-            try {
-                val res = api.postChatMediaVerify(
-                    bearer,
-                    com.example.data.remote.ChatMediaVerifyRequestDto(chatId = chatId, messageId = messageId)
-                )
-                val body = res.body()
-                com.example.data.ChatMediaVerification.answerFor(res.code(), body?.error, body?.message)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (t: Throwable) {
-                com.example.data.ChatMediaVerification.Answer.Failed(t.message ?: t::class.java.simpleName)
-            }
-        }
+    ): com.example.data.ChatMediaVerification.Outcome = verifyPaidChatUploadImpl(chatId, messageId, paidStoragePath, flagEnabled)
 }
 
 /**
