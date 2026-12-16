@@ -26,27 +26,35 @@ import { fileURLToPath } from 'node:url';
 // So a green run means "no distinctive non-null response field is assigned a null-producing
 // expression outside this allowlist". It is not proof that every payload parses.
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const DTO_FILE = 'app/src/main/java/com/example/data/remote/BackendPlatformApi.kt';
+const DTO_FILES = [
+  'app/src/main/java/com/example/data/remote/BackendPlatformApi.kt',
+  'app/src/main/java/com/example/data/remote/BackendPlatformDtos.kt'
+];
 
-const dtoText = fs.readFileSync(path.join(repo, DTO_FILE), 'utf8');
+const dtoTexts = DTO_FILES.map((file) => fs.readFileSync(path.join(repo, file), 'utf8'));
 
-function parseDtos(text) {
+function parseDtos(texts) {
   const dtos = new Map();
-  for (const m of text.matchAll(/data class (\w+)\s*\(([\s\S]*?)\)\s*(?::|\{|\n)/g)) {
-    const fields = [];
-    for (const f of m[2].matchAll(/val (\w+):\s*([^=\n,]+?)\s*(?:=\s*([^,\n]+))?\s*(?:,|$)/gm)) {
-      fields.push({ name: f[1], type: f[2].trim(), nullable: f[2].trim().endsWith('?') });
+  for (const text of texts) {
+    for (const m of text.matchAll(/data class (\w+)\s*\(([\s\S]*?)\)\s*(?::|\{|\n)/g)) {
+      const fields = [];
+      for (const f of m[2].matchAll(/val (\w+):\s*([^=\n,]+?)\s*(?:=\s*([^,\n]+))?\s*(?:,|$)/gm)) {
+        fields.push({ name: f[1], type: f[2].trim(), nullable: f[2].trim().endsWith('?') });
+      }
+      dtos.set(m[1], fields);
     }
-    dtos.set(m[1], fields);
   }
   return dtos;
 }
 
-const dtos = parseDtos(dtoText);
+const dtos = parseDtos(dtoTexts);
 
 // Everything the app parses out of a response: each `Response<...>` root and the DTOs nested in it.
 function reachableDtos() {
-  const roots = new Set([...dtoText.matchAll(/Response<(\w+)>/g)].map((m) => m[1]));
+  const roots = new Set();
+  for (const text of dtoTexts) {
+    for (const m of text.matchAll(/Response<(\w+)>/g)) roots.add(m[1]);
+  }
   const seen = new Set(roots);
   const queue = [...roots];
   while (queue.length) {
@@ -190,8 +198,8 @@ function scan() {
 
 const hits = scan();
 
-test('the DTO file still parses and has response DTOs', () => {
-  assert.ok(dtos.size > 40, `expected the response DTOs, parsed ${dtos.size} - did ${DTO_FILE} move?`);
+test('the DTO files still parse and contain response DTOs', () => {
+  assert.ok(dtos.size > 40, `expected the response DTOs, parsed ${dtos.size} - did the DTO files move?`);
   assert.ok(distinctive.size > 100, `expected distinctive field names, got ${distinctive.size}`);
 });
 
