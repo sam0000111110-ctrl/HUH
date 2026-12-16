@@ -2,22 +2,22 @@
 # Written by `node scripts/check-doc-citations.mjs --write-fingerprints`. Every changed line here is
 # a citation whose content a person is accepting; --check-fingerprints fails on a mismatch, on a
 # citation with no line here, and on a mismatch that lands in more than one place in the file.
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3002|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3005|54d5606ec051169f|val bearer = getBearerHeader()
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3009|b284de5da86d7e05|val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3018|3f035ca5662a3f1c|val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:3058|d2e2eacb76c4bcd6|clearLocalSessionData()
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2848|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2851|54d5606ec051169f|val bearer = getBearerHeader()
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2855|b284de5da86d7e05|val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2864|3f035ca5662a3f1c|val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:2904|d2e2eacb76c4bcd6|clearLocalSessionData()
 docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:878|7d68a5b4b2cbb2f5|val api = platformApi
 docs/account-deletion.md|090d56c5eb7436f1|backend/src/server.js:14|eca322a7c1f2d746|import { assertAccountActive, assertAdultVerified, COINS_PER_USD, DAILY_BONUS_COINS, createLedgerSto
 docs/account-deletion.md|231438a491c607b7|backend/src/server.js:2256|9074ddcb04da8dd8|if (method === 'DELETE' && pathname === '/api/account') {
-docs/account-deletion.md|294444bdf576b587|AyerRepository.kt:3002-3006|72de35c68654bd83|suspend fun deleteAccountPermanently(): Result<Unit> {
+docs/account-deletion.md|294444bdf576b587|AyerRepository.kt:2848-2852|72de35c68654bd83|suspend fun deleteAccountPermanently(): Result<Unit> {
 docs/account-deletion.md|294444bdf576b587|BackendPlatformApi.kt:304-306|c6fbe2be481259b6|@DELETE("api/account")
 docs/account-deletion.md|3d6caf3fc2ad9e32|UserProfileSettingsCards.kt:612-635|36a5a2e0d47a33e5|text = stringResource(R.string.up_delete_confirm_title),
 docs/account-deletion.md|3f7ef44714a055bb|backend/src/server.js:58|357f4acbec9225d0|import { cleanupContentForDeletedUser } from './contentRetention.js';
 docs/account-deletion.md|4ff128500e0ac7ae|backend/src/server.js:72|28cfeee66cbf053f|async function releaseHoldSafely(activeLedger, holdId, reason) {
-docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2976-3006|5369c317e1c0971c|_blockedUserIds.value = updated
-docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:3018|3f035ca5662a3f1c|val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
-docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:3058|d2e2eacb76c4bcd6|clearLocalSessionData()
+docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2822-2852|5369c317e1c0971c|_blockedUserIds.value = updated
+docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2864|3f035ca5662a3f1c|val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+docs/account-deletion.md|53cb2e8955efbb76|AyerRepository.kt:2904|d2e2eacb76c4bcd6|clearLocalSessionData()
 docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2256-2299|e975abc906334a11|if (method === 'DELETE' && pathname === '/api/account') {
 docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2280|a6e28c1a3fd80b07|const mediaCleanup = await cleanupPaidMediaForDeletedUser({ adminBridge, fetchImpl, uid: user.uid })
 docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2284|9abbdec6bcbae261|const friendCleanup = await deleteFriendsForDeletedUser({ adminBridge, uid: user.uid }).catch(() =>
@@ -27,7 +27,7 @@ docs/account-deletion.md|53cb2e8955efbb76|backend/src/server.js:2300|abf1bb0d11b
 docs/account-deletion.md|5f9e2adacc2eaa98|AyerRepository.kt:1077|2db094794fb29bfb|* Failure is returned, not thrown: a user who taps sign out has to end up signed out on this
 docs/account-deletion.md|6fa6e91bbc47fdd8|backend/src/server.js:2296|e704df78b9e51ed3|await markAccessRevoked(user.uid, 'DELETED');
 docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AccountDeletionAuth.kt:39-42|b9b636bc84a42b98|fun refusalOf(error: Throwable?): Refusal = when {
-docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AyerRepository.kt:3044|1953cb099bbcc8fc|return Result.failure(AyerError(R.string.err_account_delete_reauth))
+docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AyerRepository.kt:2890|1953cb099bbcc8fc|return Result.failure(AyerError(R.string.err_account_delete_reauth))
 docs/account-deletion.md|7115a7dcc6875404|AyerViewModel.kt:2302-2306|82457de7615239b9|if (fresh.isFailure) {
 docs/account-deletion.md|745359bbba865ef3|backend/src/contentPurge.js:136-145|31e4a98d2fe1e1af|// A row that keeps failing would otherwise retry for ever. At this many attempts it stops
 docs/account-deletion.md|745359bbba865ef3|backend/src/contentPurge.js:243-248|77908aee51e9b55d|if (summary.needsHuman > 0) {
@@ -40,7 +40,7 @@ docs/account-deletion.md|7fed6266b8df47c7|UserProfileScreen.kt:848-849|26f096f16
 docs/account-deletion.md|a3c516d40cf6860d|backend/src/server.js:667|76518c9d9bc2881b|const terminateAllUserRealtimeSessions = async ({ uid, activeLedger, reason = 'ACCOUNT_SUSPENDED', a
 docs/account-deletion.md|c84402b45598f387|backend/src/server.js:28|7e287ff9606d665c|import { deleteAccountScopedDocuments } from './accountDocuments.js';
 docs/account-deletion.md|d657be3f3a94c9a6|UserProfileSettingsCards.kt:543-553|c2fb3019e1e441e0|.testTag("btn_delete_account_action")
-docs/account-deletion.md|da6262d518c5b1df|AyerRepository.kt:3002|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
+docs/account-deletion.md|da6262d518c5b1df|AyerRepository.kt:2848|c5fa5acfb41b4bcf|suspend fun deleteAccountPermanently(): Result<Unit> {
 docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:2306-2310|a0796c91aadbc709|}
 docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:71|d888a2167ef59b9c|import com.example.data.repository.AyerRepository
 docs/account-deletion.md|da6262d518c5b1df|UserProfileScreen.kt:850|bad547ee1f663e28|reauthenticate = { AccountDeletionReauth.reauthenticate(context) }
@@ -53,7 +53,7 @@ docs/account-deletion.md|df5ecec4c90722b5|firebaseAdminBridge.js:680|0760c0f755a
 docs/account-deletion.md|ea1519525146515c|backend/src/server.js:27|128157b05479497e|import { deleteFriendsForDeletedUser } from './friendCleanup.js';
 docs/account-deletion.md|ebe441800520142b|backend/src/server.js:29|15bf92f5a95e4c36|import { anonymizeProfileForDeletedUser } from './profileAnonymize.js';
 docs/account-deletion.md|f136516e66d6c6cf|AccountDeletionAuth.kt:51-55|3845d83ae71ec93f|fun classify(serverReportsRecordGone: Boolean, refusal: Refusal): Step = when {
-docs/account-deletion.md|f136516e66d6c6cf|AyerRepository.kt:3045|0b7220d3b5408e18|AccountDeletionAuth.Step.LEFT_BEHIND ->
+docs/account-deletion.md|f136516e66d6c6cf|AyerRepository.kt:2891|0b7220d3b5408e18|AccountDeletionAuth.Step.LEFT_BEHIND ->
 docs/AGENT_REWARDS.md|009e138061849045|backend/src/ledger/postgresLedgerStore.js:1990|82260fd6b04e447f|VALUES ($1,$2,'PLATFORM_REWARD','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))
 docs/AGENT_REWARDS.md|1e1c39b7aeb5ebb9|backend/src/agentRewards.js:27|e25ddcb21d7264a8|export const AGENT_TRANSFER_OUT_ENTRY_TYPE = 'AGENT_TRANSFER_OUT';
 docs/AGENT_REWARDS.md|1e1c39b7aeb5ebb9|backend/src/ledger/postgresLedgerStore.js:2108|ca0d314c9409d5b3|VALUES ($1,$2,'AGENT_TRANSFER_OUT','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/100
