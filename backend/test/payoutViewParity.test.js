@@ -120,7 +120,7 @@ test('displayName is the account name at read time, not the one the row was writ
 });
 
 test('every Postgres read that maps a payout row carries display_name, and the joins are LEFT', () => {
-  const src = fs.readFileSync(new URL('../src/ledgerStore.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../src/ledger/postgresLedgerStore.js', import.meta.url), 'utf8');
   // The three SELECT * reads plus the resend replay: each now carries the name, or the response for
   // create, review, cancel and a resend would answer an empty displayName on Postgres only.
   assert.equal(src.includes("`SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid WHERE p.id = $1 FOR UPDATE OF p`"), true, 'review');

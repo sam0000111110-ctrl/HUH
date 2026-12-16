@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 // may measure the month window against a clock other than the one that stamped the rows.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const storeSource = readFileSync(path.join(here, '..', 'src', 'ledgerStore.js'), 'utf8');
+const postgresSource = readFileSync(path.join(here, '..', 'src', 'ledger', 'postgresLedgerStore.js'), 'utf8');
 
 // One entry per INSERT INTO ledger_entries, carrying the statement text (the template literal up to
 // its closing backtick) and the parameter array that follows it.
@@ -53,16 +54,20 @@ function ledgerInserts(source) {
   return found;
 }
 
-const inserts = ledgerInserts(storeSource);
+const memoryInserts = ledgerInserts(storeSource);
+const postgresInserts = ledgerInserts(postgresSource);
+const inserts = [...memoryInserts, ...postgresInserts];
 
 test('every ledger insert is found, so the checks below cannot pass on an empty list', () => {
   // The count is the guard: a new INSERT INTO ledger_entries makes this fail, which is the point -
   // the author has to stamp the row rather than inherit the database clock. Update the number only
   // after the new statement names created_at and passes this.now().
+  assert.equal(memoryInserts.length, 0, 'the Memory implementation has no SQL ledger_entries inserts');
+  assert.equal(postgresInserts.length, 37, 'the Postgres implementation owns all 37 INSERT INTO ledger_entries statements');
   assert.equal(
     inserts.length,
     37,
-    `expected 37 ledger inserts in src/ledgerStore.js, found ${inserts.length}; if a ledger insert was added, stamp it with created_at = this.now() and raise this count`
+    `expected 37 ledger inserts across ledgerStore.js (${memoryInserts.length} Memory) and postgresLedgerStore.js (${postgresInserts.length} Postgres), found ${inserts.length}; if an INSERT was added, stamp it with created_at = this.now() and raise the count`
   );
 });
 
@@ -102,10 +107,10 @@ test('the stamp argument is the highest parameter of each statement, so no index
 });
 
 test('the Postgres month window reads the store clock, not the database clock', () => {
-  const dbClockWindows = storeSource.match(/date_trunc\('month', NOW\(\)/g) || [];
-  assert.deepEqual(dbClockWindows, [], 'a month window in src/ledgerStore.js still measures against NOW()');
-  const storeClockWindows = storeSource.match(/date_trunc\('month', to_timestamp\(\$2::double precision\/1000\)/g) || [];
-  assert.equal(storeClockWindows.length, 2, 'the figures query should measure both halves of the month window on the store clock');
+  const dbClockWindows = [storeSource, postgresSource].flatMap((source) => source.match(/date_trunc\('month', NOW\(\)/g) || []);
+  assert.deepEqual(dbClockWindows, [], 'a month window in either store must not measure against NOW()');
+  const storeClockWindows = postgresSource.match(/date_trunc\('month', to_timestamp\(\$2::double precision\/1000\)/g) || [];
+  assert.equal(storeClockWindows.length, 2, 'the two Postgres figures-query windows must measure from the store clock');
 });
 
 test('the memory month window reads the store clock', () => {

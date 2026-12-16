@@ -38,7 +38,7 @@ test('the payout mapper distinguishes not-looked-up from known-live', () => {
 });
 
 test('the two payout reads that map every row for an admin carry the deleted state', () => {
-  const src = fs.readFileSync(new URL('../src/ledgerStore.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../src/ledger/postgresLedgerStore.js', import.meta.url), 'utf8');
   // A structural check, and it is only that: it pins that the agency dashboard's payouts list and
   // the admin overview both select u.deleted_at, because the mapper now says null when they do not.
   assert.equal(src.includes('SELECT p.*, u.deleted_at FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid\n          WHERE p.uid = $1'), true);

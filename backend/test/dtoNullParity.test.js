@@ -90,7 +90,11 @@ const NULL_PRODUCING = [
 const ALLOWED = new Map([
   [
     'ModerationSampleDto.actionTaken @ backend/src/ledgerStore.js',
-    'the literal null at :3016 is a newly created REPORT (reportType, reporterUid, priority) and the fallback at :3884 is the report mapper; the sample mapper at :6537 sends r.action_taken || \'NONE\''
+    'the null values at :5063 and :5344 are newly created REPORT records, not ModerationSampleDto responses; the Memory sample mapper is separate'
+  ],
+  [
+    'ModerationSampleDto.actionTaken @ backend/src/ledger/postgresLedgerStore.js',
+    'the fallback at :395 is the Postgres moderation-report mapper, not a sample response; the sample mapper at :5627 sends r.action_taken || \'NONE\''
   ],
   [
     'AuditLogItemDto.actorUid @ backend/src/server.js',
@@ -98,7 +102,15 @@ const ALLOWED = new Map([
   ],
   [
     'BackendUserDto.agencyName @ backend/src/ledgerStore.js',
-    'both sites (:985 memory, :4249 Postgres) are getAdminAccountSummary, whose DTO is AdminUserSummaryDto with a nullable agencyName; users.agency_name is TEXT NOT NULL DEFAULT \'\''
+    'the Memory fallback at :1002 is getAdminAccountSummary, whose DTO is AdminUserSummaryDto with nullable agencyName; users.agency_name is TEXT NOT NULL DEFAULT \'\''
+  ],
+  [
+    'BackendUserDto.agencyName @ backend/src/ledger/postgresLedgerStore.js',
+    'the fallback at :990 is Postgres getAdminAccountSummary, whose DTO is AdminUserSummaryDto with nullable agencyName; users.agency_name is TEXT NOT NULL DEFAULT \'\''
+  ],
+  [
+    'BackendUserDto.agencyName @ backend/src/ledger/sharedLedgerHelpers.js',
+    'the fallback at :21 is roleAuditSnapshot\'s before-state for an admin-role audit record, not a BackendUserDto response'
   ],
   [
     'BackendUserDto.agencyName @ backend/src/server.js',
@@ -126,11 +138,15 @@ const ALLOWED = new Map([
   ],
   [
     'ModerationReportDto.reason @ backend/src/ledgerStore.js',
-    'The same allowed reason field occurs in the report mappers at backend/src/ledgerStore.js:4233 and :10998 and the moved status-helper error details at backend/src/ledger/ledgerRules.js:513 and :519; the path-keyed allowlist is split only because code now lives at two paths, with the scan and predicate unchanged.'
+    'the Memory hit at :4152 is reviewHostApplication audit details, not a ModerationReportDto response'
+  ],
+  [
+    'ModerationReportDto.reason @ backend/src/ledger/postgresLedgerStore.js',
+    'the Postgres hit at :4354 is reviewHostApplication audit details, not a ModerationReportDto response'
   ],
   [
     'ModerationReportDto.reason @ backend/src/ledger/ledgerRules.js',
-    'The same allowed reason field occurs in the report mappers at backend/src/ledgerStore.js:4233 and :10998 and the moved status-helper error details at backend/src/ledger/ledgerRules.js:513 and :519; the path-keyed allowlist is split only because code now lives at two paths, with the scan and predicate unchanged.'
+    'the error details at :513 and :519 are not ModerationReportDto responses; host-application audit details at ledgerStore.js:4152 and postgresLedgerStore.js:4354 are separately allowlisted'
   ],
   [
     'ModerationReportDto.reason @ backend/src/server.js',

@@ -266,9 +266,9 @@
 3|3|docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (``), called at startu
 1|1|docs/DEPLOY_RUNBOOK.md|93c295d4b5b17411|| `LIVEKIT_API_KEY` | LiveKit key | Placeholder values rejected (``) |
 2|2|docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|**The app calls the route as of this release.** Before it, nothing under `app/` posted to `/api/auth/logout`: the sign-o
+4|4|docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|**The daily report allowance is advisory under concurrency, and so is the dedupe for every report type except one.** `co
 4|4|docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|- Chat-media moderation: `CHAT_MEDIA_MODERATION_ENABLED` (false). Turning it on needs a provider key or the process refu
 1|1|docs/DEPLOY_RUNBOOK.md|c186a9c0eba29bcd|| `LIVEKIT_API_SECRET` | LiveKit secret | Placeholder values rejected (``) |
-4|4|docs/DEPLOY_RUNBOOK.md|d2f07fc97119a724|**The daily report allowance is advisory under concurrency, and so is the dedupe for every report type except one.** `co
 1|1|docs/DEPLOY_RUNBOOK.md|f60238622dd56ee6|- An Ubuntu 24.04 LTS VPS, 2 vCPU and 4 GB is enough. One process only: rate limits, the match queue and live call state
 1|1|docs/DESIGN_SCALE_OUT.md|01cddbf3fb36c7e6|``), so a retry, a double timer or a second instance cannot bill the same minute
 1|1|docs/DESIGN_SCALE_OUT.md|1fcb36db83d180e9|serial loop on the main thread (``). At 1,000 calls that is ~250 charges in one burst
@@ -450,14 +450,14 @@
 1|1|docs/legal/data-safety-answer-sheet.md|b4be6b7be60f4287|2. **Does Google keep the message text sent for translation?** Yes, for 55 days, and this is settled by the code rather 
 4|4|docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|5. **Is the Firebase sign-in record erased on deletion?** **Yes, and the code does it now.** Deleting an account deletes
 1|1|docs/legal/evidence-notes.md|00417f5b0e83aa63|| Retention: 5 years money, 30 days deleted row, 12 months calls and stream rows, 180 days moderation | `` (`RETENTION_D
+2|2|docs/legal/evidence-notes.md|0386a8e8000415bb|| Under-18 submissions set an account lock reason and rejection status | `` (`underage_locked_reason` in the Postgres st
+2|2|docs/legal/evidence-notes.md|096d0e99c880bbe8|| Under-18 submission sets `underage_locked` on `users`, separate from the device-lock table's `device_hash` | `` (`unde
 6|6|docs/legal/evidence-notes.md|0ca4f774aca39c85|| The broadcaster is told and must agree first, and the answer is kept so it is asked once | `` (`hasAccepted`) and `` (
 5|5|docs/legal/evidence-notes.md|0de20fc5a44d9f31|| A banned account cannot spend | `` (`assertAccountActive`), reached through `` (`assertUserCanOperate`, the wallet pat
 1|1|docs/legal/evidence-notes.md|133d9f398fc33f30|| Backups up to 14 days | `` (`HUH_BACKUP_KEEP_DAYS:-14`) |
 1|1|docs/legal/evidence-notes.md|13625ea07c362694|| An unanswered invitation expires 14 days after it was sent | `` (`AGENCY_INVITE_TTL_DAYS = 14`) |
-2|2|docs/legal/evidence-notes.md|13f98e8fec205838|| Under-18 submissions set an account lock reason and rejection status | `` (`underage_locked_reason`), `` (`age_verific
 1|1|docs/legal/evidence-notes.md|1d0e94e0848a8545|| Which terms govern that retention | `` (`Firebase.ai(backend = GenerativeBackend.googleAI())` selects the Gemini Devel
 3|3|docs/legal/evidence-notes.md|24968ad7f1003bac|| Private messages, images, voice notes | `` (`privateChatId` builds the thread path the listener reads), `` (media path
-4|4|docs/legal/evidence-notes.md|29c21aa7d203931e|| Phone number is optional, stored on our server, cleared on deletion | `` (`phone_number`), `` (`/api/auth/sync` stores
 4|4|docs/legal/evidence-notes.md|2accd7cb86011b74|| Deletion: email and date of birth go too, and the SQL row blanks them | `` (`PROFILE_FIELDS_TO_REMOVE` holds the email
 2|2|docs/legal/evidence-notes.md|2b70277879a0f3ef|| One camera frame every 45 seconds while live | `` (`intervalMs = 45_000L`), `` (`POST /api/moderation/samples`) |
 1|1|docs/legal/evidence-notes.md|2c3fecbacf2bb03e|| The app does not back itself up | `` (`allowBackup="false"`) |
@@ -466,16 +466,12 @@
 2|2|docs/legal/evidence-notes.md|3ed5afbae9e48207|| Calls and streams are not recorded | no recording or egress code exists in `backend/src` (the only mention is the note
 1|1|docs/legal/evidence-notes.md|3f66b3b57e31d87c|| IP address for rate limiting and logs | `` (`getClientIp`), `deploy/Caddyfile:18` (access log) |
 2|2|docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|| Gifts are final; no reversal route exists | `` (`/api/wallet/gift` in the money-route list), `` (the handler); no reve
-3|3|docs/legal/evidence-notes.md|4532c7b379254fcd|| Under-18 submission is refused with `UNDERAGE_FORBIDDEN` and returns an `underageLocked` flag | `` (`submitAgeVerifica
 3|3|docs/legal/evidence-notes.md|4afc0afa90bead70|| Boost: 24 hours, one at a time | `` (`BOOST_PRICE_COINS`), `` (`BOOST_DURATION_MS`), `` (`BOOST_ALREADY_ACTIVE`) |
-2|2|docs/legal/evidence-notes.md|4e01df8b6b38480b|| Deleting either account immediately cancels its pending invitations and clears their stored contacts | `` (cancels pen
-8|8|docs/legal/evidence-notes.md|4fd85394f6a5dbe0|| The contact is erased 30 days after the invitation is decided, and a digest of it stays for 5 years - the money window
 1|1|docs/legal/evidence-notes.md|529b9a53febbcd8c|| No advertising SDK | `` (the whole dependency block) |
-5|5|docs/legal/evidence-notes.md|52e8dd56ed5ff4df|| An agency invitation stores the invitee's phone number or email and nothing else about them, and the inviter types it 
-2|2|docs/legal/evidence-notes.md|545c8f4736f1cec4|| Under-18 submission sets `underage_locked` on `users`, separate from the device-lock table's `device_hash` | `` (`unde
 5|5|docs/legal/evidence-notes.md|582df498ba3255dd|| Deletion: route and what it removes | `` (`DELETE /api/account`), `` (streams, calls, unlocks, messages and their medi
 4|3|docs/legal/evidence-notes.md|5972866b15422bd5|| 18+ app; date of birth collected and enforced | `` (`submitAgeVerification`, called by the POST /api/age-verification/
 2|2|docs/legal/evidence-notes.md|6710d552bedf7599|| The broadcaster is told before frames are sent | ``, `` |
+2|2|docs/legal/evidence-notes.md|679975743b840077|| Deleting either account immediately cancels its pending invitations and clears their stored contacts | `` (the Postgre
 2|2|docs/legal/evidence-notes.md|68f88b574fd55b36|| Which provider receives the frame | `` (`resolveModerationProvider`), `` (Google Cloud Vision endpoint), the Sightengi
 5|5|docs/legal/evidence-notes.md|695a8af83f54ab78|| Screenshots blocked on sensitive screens | `` (`FLAG_SECURE`), held by the four screens that need it: `` (`ScreenCaptu
 2|2|docs/legal/evidence-notes.md|6a5ec9e2314a9fae|| Users can block a person | `` (`POST /api/blocks`), `` (the blocks subcollection is the owner's and the administrator'
@@ -491,14 +487,13 @@
 1|1|docs/legal/evidence-notes.md|873c2271702ea597|| Prices come from the server; a changed paid-media price refuses the purchase | `` (`PRICE_CHANGED`), `backend/src/pric
 4|4|docs/legal/evidence-notes.md|89b86dac278b32c4|| Paid media withheld until paid, then copied to the buyer | `` (nobody reads `paid_media/` from a client), `` (`DELIVER
 3|3|docs/legal/evidence-notes.md|8a2454626a8aafdc|| Translation, on by default in match chats | `` (Gemini through Firebase AI Logic), `` (reads the setting), `` (`isEnab
+3|3|docs/legal/evidence-notes.md|8ae14e37400cd431|| Under-18 submission is refused with `UNDERAGE_FORBIDDEN` and returns an `underageLocked` flag | `` (`submitAgeVerifica
 1|1|docs/legal/evidence-notes.md|8d5c06ebdf0fb9b9|| HTTPS only | `` |
 4|4|docs/legal/evidence-notes.md|8df3f861a6ce86f3|| In-app path | `` (the delete action, with reauthentication), `` (button label), `` (confirmation and its label), `` |
 4|4|docs/legal/evidence-notes.md|8e39869d9ffc1274|| Videos: one frame every 45 seconds, notice accepted first | ``, ``, ``, `` (`live_moderation_disclosure`) |
-7|7|docs/legal/evidence-notes.md|8e5f03586b2a5bbe|| The invitation reaches the person only as an app notification, and only if they already hold that contact on a verifie
 13|9|docs/legal/evidence-notes.md|90aa0c8270ef659f|| Country and bio, and gender behind a flag. The gender control exists (`ProfileGenderField.kt`, rendered at `` only whe
 1|1|docs/legal/evidence-notes.md|92a41fda3f7a9b74|| Only the result of a check is kept, not the image | `` (`moderation_samples` has no image column) |
 2|2|docs/legal/evidence-notes.md|9393d0b3ad6d5593|| Users can report a person, a message, a stream or a call | `` (`POST /api/reports`), `` (a report is created by its re
-2|2|docs/legal/evidence-notes.md|97dd5ed1ca85f360|| Deletion: the account row is anonymised, not removed immediately | `` (`deleteUserAccount`), `` (the `users` update th
 1|1|docs/legal/evidence-notes.md|9a7d7f221159c9ca|| Coins are bought through Google Play and credited after Google confirms | `` (`/api/billing/verify-play-purchase`), `b
 2|2|docs/legal/evidence-notes.md|9b937c6b340885f9|| Crash reports, release builds only | ``, `` |
 4|4|docs/legal/evidence-notes.md|a26e9909846a0ee0|| Email and date of birth are not on the readable profile | `` (`profileHasNoNewPii`), `` (`isSafeUserSelfCreate` refuse
@@ -507,14 +502,19 @@
 2|2|docs/legal/evidence-notes.md|aae7d8b763afe6f7|| Hashed device id, free-coin limit, under-18 lock | `` (`underage_device_locks`), `` (`daily_device_claims`) |
 2|2|docs/legal/evidence-notes.md|af8601dd0e6caaf7|| Name, email, photo, account id from Google sign-in | `` (`photoUrl`, with the display name and the email, taken off th
 2|2|docs/legal/evidence-notes.md|b774e0a7471fd2aa|| Coin balance, purchases, ledger | `` (`ledger_entries`), `` (`iap_transactions`), `backend/src/playBillingVerifier.js`
+5|5|docs/legal/evidence-notes.md|ba10a5dd43870878|| An agency invitation stores the invitee's phone number or email and nothing else about them, and the inviter types it 
 3|3|docs/legal/evidence-notes.md|bcfe9955eb3fc162|| Deletion: the profile document is emptied, not removed | `` (`ANONYMIZED_DISPLAY_NAME`), `` (`PROFILE_FIELDS_TO_REMOVE
 3|3|docs/legal/evidence-notes.md|bda6987a5d3c2e89|| Paid media refund: 24 hours, one per 30 days, failed delivery refunded at once | ``, ``, `` |
 3|3|docs/legal/evidence-notes.md|c08aa6823c56d97d|| The stream can be ended automatically by the check | `` (`PROHIBITED_TEXT_SIGNALS`), `` (`shouldTerminateStream`), `` 
 1|1|docs/legal/evidence-notes.md|c8cdb7535f2a9936|| Call records | `` (`call_sessions`), `backend/src/callEngine.js` |
 18|15|docs/legal/evidence-notes.md|d36fd5228db005c0|| No automated check exists on private chat images | no chat image is scored today, and that is the owner's decision rat
 1|1|docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|| App-integrity token | `` (`firebase.appcheck.playintegrity`), `backend/src/appCheck.js` |
+7|7|docs/legal/evidence-notes.md|e02a6a7f1f387f7e|| The invitation reaches the person only as an app notification, and only if they already hold that contact on a verifie
 2|2|docs/legal/evidence-notes.md|e166c407e3ee618d|| Stream chat and gifts | `` (`streams` and the messages under them), `` (`gift_events`) |
 4|4|docs/legal/evidence-notes.md|e3e111b760c75e25|| No cash-out: withdrawals and agencies off | `` (`payoutsEnabled`) and `` (`agenciesEnabled`) default false, `` (`/api/
+4|4|docs/legal/evidence-notes.md|f14d811de90bdce1|| Phone number is optional, stored on our server, cleared on deletion | `` (`phone_number`), `` (`/api/auth/sync` stores
+2|2|docs/legal/evidence-notes.md|f1f75d94440f5b3c|| Deletion: the account row is anonymised, not removed immediately | `` (`deleteUserAccount`, the in-memory store), `` (
+8|8|docs/legal/evidence-notes.md|f80d723d17ff23ad|| The contact is erased 30 days after the invitation is decided, and a digest of it stays for 5 years - the money window
 2|2|docs/legal/evidence-notes.md|f8c3cd095fe479e8|| Retention job ships off | `` (`dryRun: true`), `` (`enabled: false`) |
 3|3|docs/legal/evidence-notes.md|fe3d99474cf3c95d|| Moderators act on reports | `` (`GET /api/admin/reports`, behind `assertAdminPermission(..., ADMIN_PERMISSIONS.REPORTS
 1|1|docs/legal/owner-facts-needed.md|2b33c9d1a372ee51|| ~~Which Gemini provider the Firebase project uses~~ | Settled by the code: `` selects the Gemini Developer API backend
