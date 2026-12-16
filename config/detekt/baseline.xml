@@ -71,9 +71,8 @@
     <ID>CyclomaticComplexMethod:WalletStoreScreen.kt$@Composable fun WalletStoreScreen( viewModel: AyerViewModel, balance: Int, transactions: List&lt;PointTransaction&gt;, modifier: Modifier = Modifier )</ID>
     <ID>EmptyFunctionBlock:AppCopyTextTest.kt$AppCopyTextTest.FakeCache${}</ID>
     <ID>EmptyFunctionBlock:PhaseBToGIntegrationTest.kt$PhaseBToGIntegrationTest.&lt;no name provided&gt;${}</ID>
-    <ID>FunctionOnlyReturningConstant:AyerRepository.kt$AyerRepository$suspend fun claimDailyMilestoneReward(): Boolean</ID>
+    <ID>FunctionOnlyReturningConstant:AyerRepositoryWallet.kt$internal suspend fun AyerRepository.claimDailyMilestoneRewardImpl(): Boolean</ID>
     <ID>InstanceOfCheckForException:AyerRepositoryAgencyPayout.kt$t is kotlinx.coroutines.CancellationException</ID>
-    <ID>LargeClass:AyerRepository.kt$AyerRepository</ID>
     <ID>LargeClass:AyerViewModel.kt$AyerViewModel : AndroidViewModel</ID>
     <ID>LargeClass:CallGovernanceManager.kt$CallGovernanceManager</ID>
     <ID>LargeClass:FirestoreChatService.kt$FirestoreChatService</ID>
@@ -197,7 +196,7 @@
     <ID>LongParameterList:AyerRepository.kt$( code: String, message: String, chargedStages: Int, chargedTotal: Int, priceCoins: Int, stagePrices: List&lt;Int&gt;? = null, nextStagePriceCoins: Int? = null, fallback: () -&gt; String )</ID>
     <ID>LongParameterList:AyerRepository.kt$AyerRepository$( displayName: String, country: String, /** Null when the user has no country code of their own: the request then carries none. */ countryCode: String?, userGender: String, bio: String, chatType: String, genderFilter: String, countryFilter: String )</ID>
     <ID>LongParameterList:AyerRepository.kt$AyerRepository$( gift: GiftItem, streamHost: String, recipientUid: String = "", streamId: String? = null, lineText: String? = null, giftEmoji: String? = null )</ID>
-    <ID>LongParameterList:AyerRepository.kt$AyerRepository$( internal val context: Context, internal val userDao: UserDao, internal val transactionDao: TransactionDao, internal val notificationDao: NotificationDao, internal val pendingWriteDao: PendingWriteDao? = null, internal val callDao: CallDao? = null, internal val platformApi: BackendPlatformApi? = buildOptionalPlatformApi(), private val friendsApi: FriendsApi? = buildOptionalFriendsApi(), /** * Where the bearer token on every authenticated call comes from. * * Production reads it from the signed-in Firebase session, and that session is a process-wide * static: a unit test has no way to sign one in, so the token was the one input no test could val bearer = getBearerHeader() * the call is still refused before it leaves the device. */ private val bearerTokenProvider: suspend () -&gt; String? = { firebaseIdToken() }, /** * The Firestore service every read and write in this class goes through. * * Built here by default, exactly as it always was, so every existing construction is unchanged. * It is a parameter for one reason: a unit test can hand in a subclass whose * [FirestoreChatService.syncUserOnSignIn] answers without a Firestore connection. Under * Robolectric the real call fails, so the document came back null and the branch that builds the * row from it never ran in any test in this repo. */ internal val firestoreChatService: FirestoreChatService = FirestoreChatService(context.applicationContext) )</ID>
+    <ID>LongParameterList:AyerRepository.kt$AyerRepository$( internal val context: Context, internal val userDao: UserDao, internal val transactionDao: TransactionDao, internal val notificationDao: NotificationDao, internal val pendingWriteDao: PendingWriteDao? = null, internal val callDao: CallDao? = null, internal val platformApi: BackendPlatformApi? = buildOptionalPlatformApi(), internal val friendsApi: FriendsApi? = buildOptionalFriendsApi(), /** * Where the bearer token on every authenticated call comes from. * * Production reads it from the signed-in Firebase session, and that session is a process-wide * static: a unit test has no way to sign one in, so the token was the one input no test could val bearer = getBearerHeader() * the call is still refused before it leaves the device. */ private val bearerTokenProvider: suspend () -&gt; String? = { firebaseIdToken() }, /** * The Firestore service every read and write in this class goes through. * * Built here by default, exactly as it always was, so every existing construction is unchanged. * It is a parameter for one reason: a unit test can hand in a subclass whose * [FirestoreChatService.syncUserOnSignIn] answers without a Firestore connection. Under * Robolectric the real call fails, so the document came back null and the branch that builds the * row from it never ran in any test in this repo. */ internal val firestoreChatService: FirestoreChatService = FirestoreChatService(context.applicationContext) )</ID>
     <ID>LongParameterList:AyerRepository.kt$AyerRepository$( name: String, bio: String, country: String, phoneNumber: String, avatarResId: Int = com.example.R.drawable.img_user_avatar, avatarCustomUri: String? = null, gender: String? )</ID>
     <ID>LongParameterList:AyerRepository.kt$AyerRepository$( streamId: String? = null, sampleType: String = "STREAM_FRAME", imageBase64: String? = null, imageUrl: String? = null, textContent: String = "", clientSignalHint: String? = null )</ID>
     <ID>LongParameterList:AyerRepository.kt$AyerRepository$( targetUid: String, isAgent: Boolean? = null, isHost: Boolean? = null, isAdmin: Boolean? = null, adminRole: String? = null, agentCommissionPercent: Int? = null, hostCommissionPercent: Int? = null, agencyName: String? = null )</ID>
@@ -205,6 +204,7 @@
     <ID>LongParameterList:AyerRepositoryAdmin.kt$( targetUid: String, isAgent: Boolean? = null, isHost: Boolean? = null, isAdmin: Boolean? = null, adminRole: String? = null, agentCommissionPercent: Int? = null, hostCommissionPercent: Int? = null, agencyName: String? = null )</ID>
     <ID>LongParameterList:AyerRepositoryAuthSession.kt$( name: String, bio: String, country: String, phoneNumber: String, avatarResId: Int = com.example.R.drawable.img_user_avatar, avatarCustomUri: String? = null, gender: String? )</ID>
     <ID>LongParameterList:AyerRepositoryAuthSession.kt$( uid: String, displayName: String, email: String, dobInput: String, acceptedTerms: Boolean, acceptedPrivacy: Boolean )</ID>
+    <ID>LongParameterList:AyerRepositoryGifts.kt$( gift: GiftItem, streamHost: String, recipientUid: String = "", streamId: String? = null, lineText: String? = null, giftEmoji: String? = null )</ID>
     <ID>LongParameterList:AyerRepositoryMatchChat.kt$( displayName: String, country: String, /** Null when the user has no country code of their own: the request then carries none. */ countryCode: String?, userGender: String, bio: String, chatType: String, genderFilter: String, countryFilter: String )</ID>
     <ID>LongParameterList:AyerRepositoryStreams.kt$( streamId: String? = null, sampleType: String = "STREAM_FRAME", imageBase64: String? = null, imageUrl: String? = null, textContent: String = "", clientSignalHint: String? = null )</ID>
     <ID>LongParameterList:AyerViewModel.kt$AyerViewModel$( name: String, bio: String, country: String, phoneNumber: String, avatarResId: Int = com.example.R.drawable.img_user_avatar, avatarCustomUri: String? = null, gender: String? )</ID>
@@ -298,25 +298,14 @@
     <ID>ReturnCount:AgePolicyUtils.kt$AgePolicyUtils$fun evaluateDob( dobInput: String, nowMillis: Long = System.currentTimeMillis() ): AgeCheckResult</ID>
     <ID>ReturnCount:AiTranslationService.kt$AiTranslationService$suspend fun translateText( text: String, targetLanguageName: String = "Arabic" ): Result&lt;String&gt;</ID>
     <ID>ReturnCount:AiTranslationService.kt$AiTranslationService.Companion$fun classifyTranslation( input: String, translated: String, detectedSourceLang: String, targetLanguageName: String ): TranslationOutcome</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$private suspend fun &lt;T : com.example.data.remote.FriendActionResult&gt; friendAction( call: suspend (FriendsApi, String) -&gt; retrofit2.Response&lt;T&gt; ): Result&lt;Unit&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun blockUser(blockedUid: String): Result&lt;Set&lt;String&gt;&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun claimDailyMissionReward(missionId: String): Boolean</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun claimDailyRewardResult(): Result&lt;Int&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchBadgeConfig(): Result&lt;List&lt;BadgeLevelDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchBoostStatus(): com.example.data.remote.BoostStatusDto?</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchCreatorLeaderboard(limit: Int = 20): com.example.data.remote.CreatorLeaderboardResponseDto?</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchGiftCatalog(): List&lt;GiftItem&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchGiftFeed(limit: Int = 20, catalog: List&lt;GiftItem&gt; = emptyList()): List&lt;GiftFeedRow&gt;?</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchMyBadgeStatus(): Result&lt;MyBadgeStatusDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchMyRank(): com.example.data.remote.RankDto?</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchPricing(): com.example.data.remote.ServerPricing?</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchPublicProfile(uid: String): com.example.data.remote.PublicProfileResponseDto?</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun purchaseProfileBoost(amountCoins: Int): Result&lt;Long&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun refreshWalletFromBackend(): Result&lt;Unit&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun sendGift( gift: GiftItem, streamHost: String, recipientUid: String = "", streamId: String? = null, lineText: String? = null, giftEmoji: String? = null ): GiftSendResult</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun unblockUser(blockedUid: String): Result&lt;Set&lt;String&gt;&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun verifyAndCreditPlayPurchase( productId: String, purchaseToken: String, orderId: String? ): Result&lt;PlayPurchaseCredit&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun verifyPlaySubscription( productId: String, purchaseToken: String, orderId: String? ): Result&lt;PlaySubscriptionGrant&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository.Companion$internal fun paidMediaNextCharge( totalPriceCoins: Int, stage: Int?, contract: PaidMediaStageContract? ): Int</ID>
     <ID>ReturnCount:AyerRepository.kt$internal suspend fun deliverModerationReport( escalate: suspend () -&gt; Boolean, persist: suspend () -&gt; Boolean, queueForReplay: suspend () -&gt; Unit, recordGap: suspend (String) -&gt; Unit ): ReportSubmissionOutcome</ID>
     <ID>ReturnCount:AyerRepositoryAdmin.kt$internal suspend fun AyerRepository.fetchAdminAgeVerificationsImpl(status: String = "PENDING_REVIEW"): Result&lt;List&lt;AdminAgeVerificationItemDto&gt;&gt;</ID>
@@ -350,6 +339,14 @@
     <ID>ReturnCount:AyerRepositoryAuthSession.kt$internal suspend fun AyerRepository.deleteAccountPermanentlyImpl(): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepositoryAuthSession.kt$internal suspend fun AyerRepository.notifyServerSignOutImpl(): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepositoryAuthSession.kt$internal suspend fun AyerRepository.submitAgeVerificationImpl( uid: String, displayName: String, email: String, dobInput: String, acceptedTerms: Boolean, acceptedPrivacy: Boolean ): Result&lt;AgePolicyUtils.AgeCheckResult&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryBilling.kt$internal suspend fun AyerRepository.verifyAndCreditPlayPurchaseImpl( productId: String, purchaseToken: String, orderId: String? ): Result&lt;PlayPurchaseCredit&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryBilling.kt$internal suspend fun AyerRepository.verifyPlaySubscriptionImpl( productId: String, purchaseToken: String, orderId: String? ): Result&lt;PlaySubscriptionGrant&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryFriends.kt$internal suspend fun AyerRepository.blockUserImpl(blockedUid: String): Result&lt;Set&lt;String&gt;&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryFriends.kt$internal suspend fun AyerRepository.unblockUserImpl(blockedUid: String): Result&lt;Set&lt;String&gt;&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryFriends.kt$private suspend fun &lt;T : com.example.data.remote.FriendActionResult&gt; AyerRepository.friendAction( call: suspend (FriendsApi, String) -&gt; retrofit2.Response&lt;T&gt; ): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryGifts.kt$internal suspend fun AyerRepository.fetchGiftCatalogImpl(): List&lt;GiftItem&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryGifts.kt$internal suspend fun AyerRepository.fetchGiftFeedImpl(limit: Int = 20, catalog: List&lt;GiftItem&gt; = emptyList()): List&lt;GiftFeedRow&gt;?</ID>
+    <ID>ReturnCount:AyerRepositoryGifts.kt$internal suspend fun AyerRepository.sendGiftImpl( gift: GiftItem, streamHost: String, recipientUid: String = "", streamId: String? = null, lineText: String? = null, giftEmoji: String? = null ): GiftSendResult</ID>
     <ID>ReturnCount:AyerRepositoryMatchChat.kt$internal suspend fun AyerRepository.joinMatchQueueImpl( displayName: String, country: String, /** Null when the user has no country code of their own: the request then carries none. */ countryCode: String?, userGender: String, bio: String, chatType: String, genderFilter: String, countryFilter: String ): Result&lt;MatchJoinPollResponseDto&gt;</ID>
     <ID>ReturnCount:AyerRepositoryMatchChat.kt$internal suspend fun AyerRepository.pollMatchQueueImpl(): Result&lt;MatchJoinPollResponseDto&gt;</ID>
     <ID>ReturnCount:AyerRepositoryMatchChat.kt$private suspend fun AyerRepository.notifyPartnerOfNewMessage( friendUid: String, message: com.example.data.model.PrivateChatMessage )</ID>
@@ -365,6 +362,9 @@
     <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.setStreamViewerBlockedImpl(streamId: String, viewerUid: String, blocked: Boolean): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.startLiveBroadcastImpl( title: String, category: String, hostName: String, /** Null when the host's profile carries no country; the request then carries none. */ hostCountry: String?, /** Null when the host's profile carries no country code. */ hostCountryCode: String? ): Result&lt;StreamSessionResponseDto&gt;</ID>
     <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.submitModerationSampleImpl( streamId: String? = null, sampleType: String = "STREAM_FRAME", imageBase64: String? = null, imageUrl: String? = null, textContent: String = "", clientSignalHint: String? = null ): Result&lt;SubmitModerationSampleResponseDto&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryWallet.kt$internal suspend fun AyerRepository.claimDailyMissionRewardImpl(missionId: String): Boolean</ID>
+    <ID>ReturnCount:AyerRepositoryWallet.kt$internal suspend fun AyerRepository.claimDailyRewardResultImpl(): Result&lt;Int&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryWallet.kt$internal suspend fun AyerRepository.purchaseProfileBoostImpl(amountCoins: Int): Result&lt;Long&gt;</ID>
     <ID>ReturnCount:AyerViewModel.kt$AyerViewModel$@androidx.annotation.VisibleForTesting internal suspend fun seedPaidMediaChargedFromServer()</ID>
     <ID>ReturnCount:AyerViewModel.kt$AyerViewModel$fun applyAsHost(agencyName: String, agentCode: String = "")</ID>
     <ID>ReturnCount:AyerViewModel.kt$AyerViewModel$fun sendStreamMessage(text: String)</ID>
@@ -436,6 +436,7 @@
     <ID>SwallowedException:AppUpdateGate.kt$e: ActivityNotFoundException</ID>
     <ID>SwallowedException:AyerInAppReviewManager.kt$AyerInAppReviewManager$e: Exception</ID>
     <ID>SwallowedException:AyerRepository.kt$AyerRepository$t: Throwable</ID>
+    <ID>SwallowedException:AyerRepositoryFriends.kt$t: Throwable</ID>
     <ID>SwallowedException:AyerRepositoryStreams.kt$t: Throwable</ID>
     <ID>SwallowedException:AyerViewModel.kt$AyerViewModel$e: Exception</ID>
     <ID>SwallowedException:AyerViewModel.kt$AyerViewModel$e: Throwable</ID>
@@ -469,7 +470,7 @@
     <ID>TooManyFunctions:Models.kt$AdminRoleScopes</ID>
     <ID>TooManyFunctions:PlayBillingManager.kt$PlayBillingManager : PurchasesUpdatedListener</ID>
     <ID>TooManyFunctions:UserDao.kt$UserDao</ID>
-    <ID>UnusedParameter:AyerRepository.kt$AyerRepository$streamHost: String</ID>
+    <ID>UnusedParameter:AyerRepositoryGifts.kt$streamHost: String</ID>
     <ID>UnusedParameter:AyerViewModel.kt$AyerViewModel$tags: List&lt;String&gt;</ID>
     <ID>UnusedParameter:FirestoreCallSignalingService.kt$FirestoreCallSignalingService$actorId: String</ID>
     <ID>UnusedParameter:FirestoreChatService.kt$FirestoreChatService$senderId: String</ID>
