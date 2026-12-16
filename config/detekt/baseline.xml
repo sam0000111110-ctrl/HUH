@@ -72,7 +72,7 @@
     <ID>EmptyFunctionBlock:AppCopyTextTest.kt$AppCopyTextTest.FakeCache${}</ID>
     <ID>EmptyFunctionBlock:PhaseBToGIntegrationTest.kt$PhaseBToGIntegrationTest.&lt;no name provided&gt;${}</ID>
     <ID>FunctionOnlyReturningConstant:AyerRepository.kt$AyerRepository$suspend fun claimDailyMilestoneReward(): Boolean</ID>
-    <ID>InstanceOfCheckForException:AyerRepository.kt$AyerRepository$t is kotlinx.coroutines.CancellationException</ID>
+    <ID>InstanceOfCheckForException:AyerRepositoryAgencyPayout.kt$t is kotlinx.coroutines.CancellationException</ID>
     <ID>LargeClass:AyerRepository.kt$AyerRepository</ID>
     <ID>LargeClass:AyerViewModel.kt$AyerViewModel : AndroidViewModel</ID>
     <ID>LargeClass:CallGovernanceManager.kt$CallGovernanceManager</ID>
@@ -298,9 +298,7 @@
     <ID>ReturnCount:AiTranslationService.kt$AiTranslationService.Companion$fun classifyTranslation( input: String, translated: String, detectedSourceLang: String, targetLanguageName: String ): TranslationOutcome</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$private suspend fun &lt;T : com.example.data.remote.FriendActionResult&gt; friendAction( call: suspend (FriendsApi, String) -&gt; retrofit2.Response&lt;T&gt; ): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$private suspend fun notifyPartnerOfNewMessage( friendUid: String, message: com.example.data.model.PrivateChatMessage )</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun applyForHost(agencyName: String, agentCode: String = ""): Result&lt;String?&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun blockUser(blockedUid: String): Result&lt;Set&lt;String&gt;&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun cancelPayoutRequest(requestId: String): Result&lt;PayoutRequestDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun claimDailyMissionReward(missionId: String): Boolean</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun claimDailyRewardResult(): Result&lt;Int&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminAgeVerifications(status: String = "PENDING_REVIEW"): Result&lt;List&lt;AdminAgeVerificationItemDto&gt;&gt;</ID>
@@ -308,7 +306,6 @@
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminBadgeUsers(phoneOnly: Boolean = true): Result&lt;List&lt;BadgeUserDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminHostApplications(status: String = "PENDING"): Result&lt;List&lt;BackendUserDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminLiveHosts(limit: Int = 50): Result&lt;List&lt;AdminLiveHostDto&gt;&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminPayouts(status: String? = null): Result&lt;List&lt;PayoutRequestDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminPermissionCatalog(): Result&lt;com.example.data.remote.AdminPermissionCatalogDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminReports(status: String = "PENDING_REVIEW"): Result&lt;List&lt;ModerationReportDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminUserPermissions(targetUid: String): Result&lt;com.example.data.remote.AdminUserPermissionsDto&gt;</ID>
@@ -328,16 +325,12 @@
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun joinMatchQueue( displayName: String, country: String, /** Null when the user has no country code of their own: the request then carries none. */ countryCode: String?, userGender: String, bio: String, chatType: String, genderFilter: String, countryFilter: String ): Result&lt;MatchJoinPollResponseDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun pollMatchQueue(): Result&lt;MatchJoinPollResponseDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun purchaseProfileBoost(amountCoins: Int): Result&lt;Long&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun refreshAgencyDashboard(): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun refreshWalletFromBackend(): Result&lt;Unit&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun requestBankPayout( amountCoins: Int, payoutMethod: String ): Result&lt;PayoutRequestDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun resolveAdminReport(reportId: String, status: String, actionTaken: String): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun reviewAdminAgeVerification(targetUid: String, decision: String, reason: String? = null): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun reviewAdminHostApplication( targetUid: String, decision: String, hostCommissionPercent: Int? = null, reason: String? = null ): Result&lt;BackendUserDto&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun reviewAdminPayout(requestId: String, decision: String, note: String? = null, paymentReference: String? = null): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun sendGift( gift: GiftItem, streamHost: String, recipientUid: String = "", streamId: String? = null, lineText: String? = null, giftEmoji: String? = null ): GiftSendResult</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun setAdminUserPermissions( targetUid: String, permissions: List&lt;String&gt;, approvedBy: String? = null ): Result&lt;com.example.data.remote.AdminUserPermissionsDto&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun setSubAgentCommission(subAgentUid: String, commissionPercent: Int): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun unblockUser(blockedUid: String): Result&lt;Set&lt;String&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun updateBadgeLevelsAdmin(levels: List&lt;BadgeLevelDto&gt;): Result&lt;List&lt;BadgeLevelDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun updateEconomyConfigAdmin( hostCommissionPercent: Int? = null, agentCommissionPercent: Int? = null ): Result&lt;EconomyConfigDto&gt;</ID>
@@ -348,6 +341,13 @@
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun verifyPlaySubscription( productId: String, purchaseToken: String, orderId: String? ): Result&lt;PlaySubscriptionGrant&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository.Companion$internal fun paidMediaNextCharge( totalPriceCoins: Int, stage: Int?, contract: PaidMediaStageContract? ): Int</ID>
     <ID>ReturnCount:AyerRepository.kt$internal suspend fun deliverModerationReport( escalate: suspend () -&gt; Boolean, persist: suspend () -&gt; Boolean, queueForReplay: suspend () -&gt; Unit, recordGap: suspend (String) -&gt; Unit ): ReportSubmissionOutcome</ID>
+    <ID>ReturnCount:AyerRepositoryAgencyPayout.kt$internal suspend fun AyerRepository.applyForHostImpl(agencyName: String, agentCode: String = ""): Result&lt;String?&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryAgencyPayout.kt$internal suspend fun AyerRepository.cancelPayoutRequestImpl(requestId: String): Result&lt;PayoutRequestDto&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryAgencyPayout.kt$internal suspend fun AyerRepository.fetchAdminPayoutsImpl(status: String? = null): Result&lt;List&lt;PayoutRequestDto&gt;&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryAgencyPayout.kt$internal suspend fun AyerRepository.refreshAgencyDashboardImpl(): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryAgencyPayout.kt$internal suspend fun AyerRepository.requestBankPayoutImpl( amountCoins: Int, payoutMethod: String ): Result&lt;PayoutRequestDto&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryAgencyPayout.kt$internal suspend fun AyerRepository.reviewAdminPayoutImpl(requestId: String, decision: String, note: String? = null, paymentReference: String? = null): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryAgencyPayout.kt$internal suspend fun AyerRepository.setSubAgentCommissionImpl(subAgentUid: String, commissionPercent: Int): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepositoryAuthSession.kt$internal suspend fun AyerRepository.deleteAccountPermanentlyImpl(): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepositoryAuthSession.kt$internal suspend fun AyerRepository.notifyServerSignOutImpl(): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepositoryAuthSession.kt$internal suspend fun AyerRepository.submitAgeVerificationImpl( uid: String, displayName: String, email: String, dobInput: String, acceptedTerms: Boolean, acceptedPrivacy: Boolean ): Result&lt;AgePolicyUtils.AgeCheckResult&gt;</ID>
@@ -449,6 +449,7 @@
     <ID>ThrowingExceptionsWithoutMessageOrCause:AyerViewModel.kt$AyerViewModel$IllegalStateException()</ID>
     <ID>TooManyFunctions:AyerNotificationManager.kt$AyerNotificationManager</ID>
     <ID>TooManyFunctions:AyerRepository.kt$AyerRepository</ID>
+    <ID>TooManyFunctions:AyerRepositoryAgencyPayout.kt$com.example.data.repository.AyerRepositoryAgencyPayout.kt</ID>
     <ID>TooManyFunctions:AyerRepositoryAuthSession.kt$com.example.data.repository.AyerRepositoryAuthSession.kt</ID>
     <ID>TooManyFunctions:AyerRepositoryStreams.kt$com.example.data.repository.AyerRepositoryStreams.kt</ID>
     <ID>TooManyFunctions:AyerViewModel.kt$AyerViewModel : AndroidViewModel</ID>
@@ -496,6 +497,7 @@
     <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** * True when the rows above are a page of the account's ledger rather than all of it (P6-01). * * The wallet summary sends at most [WALLET_LEDGER_LIMIT] entries, and the table is replaced with * exactly those on every refresh, so on a long-lived account the two aggregates above cover the * last page only. The screen has to say so instead of printing them as lifetime figures. */ internal val _historyWindowTruncated = MutableStateFlow(false)</ID>
     <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** * What the wallet says about the agent program, as the server published it on the last read. * * Null means the server build predates the program, or the program is off; either way there is * nothing to show and nothing to offer. It is never derived on the client. */ internal val _agentRewards = MutableStateFlow&lt;com.example.data.remote.AgentRewardsDto?&gt;(null)</ID>
     <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** The offers addressed to this account's verified contact: the invitee's own list. */ internal val _myAgencyInvites = MutableStateFlow&lt;List&lt;AgencyInviteDto&gt;&gt;(emptyList())</ID>
+    <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** The offers this account has sent, which is the primary's pending-invite list. */ internal val _agencyInvites = MutableStateFlow&lt;List&lt;AgencyInviteDto&gt;&gt;(emptyList())</ID>
     <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _blockedUserIds = MutableStateFlow&lt;Set&lt;String&gt;&gt;(emptySet())</ID>
     <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _dailyMissions = MutableStateFlow(defaultDailyMissions)</ID>
     <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _engagementState = MutableStateFlow(UserEngagementState())</ID>
