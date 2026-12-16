@@ -94,10 +94,14 @@ if ! docker run --rm \
       echo "ERROR: AAB signature verification cannot run: jarsigner not found for /out/app-release.aab." >&2
       exit 1
     fi
-    if ! "$JARSIGNER" -verify /out/app-release.aab; then
+    AAB_OUT="$("$JARSIGNER" -verify /out/app-release.aab 2>&1)" || {
       echo "ERROR: AAB signature verification failed with jarsigner: /out/app-release.aab." >&2
       exit 1
-    fi
+    }
+    printf '%s\n' "$AAB_OUT" | grep -q 'jar verified' || {
+      echo "ERROR: AAB signature verification did not confirm a signed bundle: /out/app-release.aab." >&2
+      exit 1
+    }
   '; then
   echo "ERROR: signature verification failed. See the artifact and verifier reported above; outputs in $OUT are not verified signed release builds." >&2
   prune_new_dangling "$DANGLING_BEFORE"
