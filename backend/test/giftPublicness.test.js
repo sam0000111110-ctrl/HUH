@@ -100,7 +100,7 @@ test('the profile counts and lists only public gifts, in Postgres', { skip: skip
 // above an entry cannot hide it, and a duplicate of an allowed line in another scope is a count of two.
 //
 // Both writes are here because the two stores do not write the column the same way. The memory writer
-// names it (`isPublic: Boolean(isPublic)`), and the Postgres INSERT at ledgerStore.js:9521 lists nine
+// names it (`isPublic: Boolean(isPublic)`), and the Postgres INSERT at postgresLedgerStore.js:3436 lists nine
 // columns and does not name this one at all, so every gift that store writes takes the column's default
 // from migration 008 - TRUE today. That default is load-bearing on the store that ships, which is why
 // flipping it is its own head and not a comment in this one.
@@ -141,7 +141,7 @@ const EXPECTED_SPELLINGS = [
   // Postgres INSERT names the column in its list and passes the same TRUE.
   { path: 'backend/src/ledgerStore.js', text: 'isPublic: true', count: 1 },
   {
-    path: 'backend/src/ledgerStore.js',
+    path: 'backend/src/ledger/postgresLedgerStore.js',
     text: '`INSERT INTO gift_events (id, sender_uid, sender_name, recipient_uid, recipient_name, gift_id, gift_name, coins_cost, stream_id, is_public)',
     count: 1
   }

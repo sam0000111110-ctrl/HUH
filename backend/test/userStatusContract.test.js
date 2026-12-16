@@ -1,4 +1,4 @@
-// The contract that makes six `|| 'ACTIVE'` fallbacks in ledgerStore.js unreachable, and the only
+// The contract that makes six `|| 'ACTIVE'` fallbacks across the ledger store modules unreachable, and the only
 // guard in the suite that can fail on it.
 //
 // The fallbacks are real code, not dead: read a user row with no status and getAdminAccountSummary
@@ -69,7 +69,7 @@ function assertStatusContract(contract) {
   assert.equal(
     contract.isNullable,
     'NO',
-    'users.status must be NOT NULL. Six readers in ledgerStore.js answer "ACTIVE" for a user row ' +
+    'users.status must be NOT NULL. Six readers across ledgerStore.js and ledger/postgresLedgerStore.js answer "ACTIVE" for a user row ' +
       'with no status - the admin identity line, the claims backfill, the public profile and the ' +
       'Postgres twins - and a nullable column turns every one of them into a fail-open. Restore it ' +
       'with a new migration; do not relax this case.'

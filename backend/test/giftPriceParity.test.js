@@ -14,6 +14,7 @@ import { giftPriceForUser, DEFAULT_GIFT_CATALOG, GIFT_LIMITS } from '../src/gift
 // written a second time.
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ledgerSource = fs.readFileSync(path.join(repo, 'backend/src/ledgerStore.js'), 'utf8');
+const postgresSource = fs.readFileSync(path.join(repo, 'backend/src/ledger/postgresLedgerStore.js'), 'utf8');
 
 const SENDER = 'gift_sender';
 const RECIPIENT = 'gift_recipient';
@@ -109,13 +110,17 @@ test('a discount change moves both numbers together', async () => {
 
 test('the arithmetic is written once: both send paths price through giftPriceForUser', () => {
   // If someone inlines the discount again, the two numbers can drift and nothing else notices.
+  const sources = [ledgerSource, postgresSource];
   assert.equal(
-    /Math\.floor\(\(listCost \* /.test(ledgerSource),
+    sources.some((source) => /Math\.floor\(\(listCost \* /.test(source)),
     false,
-    'the discount arithmetic belongs to giftPriceForUser, not to a send path'
+    'the discount arithmetic belongs to giftPriceForUser, not to either store send path'
   );
-  const calls = ledgerSource.match(/giftPriceForUser\(/g) || [];
-  assert.equal(calls.length, 4, 'two send paths and two catalog paths, all through the one function');
+  const memoryCalls = ledgerSource.match(/giftPriceForUser\(/g) || [];
+  const postgresCalls = postgresSource.match(/giftPriceForUser\(/g) || [];
+  assert.equal(memoryCalls.length, 2, 'the Memory send and catalog paths both call the shared price helper');
+  assert.equal(postgresCalls.length, 2, 'the Postgres send and catalog paths both call the shared price helper');
+  assert.equal(memoryCalls.length + postgresCalls.length, 4, 'two send paths and two catalog paths across both stores');
 });
 
 test('the route publishes the per-user price and stays public', async () => {

@@ -65,7 +65,7 @@ test('the postgres helper writes the ledger row before it moves the balance', ()
   // decides whether the key was already used has to come first, and a conflict has to return
   // before the balance update. Reading the order is weaker than running it, and the postgres
   // suite is where the behaviour itself is exercised.
-  const source = readFileSync(new URL('../src/ledgerStore.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../src/ledger/postgresLedgerStore.js', import.meta.url), 'utf8');
   const start = source.indexOf('async _creditPlatformRevenueTx(');
   assert.ok(start > 0, 'the helper exists');
   const body = source.slice(start, source.indexOf('async _recordActivityTx(', start));

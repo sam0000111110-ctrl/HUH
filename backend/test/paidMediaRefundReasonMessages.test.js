@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PAID_MEDIA_REFUND_MESSAGES } from '../src/paidMediaRefund.js';
 
-const src = fs.readFileSync(new URL('../src/ledgerStore.js', import.meta.url), 'utf8');
+const memorySrc = fs.readFileSync(new URL('../src/ledgerStore.js', import.meta.url), 'utf8');
+const postgresSrc = fs.readFileSync(new URL('../src/ledger/postgresLedgerStore.js', import.meta.url), 'utf8');
 
-function body(startMarker, endMarker) {
+function body(src, startMarker, endMarker) {
   const a = src.indexOf(startMarker);
   assert.ok(a >= 0, 'start marker found: ' + startMarker);
   const b = src.indexOf(endMarker, a + startMarker.length);
@@ -18,9 +19,9 @@ function body(startMarker, endMarker) {
 test('every reason the one-buyer refund can return has a buyer-facing sentence, in both stores', () => {
   // The path is two functions per store - the target arithmetic, then the money - so the scan runs
   // from the first to the next purchase read, which covers both.
-  const memory = body('  _refundOneBuyerSync({', '  _paidMediaPurchaseSync({ buyerUid, messageId, sellerUid = null }) {');
+  const memory = body(memorySrc, '  _refundOneBuyerSync({', '  _paidMediaPurchaseSync({ buyerUid, messageId, sellerUid = null }) {');
   const eligibility = fs.readFileSync(new URL('../src/paidMediaRefund.js', import.meta.url), 'utf8');
-  const postgres = body('  async _refundOneBuyerTx(c, {', '  async _paidMediaPurchaseTx(c, { buyerUid, messageId, sellerUid = null }) {');
+  const postgres = body(postgresSrc, '  async _refundOneBuyerTx(c, {', '  async _paidMediaPurchaseTx(c, { buyerUid, messageId, sellerUid = null }) {');
   const reasons = new Set();
   for (const text of [memory, postgres]) {
     for (const m of text.matchAll(/ok:\s*false,\s*reason:\s*'([A-Z_]+)'/g)) reasons.add(m[1]);

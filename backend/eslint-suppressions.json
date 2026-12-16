@@ -24,9 +24,14 @@
       "count": 3
     }
   },
+  "src/ledger/postgresLedgerStore.js": {
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
   "src/ledgerStore.js": {
     "no-unused-vars": {
-      "count": 10
+      "count": 3
     }
   },
   "src/moderationService.js": {
