@@ -181,13 +181,13 @@ internal suspend fun deliverModerationReport(
 }
 
 open class AyerRepository(
-    private val context: Context,
-    private val userDao: UserDao,
+    internal val context: Context,
+    internal val userDao: UserDao,
     private val transactionDao: TransactionDao,
     private val notificationDao: NotificationDao,
     private val pendingWriteDao: PendingWriteDao? = null,
     private val callDao: CallDao? = null,
-    private val platformApi: BackendPlatformApi? = buildOptionalPlatformApi(),
+    internal val platformApi: BackendPlatformApi? = buildOptionalPlatformApi(),
     private val friendsApi: FriendsApi? = buildOptionalFriendsApi(),
     /**
      * Where the bearer token on every authenticated call comes from.
@@ -207,7 +207,7 @@ open class AyerRepository(
      * Robolectric the real call fails, so the document came back null and the branch that builds the
      * row from it never ran in any test in this repo.
      */
-    private val firestoreChatService: FirestoreChatService =
+    internal val firestoreChatService: FirestoreChatService =
         FirestoreChatService(context.applicationContext)
 ) {
     companion object {
@@ -399,7 +399,7 @@ open class AyerRepository(
     private val _engagementState = MutableStateFlow(UserEngagementState())
     val engagementState = _engagementState.asStateFlow()
 
-    private val _featureFlags = MutableStateFlow(FeatureFlagsDto())
+    internal val _featureFlags = MutableStateFlow(FeatureFlagsDto())
     val featureFlags = _featureFlags.asStateFlow()
 
     /**
@@ -569,7 +569,7 @@ open class AyerRepository(
     val flaggedStreamIds = firestoreChatService.flaggedStreamIds
     val submittedReports = firestoreChatService.submittedReports
 
-    private suspend fun getBearerHeader(): String? =
+    internal suspend fun getBearerHeader(): String? =
         bearerTokenProvider()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
 
     private suspend fun handleSecurityErrorResponse(
@@ -621,7 +621,7 @@ open class AyerRepository(
     private val _agentRewards = MutableStateFlow<com.example.data.remote.AgentRewardsDto?>(null)
     val agentRewards: StateFlow<com.example.data.remote.AgentRewardsDto?> = _agentRewards.asStateFlow()
 
-    private suspend fun applyAuthoritativeSummary(
+    internal suspend fun applyAuthoritativeSummary(
         backendUser: BackendUserDto? = null,
         wallet: BackendWalletDto,
         ledgerEntries: List<BackendLedgerEntryDto>? = null
@@ -1859,7 +1859,7 @@ open class AyerRepository(
      */
     /** The buyer's paid-media reveal progress for one message, 0..1, or null if none. */
     suspend fun paidMediaUnlockProgress(friendId: String, messageId: String): Float? =
-        firestoreChatService.paidMediaUnlockProgress(friendId, messageId)
+        paidMediaUnlockProgressImpl(friendId, messageId)
 
     /**
      * H33. The numbers the server actually charged, taken from the unlock response instead of being
@@ -1927,74 +1927,8 @@ open class AyerRepository(
         val chargedStages: Int = 0
     )
 
-    suspend fun unlockPaidMedia(friendId: String, messageId: String, stage: Int? = null, expectedPriceCoins: Int? = null): Result<PaidMediaStageContract> {
-        if (!_featureFlags.value.paidMediaEnabled) {
-            return Result.failure(AyerError(R.string.err_paid_content_paused))
-        }
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_paid_content_requires_server))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول أولاً."))
-        val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: userDao.getUserProfileSync()?.uid.orEmpty()
-        if (myUid.isBlank() || friendId.isBlank()) {
-            return Result.failure(AyerError(R.string.err_conversation_id_missing))
-        }
-        val chatId = firestoreChatService.privateChatId(myUid, friendId)
-        return try {
-            val res = api.unlockPaidMedia(
-                bearer,
-                UnlockPaidMediaRequestDto(chatId = chatId, messageId = messageId, stage = stage, expectedPriceCoins = expectedPriceCoins)
-            )
-            val body = res.body()
-            if (res.isSuccessful && body != null) {
-                _featureFlags.value = body.featureFlags
-                applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
-                Result.success(
-                    PaidMediaStageContract(
-                        stagePrices = body.stagePrices,
-                        nextStagePriceCoins = body.nextStagePriceCoins,
-                        deliveredStage = body.deliveredStage,
-                        duplicate = body.duplicate,
-                        chargedStages = body.chargedStages
-                    )
-                )
-            } else {
-                // The server charges before it delivers, so a refused unlock can still have moved
-                // coins. The body is read once here: `extractErrorInfo` would consume it, and the
-                // numbers it may carry are the difference between "nothing was charged" and
-                // "you paid and the picture did not arrive".
-                val raw = runCatching { res.errorBody()?.string().orEmpty() }.getOrDefault("")
-                val body = runCatching { JSONObject(raw) }.getOrNull()
-                val code = body?.optString("error").orEmpty()
-                val message = body?.optString("message").orEmpty()
-                    .ifBlank { context.getString(R.string.err_paid_content_payment_failed) }
-                val chargedStages = body?.optInt("chargedStages", 0) ?: 0
-                val chargedTotal = body?.optInt("chargedTotal", 0) ?: 0
-                // The seller can raise the price after this bubble drew the old one. The refusal
-                // carries the price the server will charge; without it the buyer retries a number
-                // that no longer exists and is refused for ever.
-                val newPriceCoins = body?.optInt("priceCoins", 0) ?: 0
-                // The refusal publishes the same schedule a success does; without it the price on
-                // screen stays stale after a refusal.
-                val stagePrices = body?.optJSONArray("stagePrices")?.let { arr ->
-                    (0 until arr.length()).map { arr.optInt(it, 0) }
-                }
-                val nextStagePriceCoins = body?.optInt("nextStagePriceCoins", 0)?.takeIf { it > 0 }
-                Result.failure(
-                    paidMediaUnlockFailure(
-                        code = code,
-                        message = message,
-                        chargedStages = chargedStages,
-                        chargedTotal = chargedTotal,
-                        priceCoins = newPriceCoins,
-                        stagePrices = stagePrices,
-                        nextStagePriceCoins = nextStagePriceCoins,
-                        fallback = { context.getString(R.string.err_paid_content_payment_failed) }
-                    )
-                )
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun unlockPaidMedia(friendId: String, messageId: String, stage: Int? = null, expectedPriceCoins: Int? = null): Result<PaidMediaStageContract> =
+        unlockPaidMediaImpl(friendId, messageId, stage, expectedPriceCoins)
 
     /**
      * Asks the server for the buyer's coins back on a paid message. The sentence that comes back
@@ -2022,57 +1956,8 @@ open class AyerRepository(
         val refundedCoins: Int? = null
     )
 
-    suspend fun requestPaidMediaRefund(friendId: String, messageId: String): Result<PaidMediaRefundOutcome> {
-        if (!_featureFlags.value.paidMediaEnabled) {
-            return Result.failure(AyerError(R.string.err_paid_content_paused))
-        }
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_paid_content_requires_server))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول أولاً."))
-        val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: userDao.getUserProfileSync()?.uid.orEmpty()
-        if (myUid.isBlank() || friendId.isBlank()) {
-            return Result.failure(AyerError(R.string.err_conversation_id_missing))
-        }
-        val chatId = firestoreChatService.privateChatId(myUid, friendId)
-        return try {
-            val res = api.requestPaidMediaRefund(
-                bearer,
-                PaidMediaRefundRequestDto(chatId = chatId, messageId = messageId)
-            )
-            val body = res.body()
-            val sentence = body?.message?.takeIf { it.isNotBlank() }
-            // Success is the server's status, not the presence of a sentence: a 200 with a blank
-            // message used to become "refund request failed" for a buyer whose refund had paid out.
-            val status = body?.status?.takeIf { it.isNotBlank() }
-            if (res.isSuccessful && body != null && status != null) {
-                Result.success(
-                    PaidMediaRefundOutcome(
-                        status = status,
-                        message = sentence ?: when (status.uppercase()) {
-                            "REFUNDED" -> context.getString(R.string.vm_refund_done_fallback)
-                            "PENDING" -> context.getString(R.string.vm_refund_review_fallback)
-                            else -> context.getString(R.string.vm_refund_received_fallback)
-                        },
-                        requestId = body.requestId?.takeIf { it.isNotBlank() },
-                        revocationComplete = body.revocation?.complete,
-                        revocationRevoked = body.revocation?.revoked,
-                        revocationError = body.revocation?.error?.takeIf { it.isNotBlank() },
-                        refundedCoins = body.refundedCoins
-                    )
-                )
-            } else {
-                // A 409 refusal carries the sentence in the error body, not the response body.
-                Result.failure(
-                    IllegalStateException(
-                        sentence ?: BackendPlatformApi.extractErrorMessage(res) {
-                            context.getString(R.string.vm_refund_request_failed)
-                        }
-                    )
-                )
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun requestPaidMediaRefund(friendId: String, messageId: String): Result<PaidMediaRefundOutcome> =
+        requestPaidMediaRefundImpl(friendId, messageId)
 
     /**
      * One paid-media purchase the server holds a charge for, and whether it still owes the buyer.
@@ -2097,47 +1982,8 @@ open class AyerRepository(
      * nothing and decides nothing: the refund is still `requestPaidMediaRefund`, and the server
      * still owns whether it pays.
      */
-    suspend fun paidMediaChargedPurchases(): Result<List<PaidMediaChargedPurchase>> {
-        if (!_featureFlags.value.paidMediaEnabled) {
-            return Result.failure(AyerError(R.string.err_paid_content_paused))
-        }
-        val api = platformApi ?: return Result.failure(AyerError(R.string.err_paid_content_requires_server))
-        val bearer = getBearerHeader() ?: return Result.failure(IllegalStateException("مطلوب تسجيل الدخول أولاً."))
-        return try {
-            val res = api.getPaidMediaRecovery(bearer)
-            val body = res.body()
-            if (res.isSuccessful && body != null) {
-                Result.success(
-                    body.purchases.orEmpty().mapNotNull { row ->
-                        val chatId = row.chatId?.trim().orEmpty()
-                        val messageId = row.messageId?.trim().orEmpty()
-                        // A row that names nothing is not a purchase: it cannot be shown, and
-                        // guessing what it meant would put an action on the wrong message.
-                        if (chatId.isBlank() || messageId.isBlank()) {
-                            null
-                        } else {
-                            PaidMediaChargedPurchase(
-                                chatId = chatId,
-                                messageId = messageId,
-                                undeliveredCoins = row.undeliveredCoins ?: 0,
-                                refunded = row.refunded == true
-                            )
-                        }
-                    }
-                )
-            } else {
-                Result.failure(
-                    IllegalStateException(
-                        BackendPlatformApi.extractErrorMessage(res) {
-                            context.getString(R.string.vm_refund_request_failed)
-                        }
-                    )
-                )
-            }
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
+    suspend fun paidMediaChargedPurchases(): Result<List<PaidMediaChargedPurchase>> =
+        paidMediaChargedPurchasesImpl()
 
     suspend fun refreshAgencyDashboard(): Result<Unit> {
         if (!_featureFlags.value.agenciesEnabled) {
