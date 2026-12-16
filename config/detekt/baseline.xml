@@ -204,6 +204,7 @@
     <ID>LongParameterList:AyerRepository.kt$AyerRepository$( uid: String, displayName: String, email: String, dobInput: String, acceptedTerms: Boolean, acceptedPrivacy: Boolean )</ID>
     <ID>LongParameterList:AyerRepositoryAuthSession.kt$( name: String, bio: String, country: String, phoneNumber: String, avatarResId: Int = com.example.R.drawable.img_user_avatar, avatarCustomUri: String? = null, gender: String? )</ID>
     <ID>LongParameterList:AyerRepositoryAuthSession.kt$( uid: String, displayName: String, email: String, dobInput: String, acceptedTerms: Boolean, acceptedPrivacy: Boolean )</ID>
+    <ID>LongParameterList:AyerRepositoryStreams.kt$( streamId: String? = null, sampleType: String = "STREAM_FRAME", imageBase64: String? = null, imageUrl: String? = null, textContent: String = "", clientSignalHint: String? = null )</ID>
     <ID>LongParameterList:AyerViewModel.kt$AyerViewModel$( name: String, bio: String, country: String, phoneNumber: String, avatarResId: Int = com.example.R.drawable.img_user_avatar, avatarCustomUri: String? = null, gender: String? )</ID>
     <ID>LongParameterList:AyerViewModel.kt$AyerViewModel$( streamId: String, streamTitle: String, hostName: String, reason: String, details: String = "", onResult: (ReportSubmissionOutcome) -&gt; Unit = {} )</ID>
     <ID>LongParameterList:AyerViewModel.kt$AyerViewModel$(targetUserId: String, targetUserName: String, reason: String, details: String, chatId: String? = null, messageId: String? = null)</ID>
@@ -302,13 +303,11 @@
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun cancelPayoutRequest(requestId: String): Result&lt;PayoutRequestDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun claimDailyMissionReward(missionId: String): Boolean</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun claimDailyRewardResult(): Result&lt;Int&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun emergencyStopLiveStream(streamId: String, reason: String = ""): Result&lt;EmergencyStopStreamResponseDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminAgeVerifications(status: String = "PENDING_REVIEW"): Result&lt;List&lt;AdminAgeVerificationItemDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminAuditLogs(limit: Int = 100): Result&lt;List&lt;AuditLogItemDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminBadgeUsers(phoneOnly: Boolean = true): Result&lt;List&lt;BadgeUserDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminHostApplications(status: String = "PENDING"): Result&lt;List&lt;BackendUserDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminLiveHosts(limit: Int = 50): Result&lt;List&lt;AdminLiveHostDto&gt;&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminModerationSamples(status: String = "QUEUE"): Result&lt;List&lt;ModerationSampleDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminPayouts(status: String? = null): Result&lt;List&lt;PayoutRequestDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminPermissionCatalog(): Result&lt;com.example.data.remote.AdminPermissionCatalogDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchAdminReports(status: String = "PENDING_REVIEW"): Result&lt;List&lt;ModerationReportDto&gt;&gt;</ID>
@@ -321,31 +320,24 @@
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchGiftCatalog(): List&lt;GiftItem&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchGiftCatalogAdmin(): Result&lt;List&lt;com.example.data.remote.AdminGiftDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchGiftFeed(limit: Int = 20, catalog: List&lt;GiftItem&gt; = emptyList()): List&lt;GiftFeedRow&gt;?</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchLiveStreams(category: String? = null): Result&lt;List&lt;LiveStreamRoom&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchMyBadgeStatus(): Result&lt;MyBadgeStatusDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchMyRank(): com.example.data.remote.RankDto?</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchPricing(): com.example.data.remote.ServerPricing?</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun fetchPublicProfile(uid: String): com.example.data.remote.PublicProfileResponseDto?</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun getAdminUser(targetUid: String): Result&lt;AdminUserSummaryDto?&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun joinLiveBroadcast(streamId: String): Result&lt;StreamSessionResponseDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun joinMatchQueue( displayName: String, country: String, /** Null when the user has no country code of their own: the request then carries none. */ countryCode: String?, userGender: String, bio: String, chatType: String, genderFilter: String, countryFilter: String ): Result&lt;MatchJoinPollResponseDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun pollMatchQueue(): Result&lt;MatchJoinPollResponseDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun purchaseProfileBoost(amountCoins: Int): Result&lt;Long&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun refreshAgencyDashboard(): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun refreshWalletFromBackend(): Result&lt;Unit&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun rejoinLiveBroadcast(streamId: String): StreamRejoinResult</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun requestBankPayout( amountCoins: Int, payoutMethod: String ): Result&lt;PayoutRequestDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun resolveAdminReport(reportId: String, status: String, actionTaken: String): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun reviewAdminAgeVerification(targetUid: String, decision: String, reason: String? = null): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun reviewAdminHostApplication( targetUid: String, decision: String, hostCommissionPercent: Int? = null, reason: String? = null ): Result&lt;BackendUserDto&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun reviewAdminModerationSample( sampleId: String, decision: String, note: String? = null ): Result&lt;ModerationSampleDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun reviewAdminPayout(requestId: String, decision: String, note: String? = null, paymentReference: String? = null): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun sendGift( gift: GiftItem, streamHost: String, recipientUid: String = "", streamId: String? = null, lineText: String? = null, giftEmoji: String? = null ): GiftSendResult</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun setAdminUserPermissions( targetUid: String, permissions: List&lt;String&gt;, approvedBy: String? = null ): Result&lt;com.example.data.remote.AdminUserPermissionsDto&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun setStreamViewerBlocked(streamId: String, viewerUid: String, blocked: Boolean): Result&lt;Unit&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun setSubAgentCommission(subAgentUid: String, commissionPercent: Int): Result&lt;Unit&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun startLiveBroadcast( title: String, category: String, hostName: String, /** Null when the host's profile carries no country; the request then carries none. */ hostCountry: String?, /** Null when the host's profile carries no country code. */ hostCountryCode: String? ): Result&lt;StreamSessionResponseDto&gt;</ID>
-    <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun submitModerationSample( streamId: String? = null, sampleType: String = "STREAM_FRAME", imageBase64: String? = null, imageUrl: String? = null, textContent: String = "", clientSignalHint: String? = null ): Result&lt;SubmitModerationSampleResponseDto&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun unblockUser(blockedUid: String): Result&lt;Set&lt;String&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun updateBadgeLevelsAdmin(levels: List&lt;BadgeLevelDto&gt;): Result&lt;List&lt;BadgeLevelDto&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepository.kt$AyerRepository$suspend fun updateEconomyConfigAdmin( hostCommissionPercent: Int? = null, agentCommissionPercent: Int? = null ): Result&lt;EconomyConfigDto&gt;</ID>
@@ -362,6 +354,15 @@
     <ID>ReturnCount:AyerRepositoryPaidMedia.kt$internal suspend fun AyerRepository.paidMediaChargedPurchasesImpl(): Result&lt;List&lt;PaidMediaChargedPurchase&gt;&gt;</ID>
     <ID>ReturnCount:AyerRepositoryPaidMedia.kt$internal suspend fun AyerRepository.requestPaidMediaRefundImpl(friendId: String, messageId: String): Result&lt;PaidMediaRefundOutcome&gt;</ID>
     <ID>ReturnCount:AyerRepositoryPaidMedia.kt$internal suspend fun AyerRepository.unlockPaidMediaImpl(friendId: String, messageId: String, stage: Int?, expectedPriceCoins: Int?): Result&lt;PaidMediaStageContract&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.emergencyStopLiveStreamImpl(streamId: String, reason: String = ""): Result&lt;EmergencyStopStreamResponseDto&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.fetchAdminModerationSamplesImpl(status: String = "QUEUE"): Result&lt;List&lt;ModerationSampleDto&gt;&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.fetchLiveStreamsImpl(category: String? = null): Result&lt;List&lt;LiveStreamRoom&gt;&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.joinLiveBroadcastImpl(streamId: String): Result&lt;StreamSessionResponseDto&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.rejoinLiveBroadcastImpl(streamId: String): StreamRejoinResult</ID>
+    <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.reviewAdminModerationSampleImpl( sampleId: String, decision: String, note: String? = null ): Result&lt;ModerationSampleDto&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.setStreamViewerBlockedImpl(streamId: String, viewerUid: String, blocked: Boolean): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.startLiveBroadcastImpl( title: String, category: String, hostName: String, /** Null when the host's profile carries no country; the request then carries none. */ hostCountry: String?, /** Null when the host's profile carries no country code. */ hostCountryCode: String? ): Result&lt;StreamSessionResponseDto&gt;</ID>
+    <ID>ReturnCount:AyerRepositoryStreams.kt$internal suspend fun AyerRepository.submitModerationSampleImpl( streamId: String? = null, sampleType: String = "STREAM_FRAME", imageBase64: String? = null, imageUrl: String? = null, textContent: String = "", clientSignalHint: String? = null ): Result&lt;SubmitModerationSampleResponseDto&gt;</ID>
     <ID>ReturnCount:AyerViewModel.kt$AyerViewModel$@androidx.annotation.VisibleForTesting internal suspend fun seedPaidMediaChargedFromServer()</ID>
     <ID>ReturnCount:AyerViewModel.kt$AyerViewModel$fun applyAsHost(agencyName: String, agentCode: String = "")</ID>
     <ID>ReturnCount:AyerViewModel.kt$AyerViewModel$fun sendStreamMessage(text: String)</ID>
@@ -433,6 +434,7 @@
     <ID>SwallowedException:AppUpdateGate.kt$e: ActivityNotFoundException</ID>
     <ID>SwallowedException:AyerInAppReviewManager.kt$AyerInAppReviewManager$e: Exception</ID>
     <ID>SwallowedException:AyerRepository.kt$AyerRepository$t: Throwable</ID>
+    <ID>SwallowedException:AyerRepositoryStreams.kt$t: Throwable</ID>
     <ID>SwallowedException:AyerViewModel.kt$AyerViewModel$e: Exception</ID>
     <ID>SwallowedException:AyerViewModel.kt$AyerViewModel$e: Throwable</ID>
     <ID>SwallowedException:CallNetworkWatcher.kt$CallNetworkWatcher$t: Throwable</ID>
@@ -448,6 +450,7 @@
     <ID>TooManyFunctions:AyerNotificationManager.kt$AyerNotificationManager</ID>
     <ID>TooManyFunctions:AyerRepository.kt$AyerRepository</ID>
     <ID>TooManyFunctions:AyerRepositoryAuthSession.kt$com.example.data.repository.AyerRepositoryAuthSession.kt</ID>
+    <ID>TooManyFunctions:AyerRepositoryStreams.kt$com.example.data.repository.AyerRepositoryStreams.kt</ID>
     <ID>TooManyFunctions:AyerViewModel.kt$AyerViewModel : AndroidViewModel</ID>
     <ID>TooManyFunctions:AyerViewModelAdmin.kt$com.example.ui.AyerViewModelAdmin.kt</ID>
     <ID>TooManyFunctions:BackendPlatformApi.kt$BackendPlatformApi</ID>
