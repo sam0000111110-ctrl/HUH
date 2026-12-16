@@ -37,8 +37,9 @@ naming:
   # it has to, because the implementation moved to another file - a correct name became illegal and
   # bought a baseline entry. This allows the underscore on a variable name and relaxes nothing else:
   # the rest of the pattern is still lowerCamelCase, and private properties keep their own pattern.
-  # What it no longer catches: a local variable or a parameter named _foo is now legal too, because
-  # the rule has no property-only pattern to narrow this to.
+  # What it no longer catches: a local variable named _foo is now legal too, because the rule has no
+  # property-only pattern to narrow this to. Parameters are not affected either way: they belong to
+  # FunctionParameterNaming, which this does not touch.
   VariableNaming:
     variablePattern: '_?[a-z][A-Za-z0-9]*'
 
