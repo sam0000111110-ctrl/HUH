@@ -31,6 +31,16 @@ naming:
   # @Composable in the app. Ordinary functions keep the default pattern.
   FunctionNaming:
     ignoreAnnotated: ['Composable']
+  # This repository's convention is that a leading underscore marks a backing property for a
+  # StateFlow: _x private, x the public read-only view. Detekt's default allows that underscore only
+  # on private properties, so every time a domain slice widened a backing flow to internal - which
+  # it has to, because the implementation moved to another file - a correct name became illegal and
+  # bought a baseline entry. This allows the underscore on a variable name and relaxes nothing else:
+  # the rest of the pattern is still lowerCamelCase, and private properties keep their own pattern.
+  # What it no longer catches: a local variable or a parameter named _foo is now legal too, because
+  # the rule has no property-only pattern to narrow this to.
+  VariableNaming:
+    variablePattern: '_?[a-z][A-Za-z0-9]*'
 
 complexity:
   # Compose screens legitimately run longer than 60 lines once their state handling and

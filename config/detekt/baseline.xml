@@ -495,42 +495,6 @@
     <ID>UseCheckOrError:CallReconnectControllerTest.kt$CallReconnectControllerTest$throw IllegalStateException("no token")</ID>
     <ID>UseCheckOrError:SignOutRevocationTest.kt$SignOutRevocationTest$throw IllegalStateException("offline")</ID>
     <ID>UseCheckOrError:SignOutSequenceTest.kt$SignOutSequenceTest.&lt;no name provided&gt;$throw IllegalStateException("the database refused the delete")</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** * How much of each balance is free to use or to withdraw, from the same wallet response as the * balances themselves. Not Room columns: they are figures the next wallet response overwrites, * the same trade [reservedPayoutCoins] makes, and a display figure does not earn a schema * migration. Zero is also what the app shows before the first wallet response, and the server * sends zero until it starts writing them. */ internal val _freeCoinsRemaining = MutableStateFlow(0)</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** * The account's VIP membership as the server reports it. Null until the first wallet * refresh, which is why the store treats null as "not a member" rather than guessing. */ internal val _subscriptionStatus = MutableStateFlow&lt;SubscriptionStatusDto?&gt;(null)</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** * The amount the server has reserved for a payout, taken from the same wallet response that * sets the balance. Deliberately not a column on the profile entity: it is a display figure the * next refresh overwrites, and a Room migration to store that is not worth the risk. Zero means * nothing is reserved, which is also what the app shows before the first wallet response. */ internal val _reservedPayoutCoins = MutableStateFlow(0)</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** * The part of the earnings that cannot be withdrawn: each bucket minus the part of it the * server says is withdrawable, added together. Computed here rather than on the screen so the * figure and the balance above it come from one wallet response and cannot disagree, and * clamped at zero so a response that says more is withdrawable than earned shows nothing * rather than a negative line. */ internal val _nonWithdrawableEarningsCoins = MutableStateFlow(0)</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** * True when the rows above are a page of the account's ledger rather than all of it (P6-01). * * The wallet summary sends at most [WALLET_LEDGER_LIMIT] entries, and the table is replaced with * exactly those on every refresh, so on a long-lived account the two aggregates above cover the * last page only. The screen has to say so instead of printing them as lifetime figures. */ internal val _historyWindowTruncated = MutableStateFlow(false)</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** * What the wallet says about the agent program, as the server published it on the last read. * * Null means the server build predates the program, or the program is off; either way there is * nothing to show and nothing to offer. It is never derived on the client. */ internal val _agentRewards = MutableStateFlow&lt;com.example.data.remote.AgentRewardsDto?&gt;(null)</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** The offers addressed to this account's verified contact: the invitee's own list. */ internal val _myAgencyInvites = MutableStateFlow&lt;List&lt;AgencyInviteDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$/** The offers this account has sent, which is the primary's pending-invite list. */ internal val _agencyInvites = MutableStateFlow&lt;List&lt;AgencyInviteDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _blockedUserIds = MutableStateFlow&lt;Set&lt;String&gt;&gt;(emptySet())</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _dailyMissions = MutableStateFlow(defaultDailyMissions)</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _engagementState = MutableStateFlow(UserEngagementState())</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _featureFlags = MutableStateFlow(FeatureFlagsDto())</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _hostEarningsWithdrawableCoins = MutableStateFlow(0)</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _myPayouts = MutableStateFlow&lt;List&lt;PayoutRequestDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _profileShareUrl = MutableStateFlow&lt;String?&gt;(null)</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _subAgents = MutableStateFlow&lt;List&lt;SubAgentItem&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _subAgentsEarningsWithdrawableCoins = MutableStateFlow(0)</ID>
-    <ID>VariableNaming:AyerRepository.kt$AyerRepository$internal val _syncNotice = MutableStateFlow&lt;String?&gt;(null)</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$// Active in-app heads-up notification alert for influencers internal val _activeInAppNotification = MutableStateFlow&lt;AppNotification?&gt;(null)</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$// Alert &amp; Snackbar state internal val _uiNotice = MutableStateFlow&lt;String?&gt;(null)</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$// Live Stream State internal val _rawLiveStreams = MutableStateFlow&lt;List&lt;LiveStreamRoom&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _adminAgeVerifications = MutableStateFlow&lt;List&lt;com.example.data.remote.AdminAgeVerificationItemDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _adminAuditLogs = MutableStateFlow&lt;List&lt;com.example.data.remote.AuditLogItemDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _adminBadgeLevels = MutableStateFlow&lt;List&lt;com.example.data.remote.BadgeLevelDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _adminBadgeUsers = MutableStateFlow&lt;List&lt;com.example.data.remote.BadgeUserDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _adminEconomyConfig = MutableStateFlow(com.example.data.remote.EconomyConfigDto())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _adminGifts = MutableStateFlow&lt;List&lt;com.example.data.remote.AdminGiftDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _adminHostApplications = MutableStateFlow&lt;List&lt;com.example.data.remote.BackendUserDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _adminModerationSamples = MutableStateFlow&lt;List&lt;com.example.data.remote.ModerationSampleDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _adminPayouts = MutableStateFlow&lt;List&lt;com.example.data.remote.PayoutRequestDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _adminReports = MutableStateFlow&lt;List&lt;com.example.data.remote.ModerationReportDto&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _ageVerificationError = MutableStateFlow&lt;String?&gt;(null)</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _isSubmittingAgeVerification = MutableStateFlow(false)</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _myBadgeStatus = MutableStateFlow&lt;com.example.data.remote.MyBadgeStatusDto?&gt;(null)</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _streamMessages = MutableStateFlow&lt;List&lt;StreamMessage&gt;&gt;(emptyList())</ID>
-    <ID>VariableNaming:AyerViewModel.kt$AyerViewModel$internal val _streamRestrictedKeywords = MutableStateFlow&lt;Set&lt;String&gt;&gt;(emptySet())</ID>
     <ID>WildcardImport:CallScreenTest.kt$import androidx.compose.ui.test.*</ID>
     <ID>WildcardImport:ExampleUnitTest.kt$import org.junit.Assert.*</ID>
     <ID>WildcardImport:LiveStreamLayoutTest.kt$import androidx.compose.ui.test.*</ID>

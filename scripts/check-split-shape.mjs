@@ -25,6 +25,13 @@
 //   * the scan is `AyerRepository*` in one directory, so a domain file elsewhere is not read;
 //   * it is a text check, not a type check. The Kotlin compiler remains the only gate that can say
 //     the split is correct.
+//   * a class declared inside a function body is collected as if it were a class member, so a
+//     domain file that happens to name it would be asked for an import that cannot exist;
+//   * a nested type named after a common implicitly-imported name - Result, Unit, Pair - would be
+//     demanded as an import in every domain file that uses the standard type of the same name.
+// The last two are accepted rather than fixed: both fail closed, rejecting valid code loudly
+// instead of letting broken code through, and a check that stops the build on a mistake someone can
+// see is better than one that waves a real defect past.
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
