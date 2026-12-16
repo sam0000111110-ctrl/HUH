@@ -29,7 +29,7 @@ The reward has a reason code, not an amount owed; the transfer has a recipient, 
 
 ## The shape as built
 
-- **One flag, off by default.** `AGENT_REWARDS_ENABLED` (`backend/src/server.js:189`) turns the
+- **One flag, off by default.** `AGENT_REWARDS_ENABLED` (`backend/src/server.js:185`) turns the
   program on. Off is today's behaviour: the routes answer `503 FEATURE_DISABLED` before reading a
   body, the store refuses the same way (so a future caller cannot route around the flag), and no
   payload carries a badge or an `agentRewards` block. Nothing here is visible to a user until Sam
@@ -67,7 +67,7 @@ The reward has a reason code, not an amount owed; the transfer has a recipient, 
   (`backend/src/authMiddleware.js:71`) is a money permission and super-admin only through the matrix:
   minting coins for an account is a stronger power than reviewing a withdrawal, so a finance operator
   who approves payouts does not thereby create coins. The reward route
-  (`backend/src/server.js:3727`) needs it and the flag. It is the only route that does: the
+  (`backend/src/routes/adminRoutes.js:181`) needs it and the flag. It is the only route that does: the
   per-agent payout route it also guarded is gone, and the permission stays because removing it would
   hand the mint to every finance operator.
 - **The key is the retry.** Every issuance and every transfer takes an idempotency key; the same key

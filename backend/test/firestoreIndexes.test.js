@@ -38,11 +38,21 @@ function constantMap(texts, pattern) {
 }
 
 function backendSources() {
-  const dir = join(repo, 'backend', 'src');
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.js'))
-    .sort()
-    .map((file) => ({ file: `backend/src/${file}`, text: readFileSync(join(dir, file), 'utf8') }));
+  // Every `.js` under backend/src, subdirectories included. It used to read the top level only, which
+  // was complete until the admin routes moved into `src/routes/adminRoutes.js`: a `collectionId:` in a
+  // subdirectory was then not audited at all, and the guard's own count could not tell that apart from
+  // "nothing to see". Recursing is what keeps the closed-list rule below honest, because an exception
+  // can only be stale if the site it names was seen.
+  const out = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.js')) out.push({ file: path.slice(repo.length + 1), text: readFileSync(path, 'utf8') });
+    }
+  };
+  walk(join(repo, 'backend', 'src'));
+  return out;
 }
 
 /** The argument-list ranges of every `querySubcollectionPaths(...)` call in one file. */
@@ -153,9 +163,9 @@ function backendCollectionGroupQueries(sources = backendSources()) {
  */
 const COLLECTION_ID_EXCEPTIONS = [
   {
-    where: 'backend/src/server.js',
+    where: 'backend/src/routes/adminRoutes.js',
     line: "collectionId: 'content_purge_queue',",
-    why: 'listDocuments over the purge queue with a field mask and no fieldPath: a listing of one small operator collection, served by the automatic indexes'
+    why: 'listDocuments over the purge queue with a field mask and no fieldPath: a listing of one small operator collection, served by the automatic indexes. It was server.js:3935 before the admin routes moved out of server.js'
   },
   {
     where: 'backend/src/contentRetention.js',

@@ -14,6 +14,26 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { MemoryLedgerStore, createLedgerStore } from '../src/ledgerStore.js';
 
+// The admin routes moved out of `server.js` into `src/routes/adminRoutes.js`, and a reader pinned to
+// one hardcoded path broke on the move - the second refactor in a row to break one of these. The
+// reader takes every file an admin route can be registered in and insists the marker is in exactly
+// one of them, so a route left behind in the old file fails here instead of passing as a hit on the
+// first file that happens to contain the string.
+const ROUTE_SOURCES = [
+  new globalThis.URL('../src/server.js', import.meta.url),
+  new globalThis.URL('../src/routes/adminRoutes.js', import.meta.url)
+].map((url) => ({ file: url.pathname.split('/src/')[1], text: fs.readFileSync(url, 'utf8') }));
+
+function routeSource(marker) {
+  const found = ROUTE_SOURCES.filter((source) => source.text.includes(marker));
+  assert.equal(
+    found.length,
+    1,
+    `the route must be registered in exactly one file: ${marker} (found in ${found.map((source) => source.file).join(', ') || 'none'})`
+  );
+  return found[0].text.slice(found[0].text.indexOf(marker));
+}
+
 const URL = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL ? false : 'no Postgres configured (set AUDIT_PG_URL)';
 
@@ -75,8 +95,7 @@ test('memory: the automated paths keep the system actor', async () => {
 test('the admin route passes the operator, and the automated callers pass nothing', async () => {
   // The store can name the operator and the route can still forget to tell it who that is - that is
   // exactly how the row came to name the buyer. This half reads the route.
-  const source = fs.readFileSync(new globalThis.URL('../src/server.js', import.meta.url), 'utf8');
-  const block = source.slice(source.indexOf("pathname === '/api/admin/billing/process-voided-purchase'"));
+  const block = routeSource("pathname === '/api/admin/billing/process-voided-purchase'");
   const route = block.slice(0, block.indexOf('return sendJson'));
   assert.ok(route.includes('actorUid: user.uid'), 'the admin route must pass the operator uid');
   assert.ok(route.includes('ADMIN_VOIDED_PURCHASE'), 'and write a warn line, so the trail has a second witness');
