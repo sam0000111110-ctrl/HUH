@@ -17,6 +17,26 @@ import fs from 'node:fs';
 import { MemoryLedgerStore, createLedgerStore } from '../src/ledgerStore.js';
 import { AuthoritativeCallEngine } from '../src/callEngine.js';
 
+// The admin routes moved out of `server.js` into `src/routes/adminRoutes.js`, and a reader pinned to
+// one hardcoded path broke on the move - the second refactor in a row to break one of these. The
+// reader takes every file an admin route can be registered in and insists the marker is in exactly
+// one of them, so a route left behind in the old file fails here instead of passing as a hit on the
+// first file that happens to contain the string.
+const ROUTE_SOURCES = [
+  new globalThis.URL('../src/server.js', import.meta.url),
+  new globalThis.URL('../src/routes/adminRoutes.js', import.meta.url)
+].map((url) => ({ file: url.pathname.split('/src/')[1], text: fs.readFileSync(url, 'utf8') }));
+
+function routeSource(marker) {
+  const found = ROUTE_SOURCES.filter((source) => source.text.includes(marker));
+  assert.equal(
+    found.length,
+    1,
+    `the route must be registered in exactly one file: ${marker} (found in ${found.map((source) => source.file).join(', ') || 'none'})`
+  );
+  return found[0].text.slice(found[0].text.indexOf(marker));
+}
+
 const URL = process.env.AUDIT_PG_URL || process.env.DATABASE_URL || '';
 const skip = URL ? false : 'no Postgres configured (set AUDIT_PG_URL)';
 const env = { ...process.env, DATABASE_URL: URL, BANK_ENCRYPTION_KEY: 'call-config-key' };
@@ -71,8 +91,7 @@ test('memory: a real edit to a list is still recorded, with both values', async 
 });
 
 test('the route that changes the config calls the audit writer with the operator', async () => {
-  const source = fs.readFileSync(new globalThis.URL('../src/server.js', import.meta.url), 'utf8');
-  const block = source.slice(source.indexOf("pathname === '/api/admin/calls/config'"));
+  const block = routeSource("pathname === '/api/admin/calls/config'");
   const put = block.slice(block.indexOf("method === 'PUT'"));
   const body = put.slice(0, put.indexOf('return sendJson'));
   // The call, not the route block: the block also carries an actorUid on the warn line below, so an

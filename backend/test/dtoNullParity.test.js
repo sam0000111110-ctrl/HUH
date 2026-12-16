@@ -105,8 +105,8 @@ const ALLOWED = new Map([
     'the fallback at :395 is the Postgres moderation-report mapper, not a sample response; the sample mapper at :5627 sends r.action_taken || \'NONE\''
   ],
   [
-    'AuditLogItemDto.actorUid @ backend/src/server.js',
-    'the fallback at :2241 builds the audit-log QUERY FILTER from searchParams, not a response item'
+    'AuditLogItemDto.actorUid @ backend/src/routes/adminRoutes.js',
+    'the fallback at :547 builds the audit-log QUERY FILTER from searchParams, not a response item; this is the line that was server.js:2241 before the admin routes moved out of server.js'
   ],
   [
     'BackendUserDto.agencyName @ backend/src/ledgerStore.js',
@@ -158,7 +158,11 @@ const ALLOWED = new Map([
   ],
   [
     'ModerationReportDto.reason @ backend/src/server.js',
-    'the fallbacks (:1910, :1915, :1959, :2002, :2218) are request/result fields on admin actions, not the report payload'
+    'the fallback at :3469 is the `reason` of a call-end request body (POST /api/calls/:id/end), not the report payload; the three that used to sit beside it are now in routes/adminRoutes.js'
+  ],
+  [
+    'ModerationReportDto.reason @ backend/src/routes/adminRoutes.js',
+    'the fallbacks at :110, :166 and :349 are request and audit fields on admin actions (reviewAgeVerification, the coin-transfer switch, host-application review), not the report payload; they were server.js:3656, :3712 and :3895 before the admin routes moved out of server.js'
   ],
   [
     'ModerationReportDto.reason @ backend/src/playReconciliation.js',

@@ -11,7 +11,7 @@ Original status: design, not implemented. Target load, from Sam: 1,000 concurren
 
 Today the backend can only run as one instance, and it says so itself at boot: with `REDIS_URL` set
 it warns that this build has no Redis client and that rate limits, the match queue and call state
-stay per process (`server.js:5180`). This document says exactly what has to leave the process, what
+stay per process (`server.js:4129`). This document says exactly what has to leave the process, what
 happens when the shared store is unavailable, and how billing gets off the event loop. It does not
 provision anything: Sam wires the Redis instance.
 
@@ -23,7 +23,7 @@ provision anything: Sam wires the Redis instance.
 | Call billing clock, per call minute | `callEngine.js` tick state, driven by the sweeper | Two instances must not both bill the same minute | Per minute |
 | Match queue, active matches, user's active match | `realtimeEngine.js:103-105` | A waiting user and the matching instance differ | Seconds to minutes |
 | Live streams (`streamId -> stream`) | `realtimeEngine.js:106` | Viewer on instance B must see a stream started on A | Minutes |
-| Rate limits (global IP, authed IP, per user, money, strict money) | `hardening.js:47-78`, `server.js:803-826` | Each instance would give every caller a fresh budget | 60 s windows |
+| Rate limits (global IP, authed IP, per user, money, strict money) | `hardening.js:47-78`, `server.js:799-822` | Each instance would give every caller a fresh budget | 60 s windows |
 | Account gate cache | `accountGate.js` (added in #290) | A ban on instance A must apply on B within the TTL | 10 s |
 | Push dedupe and chat windows | `pushService.js:88-89` | Two instances each send the same notification | 5 min |
 | Call persistence | `callStore.js` (`MemoryCallStore`, `PostgresCallStore`) | Already shared when Postgres is configured | Durable |
@@ -95,7 +95,7 @@ say what a degraded instance looks like.
 - Boot guard: if `STATE_STORE=redis` and the client cannot connect, the process refuses to start in
   production (fail fast, like the existing `validateProductionEnv`), and in development it starts
   with the memory store and a loud warning.
-- The "Run a single instance" warning at `server.js:2522` becomes: with `STATE_STORE=redis` the
+- The "Run a single instance" warning at `server.js:2543` becomes: with `STATE_STORE=redis` the
   warning is replaced by a positive line naming the store; with `memory` it stays.
 - `docs/RUNBOOK.md` gains: what multi-instance mode changes, how to verify the store is connected
   (`/ready` reports the state store), what a fallback looks like in metrics, and the order of
@@ -105,9 +105,9 @@ say what a degraded instance looks like.
 
 ## 5. Billing out of the event loop
 
-Today a 15 s `setInterval` (`server.js:5212`) calls `billActiveCallMinutes`, which asks
+Today a 15 s `setInterval` (`server.js:4161`) calls `billActiveCallMinutes`, which asks
 `callEngine.tickBilling()` for every due minute across every active call and charges them in one
-serial loop on the main thread (`server.js:4862`). At 1,000 calls that is ~250 charges in one burst
+serial loop on the main thread (`server.js:3811`). At 1,000 calls that is ~250 charges in one burst
 every 15 s, competing with request handling.
 
 Design: **one timer per call, not a sweep over all calls.**
@@ -115,7 +115,7 @@ Design: **one timer per call, not a sweep over all calls.**
 - When a call becomes billable, the owning instance schedules `setTimeout` for the next minute
   boundary, capped so a long call re-arms after each minute.
 - Each charge keeps the idempotency key it already has (`call_<callId>_m<minuteIndex>`,
-  `server.js:4874`), so a retry, a double timer or a second instance cannot bill the same minute
+  `server.js:3823`), so a retry, a double timer or a second instance cannot bill the same minute
   twice. The ledger's advisory lock on the idempotency key (added in #284) makes the loser of a race
   return the original result instead of a 500.
 - Before charging, the instance claims `huh:bill:<callId>:<minute>` with `SET NX PX`. The claim is
