@@ -25,9 +25,6 @@
     }
   },
   "src/ledgerStore.js": {
-    "no-control-regex": {
-      "count": 1
-    },
     "no-unused-vars": {
       "count": 10
     }

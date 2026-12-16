@@ -128,8 +128,8 @@ const BACKEND_SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 const EXPECTED_SPELLINGS = [
-  { path: 'backend/src/ledgerStore.js', text: "const GIFT_EVENT_PUBLIC_SQL = 'is_public';", count: 1 },
-  { path: 'backend/src/ledgerStore.js', text: 'const isPublicGiftEvent = (event) => Boolean(event?.isPublic);', count: 1 },
+  { path: 'backend/src/ledger/ledgerRules.js', text: "const GIFT_EVENT_PUBLIC_SQL = 'is_public';", count: 1 },
+  { path: 'backend/src/ledger/ledgerRules.js', text: 'const isPublicGiftEvent = (event) => Boolean(event?.isPublic);', count: 1 },
   {
     path: 'backend/src/ledgerStore.js',
     text: '_recordGiftEventSync({ senderUid, recipientUid, giftId, giftName, coinsCost, streamId = null, isPublic = false }) {',

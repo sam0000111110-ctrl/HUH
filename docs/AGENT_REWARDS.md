@@ -39,8 +39,8 @@ The reward has a reason code, not an amount owed; the transfer has a recipient, 
   account. It rides on the public profile (`backend/src/ledgerStore.js:28` memory,
   `backend/src/ledgerStore.js:28` Postgres) and on the wallet summary, so a screen renders what the server says rather than
   matching on a display string. The field is absent, not false, when the program is off.
-- **A reward is a mint with a reason.** `issueAgentReward` (`backend/src/ledgerStore.js:2593` memory,
-  `backend/src/ledgerStore.js:9329` Postgres) writes one `PLATFORM_REWARD` ledger entry and one `agent_reward_issuances` row the
+- **A reward is a mint with a reason.** `issueAgentReward` (`backend/src/ledgerStore.js:1898` memory,
+  `backend/src/ledgerStore.js:8634` Postgres) writes one `PLATFORM_REWARD` ledger entry and one `agent_reward_issuances` row the
   entry points at. The reason code is one of `STREAM`, `ACTIVITY`, `INVITATION`, `OTHER`; the issuing
   operator and a note are on both rows; an audit row names the actor. The entry type is in
   `MINT_ENTRY_TYPES` (`backend/src/reconcileLedger.js:24`), which is the supply arithmetic: the
@@ -52,11 +52,11 @@ The reward has a reason code, not an amount owed; the transfer has a recipient, 
   platform gave an agent. It carries the catalog value at issue time, and it is not in the ledger:
   a gift is not a coin and must never move the supply.
 - **The transfer is the agent's, and it is not a sale.** `transferAgentCoins`
-  (`backend/src/agentRewards.js:27` names both entry types, `backend/src/ledgerStore.js:9447` is the Postgres insert) writes `AGENT_TRANSFER_OUT` and
+  (`backend/src/agentRewards.js:27` names both entry types, `backend/src/ledgerStore.js:8752` is the Postgres insert) writes `AGENT_TRANSFER_OUT` and
   `AGENT_TRANSFER_IN` - two POINTS rows that net to zero, so the supply check sees no mint. The
   caller is read from the account row, never from the request: a normal account gets
   `403 AGENT_ONLY`, which is the whole of "a user's coins stay inside their own account".
-  `transferAgentGift` (`backend/src/ledgerStore.js:2812` memory, `backend/src/ledgerStore.js:9482` Postgres) moves a held gift to another account and
+  `transferAgentGift` (`backend/src/ledgerStore.js:2117` memory, `backend/src/ledgerStore.js:8787` Postgres) moves a held gift to another account and
   records it as `TRANSFERRED` with the account it went to.
 - **Free coins travel as free coins.** The transfer draws free-first, like a spend, and credits the
   recipient's free pool with what it took. Without that, an agent could move daily-bonus coins into an
