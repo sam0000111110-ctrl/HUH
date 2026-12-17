@@ -1,0 +1,798 @@
+rules_version = '2'; // isStaff() reads the role only: per-admin grants are backend-only, and revocation is a backend fact - see the note at the end of this file.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isTokenAccountActive() {
+      return !('banned' in request.auth.token && request.auth.token.banned == true) &&
+        !('status' in request.auth.token && request.auth.token.status in ['SUSPENDED', 'BANNED']);
+    }
+
+    // A ban reaches Firestore through the token claim, and a rule is evaluated when a listener opens,
+
+    // not when a claim changes, so an open listener keeps receiving until the client reconnects. The
+
+    // server writes `accessRevokedAtMs` on the user document on every ban, suspension and deletion, and
+
+    // this compares it with the token's own auth_time: a token minted before the revocation is refused
+
+    // on its next snapshot, even inside an open query. The rules can refuse the read; only the client
+
+    // can close the listener it already holds.
+
+    function accountNotRevoked(userId) {
+
+      return !exists(/databases/$(database)/documents/users/$(userId)) ||
+
+        !('accessRevokedAtMs' in get(/databases/$(database)/documents/users/$(userId)).data) ||
+
+        !(request.auth.token.auth_time is int) ||
+
+        request.auth.token.auth_time * 1000 > get(/databases/$(database)/documents/users/$(userId)).data.accessRevokedAtMs;
+
+    }
+
+
+    function isAuthenticated() {
+      return request.auth != null && isTokenAccountActive();
+    }
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // May this sender open a private chat with that recipient?
+    //
+    // Private messages go straight from the client to Firestore: no backend route carries them
+    // (`backend/src` only reads these collections, for media access). So the recipient's own DM
+    // settings have no other enforcement anywhere a client cannot skip, and this rule is the
+    // control the product's open-by-default choice depends on.
+    //
+    // The order is the app's (DirectMessagePolicy.kt): a hidden profile refuses before the DM
+    // permission is even read.
+    //
+    // A MISSING directMessagePermission is deliberately open. Sam chose "a new account accepts
+    // messages from everyone, and the user closes it themselves", so a document that predates the
+    // field carries the product default. This is the one place in this file where failing open is
+    // faithful to intent rather than a hole: missing IS the product default, and that is the whole
+    // justification. The app writes the field at signup (FirestoreChatService.syncUserOnSignIn sets
+    // PUBLIC/EVERYONE) and the user changes it from there; no backend code writes it to Firestore,
+    // so a document without it is the default, not a hole someone forgot to fill.
+    // A value that is not one of the four refuses: garbage is corruption, not a default.
+    function canReceiveDirectMessage(recipientId) {
+      let profile = get(/databases/$(database)/documents/users/$(recipientId));
+      let isAcceptedFriend =
+        exists(/databases/$(database)/documents/users/$(recipientId)/friends/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(recipientId)/friends/$(request.auth.uid)).data.get('status', '') == 'ACCEPTED';
+      let permission = profile.data.get('directMessagePermission', null);
+      return (profile.data.get('profileVisibility', 'PUBLIC') != 'PRIVATE_HIDDEN' || isAcceptedFriend) &&
+        (permission == null ||
+         permission == 'EVERYONE' ||
+         (permission == 'FRIENDS_ONLY' && isAcceptedFriend) ||
+         // Age-verified lives in three copies and this rule reads the last one. The ledger is the
+         // record the review writes. The app gates its send button on `userProfile.ageVerified`, a
+         // local Room copy fed from the backend payload (AyerRepository.kt:567), the submission
+         // result (:873) and the Firestore user document (:660). The token claim this rule reads
+         // (server.js, applyClaimsWrite) is a third copy, refreshed only when the token refreshes.
+         // The consequence is a window, and it fails closed: right after approval the app allows the
+         // message while this rule refuses it, until the token refreshes and the claim catches up.
+         // That friction is accepted; the two copies are not the same fact, and a comment claiming a
+         // single source would hide it.
+         (permission == 'VERIFIED_VIP_ONLY' && request.auth.token.get('ageVerified', false) == true));
+    }
+
+    // A stream chat message carries the sender's display name, which every viewer renders. It has
+    // to be the name on the sender's own profile document, so nobody can post under someone else's
+    // name, and a sender with no profile document has no name to post under. The escape that let a
+    // missing document through was the hole: delete your profile, then post as anyone.
+    function streamSenderNameIsOwn(uid, name) {
+      return exists(/databases/$(database)/documents/users/$(uid)) &&
+        name == get(/databases/$(database)/documents/users/$(uid)).data.displayName;
+    }
+
+    // The stream row: who hosts a live room, and which viewers the host has blocked. The backend
+    // writes it (backend/src/server.js publishStreamChatRow, on start and on every block change),
+    // because the engine keeps the room in memory and Postgres and a rule can read neither.
+    //
+    // Every read below goes through exists() first. get() on a document that is not there is a
+    // service-call error, and an error in a rule is a refusal: the old rule called get() on this row
+    // unconditionally, so every comment in production was refused, because the row only ever existed
+    // in the test that seeded it with security rules disabled. Absence now means the true thing -
+    // no block has been recorded, and no host has been named - instead of a blanket refusal.
+    function streamDoc(streamId) {
+      return /databases/$(database)/documents/streams/$(streamId);
+    }
+    function streamHostUid(streamId) {
+      return exists(streamDoc(streamId)) ? get(streamDoc(streamId)).data.get('hostUid', '') : '';
+    }
+    function streamViewerIsBlocked(streamId, uid) {
+      return exists(streamDoc(streamId)) &&
+        uid in get(streamDoc(streamId)).data.get('blockedViewerUids', []);
+    }
+
+    // H152: the paid-video price band the listing rule enforces. A rule cannot read an
+    // environment variable, so the backend publishes its resolved band to config/paidVideo at
+    // startup and the rule reads it here. The published number is trusted only inside the
+    // absolute band: a document that is missing, malformed, out of band, or inside out falls
+    // back to the literals below, so the document can narrow the band and never widen it.
+    // backend/test/paidVideoPriceBoundsParity.test.js pins the fallback literals to paidVideo.js.
+    function paidVideoBoundsDocument() {
+      return /databases/$(database)/documents/config/paidVideo;
+    }
+
+    function paidVideoMinPriceCoins() {
+      return exists(paidVideoBoundsDocument()) &&
+        get(paidVideoBoundsDocument()).data.minPriceCoins is int &&
+        get(paidVideoBoundsDocument()).data.minPriceCoins >= 50 &&
+        get(paidVideoBoundsDocument()).data.minPriceCoins <= 600 &&
+        get(paidVideoBoundsDocument()).data.minPriceCoins <=
+          get(paidVideoBoundsDocument()).data.maxPriceCoins
+        ? get(paidVideoBoundsDocument()).data.minPriceCoins
+        : 50;
+    }
+
+    function paidVideoMaxPriceCoins() {
+      return exists(paidVideoBoundsDocument()) &&
+        get(paidVideoBoundsDocument()).data.maxPriceCoins is int &&
+        get(paidVideoBoundsDocument()).data.maxPriceCoins >= 50 &&
+        get(paidVideoBoundsDocument()).data.maxPriceCoins <= 600 &&
+        get(paidVideoBoundsDocument()).data.maxPriceCoins >=
+          get(paidVideoBoundsDocument()).data.minPriceCoins
+        ? get(paidVideoBoundsDocument()).data.maxPriceCoins
+        : 600;
+    }
+
+    // Admin is a token claim and nothing else. This used to also accept `isAdmin == true` on the
+    // caller's own users document, which made a document field a second source of authority for the
+    // same thing the rules pin to false on create and refuse on self-update. The field was never true
+    // in production: the app's signup payload writes false, the backend grants a role as a token
+    // claim and never writes this field, and no Admin SDK path writes it either. The branch is gone
+    // so the field cannot become authority by accident, and the rule no longer spends a document
+    // read on every admin check.
+    //
+    // A claim is the role, but a claim outlives the role: an ID token lasts an hour and the backend
+    // cannot take one back. So the backend stamps the moment of every role change twice, from one
+    // instant: on the account's claims (`adminRoleChangedAtMs`, written with the role) and in
+    // staff_authority/{uid} (Admin SDK only: no client path reads or writes it, and the account
+    // cannot write its own). The token carries the answer as of the moment it was minted; the
+    // document carries the current one. A token whose copy is older than the document was minted
+    // before a change and no longer speaks for the role it carries, so a demoted moderator does not
+    // keep every call site below for up to an hour - the update on any user's document included.
+    //
+    // A missing document means no change has been recorded - the state of every account that was
+    // never demoted - so this changes nothing for them, and a stamp the backend could not write is a
+    // logged backend failure (reported on the admin response) rather than a lockout. A token with no
+    // copy at all reads as 0, which is older than any stamp: that is the right answer for a token
+    // minted before this shipped, and it cannot arise for one minted after a role change, because the
+    // change writes the claim in the same call as the stamp.
+    function staffAuthorityChangedAtMs(uid) {
+      return get(/databases/$(database)/documents/staff_authority/$(uid)).data.get('changedAtMs', 0);
+    }
+
+    function staffTokenIsCurrent() {
+      return !exists(/databases/$(database)/documents/staff_authority/$(request.auth.uid)) ? true :
+        request.auth.token.get('adminRoleChangedAtMs', 0) >= staffAuthorityChangedAtMs(request.auth.uid);
+    }
+
+    function isStaff() { // adminRole, when present, is the whole answer: the legacy forms are read only without it.
+      return isAuthenticated() && staffTokenIsCurrent() && (
+        ('adminRole' in request.auth.token) ?
+          request.auth.token.adminRole in ['SUPER_ADMIN', 'FINANCE_ADMIN', 'MODERATION_ADMIN'] :
+          (('admin' in request.auth.token && request.auth.token.admin == true) || ('role' in request.auth.token && request.auth.token.role == 'admin'))
+      );
+    }
+
+    // mediaTierPaths is written by the client and the server deletes what it names (takedown and
+    // account deletion), so an element may only be the sender's own object for this message. The
+    // list is bounded, so each slot is checked rather than trusting the count alone.
+    function mediaTierPathIsOwn(path, chat, sender, message) {
+      return path is string &&
+        path.matches('paid_media/' + chat + '/' + sender + '/' + message + '[._-][^/]*');
+    }
+
+    // Coins and earnings belong to the backend ledger and the owner-only wallet document,
+    // never to the profile document: any signed-in user can read a public profile, so a
+    // balance there is a balance shown to strangers.
+    function profileHasNoMoneyFields() {
+      return !request.resource.data.keys().hasAny([
+        'pointsBalance',
+        'debtCoins',
+        'heldCoins',
+        'hostEarningsCoins',
+        'subAgentsEarningsCoins',
+        'totalAccumulatedPoints',
+        'totalPointsSpent'
+      ]);
+    }
+
+    // Email and date of birth live in users/{uid}/private_settings/identity (owner and admin only),
+    // never on the readable profile document.
+    function profileHasNoNewPii() {
+      return (!('email' in request.resource.data) || request.resource.data.email == resource.data.get('email', null)) &&
+        (!('dob' in request.resource.data) || request.resource.data.dob == resource.data.get('dob', null));
+    }
+
+    function isSafeUserSelfCreate(data, userId) {
+      return isTokenAccountActive() &&
+        data.uid == userId &&
+        profileHasNoMoneyFields() &&
+        !('email' in data) && !('dob' in data) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('isAdmin' in data) || data.isAdmin == false) &&
+        (!('adminRole' in data) || data.adminRole == 'NONE') &&
+        (!('status' in data) || data.status == 'ACTIVE') &&
+        (!('underageLocked' in data) || data.underageLocked == false) &&
+        (!('isAgent' in data) || data.isAgent == false) &&
+        (!('isHost' in data) || data.isHost == false) &&
+        (!('ageVerified' in data) || data.ageVerified == false) &&
+        (!('ageVerificationStatus' in data) || data.ageVerificationStatus in ['UNVERIFIED', 'PENDING_REVIEW']) &&
+        (!('pointsBalance' in data) || data.pointsBalance == 0) &&
+        (!('debtCoins' in data) || data.debtCoins == 0) &&
+        (!('heldCoins' in data) || data.heldCoins == 0) &&
+        (!('hostEarningsCoins' in data) || data.hostEarningsCoins == 0) &&
+        (!('subAgentsEarningsCoins' in data) || data.subAgentsEarningsCoins == 0) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // The fields on a profile only the backend may write: the role, the account status, the age gate,
+    // the money, and the two entitlement claims the server computes.
+    //
+    // They were refused on the owner's own write and allowed on the staff one, which is the wrong way
+    // round for the age gate: a MODERATION_ADMIN token could clear `underageLocked` or set
+    // `ageVerified` on any account, and the age_verifications create rule reads `underageLocked` off
+    // this document - so clearing it reopened age submission with no audit row and no reviewer. Staff
+    // change these through the backend routes (USER_STATUS, AGE_REVIEWS), which audit every one, and
+    // no client path in app/ writes any of them as staff.
+    //
+    // vipActive and broadcastLevel are claims the server computes (the subscription view and the badge
+    // level) and puts on the token; the stream-chat rule reads them there. Nothing reads them from
+    // this document today, and they are closed here anyway: the next person to read one from the
+    // profile would inherit an entitlement its owner can grant himself.
+    function privilegedProfileFields() {
+      return [
+        'uid',
+        'isAdmin',
+        'adminRole',
+        'status',
+        'statusReason',
+        'underageLocked',
+        'underageLockedReason',
+        'isAgent',
+        'isHost',
+        'hostStatus',
+        'ageVerified',
+        'ageVerificationStatus',
+        'agentCommissionPercent',
+        'hostCommissionPercent',
+        'pointsBalance',
+        'debtCoins',
+        'heldCoins',
+        'totalAccumulatedPoints',
+        'totalPointsSpent',
+        'hostEarningsCoins',
+        'subAgentsEarningsCoins',
+        'subAgentsCount',
+        'vipActive',
+        'broadcastLevel',
+        'createdAt'
+      ];
+    }
+
+    function isSafeUserSelfUpdate() {
+      return isTokenAccountActive() &&
+        profileHasNoNewPii() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedProfileFields()) &&
+        request.resource.data.updatedAt is timestamp &&
+        request.resource.data.updatedAt <= request.time;
+    }
+
+    // Staff may write another account's profile - a moderation note, a display name, the fields the
+    // app edits - but not the privileged ones: those are the backend's, on the routes that audit them.
+    function isSafeStaffUpdate() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedProfileFields());
+    }
+
+    // One query for a user's own messages, across every chat.
+    //
+    // The chat list shows the last message of each conversation, and reading that used to mean one
+    // listener per chat. A collection-group query over `messages` does it in one, and a
+    // collection-group read is allowed only when a rule can decide it per document, so this rule
+    // decides it from the document itself: the reader has to be listed in its participantIds.
+    //
+    // That is the whole scope. A message that does not list the reader stays unreadable this way,
+    // and a stream chat message carries no participantIds at all, so a collection-group query
+    // cannot reach stream chat. The per-path rules below are unchanged and still decide every
+    // other read: this adds a way to read messages the reader is already a participant in, and
+    // takes nothing away.
+    match /{path=**}/messages/{messageId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.participantIds
+        && accountNotRevoked(request.auth.uid);
+    }
+
+    // Users & user-scoped subcollections
+    match /users/{userId} {
+      allow get: if (isOwner(userId) || isStaff() || (
+        isAuthenticated() && resource.data.profileVisibility != 'PRIVATE_HIDDEN'
+      )) && accountNotRevoked(request.auth.uid);
+      allow list: if isStaff() || (
+        isAuthenticated() && resource.data.profileVisibility == 'PUBLIC'
+      );
+      allow create: if isOwner(userId) && isSafeUserSelfCreate(request.resource.data, userId);
+      allow update: if (isStaff() && isSafeStaffUpdate()) || (isOwner(userId) && isSafeUserSelfUpdate());
+      // Deleting the document is how an account used to disappear, and it took the profile with it
+      // while the calls, messages and memberships stayed. The server anonymises in place through the
+      // Admin SDK, which bypasses these rules; an admin-only delete here would reopen the hole for
+      // that uid, because an admin deleting it leaves the same orphans behind.
+      allow delete: if false;
+
+      match /private_settings/{docId} {
+        allow read, write: if isOwner(userId) || isStaff();
+      }
+
+      match /blocks/{blockedUid} {
+        allow read, write: if isOwner(userId) || isStaff();
+      }
+
+      match /badges/{badgeId} {
+        allow read: if isAuthenticated();
+        allow write: if isOwner(userId) || isStaff();
+      }
+
+      match /activity/{activityId} {
+        // Owner and admin only. This was readable by every signed-in user, and nothing writes it
+        // yet, so the day something does it would be a public presence feed by accident. Badges are
+        // public on purpose; activity is not.
+        allow read: if isOwner(userId) || isStaff();
+        allow write: if isOwner(userId) || isStaff();
+      }
+
+      match /friends/{friendId} {
+        // The document itself is written by the server, in both directions, from the profile
+        // documents: a client that writes the other party's copy can put a name it typed in it, or
+        // write it as ACCEPTED and forge the friendship. The Admin SDK bypasses these rules, which
+        // is why the endpoints are enough.
+        //
+        // The one exception is the preview line. Private messages go straight from the client to
+        // Firestore, so the server never sees them and cannot fill this in; without it the row says
+        // "friendship accepted" forever. So the owner may write lastMessage and updatedAt on their
+        // own copy and nothing else: status stays admin-only, the other party's copy stays theirs,
+        // and updatedAt has to be the server's own clock so a client cannot claim a recency the
+        // message did not have.
+        allow list: if isOwner(userId) || isStaff();
+        allow get: if isOwner(userId) || (isAuthenticated() && request.auth.uid == friendId) || isStaff();
+        allow update: if isStaff()
+          || (isOwner(userId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'updatedAt'])
+            && request.resource.data.lastMessage is string
+            && request.resource.data.lastMessage.size() <= 200
+            && request.resource.data.updatedAt == request.time);
+        allow create, delete: if isStaff();
+      }
+    }
+
+    // Random Match Rooms & Messages
+    match /matches/{matchId} {
+      allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isStaff());
+      // Server-owned. The match is written when the queue pairs two people, and the app only ever
+      // opens one by an id the server gave it, so a client create buys nothing and widens who can
+      // write a collection whose reads follow participantIds: a client could create a match naming
+      // any uid and then read it, and anything filed under it. The Admin SDK bypasses these rules,
+      // so the pairing path is unaffected.
+      allow create: if false;
+      allow update: if isStaff() || (
+        isAuthenticated() &&
+        request.auth.uid in resource.data.participantIds &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['participantIds', 'createdAt'])
+      );
+      allow delete: if isStaff();
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() && (
+          request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantIds ||
+          isStaff()
+        );
+        allow create: if isAuthenticated() &&
+          request.resource.data.senderId == request.auth.uid &&
+          request.resource.data.text is string &&
+          request.resource.data.text.size() >= 1 &&
+          request.resource.data.text.size() <= 2000 &&
+          // A random-chat message is text only, for the same reason a private one is: an image on a
+          // message is a client write with no price and no scoring behind it. Nothing in the shipped
+          // app writes this field here - FirestoreChatService.sendMessage builds senderId, senderName,
+          // text, timestamp, status and an optional translatedText and nothing else - so the refusal
+          // closes a shape no honest client uses.
+          !request.resource.data.keys().hasAny(['mediaUri']) &&
+          request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantIds;
+        allow update, delete: if isStaff();
+      }
+    }
+
+    // 1-on-1 Private Chats
+    match /private_chats/{chatId}/messages/{messageId} {
+      allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isStaff())
+        && accountNotRevoked(request.auth.uid);
+      allow create: if isAuthenticated() &&
+        request.resource.data.senderId == request.auth.uid &&
+        request.resource.data.participantIds is list &&
+        // participantIds is the read authorization for every message, and the sender writes it, so
+        // its shape is pinned here: exactly the sender and the recipient. Without the size check a
+        // sender could add a third party to their own message and that party could read the chat.
+        request.resource.data.participantIds.size() == 2 &&
+        request.resource.data.participantIds.hasAll([request.resource.data.senderId, request.resource.data.recipientId]) &&
+        // hasAll alone is not the pair: with senderId == recipientId the two-element check is
+        // satisfied by [senderId, anybody], and canReceiveDirectMessage would then read the
+        // sender's own document. So the list has to hold exactly the two named ids, and a message
+        // may not name its own sender as the recipient - the injection this closes put a third
+        // party in participantIds, which is the read authorization, and let them read it.
+        request.resource.data.participantIds.hasOnly([request.resource.data.senderId, request.resource.data.recipientId]) &&
+        request.resource.data.senderId != request.resource.data.recipientId &&
+        request.auth.uid in request.resource.data.participantIds &&
+        request.resource.data.recipientId is string &&
+        request.resource.data.recipientId in request.resource.data.participantIds &&
+        // The recipient's settings decide whether this chat may exist at all. See
+        // canReceiveDirectMessage above for why this is the only line on the DM path.
+        exists(/databases/$(database)/documents/users/$(request.resource.data.recipientId)) &&
+        canReceiveDirectMessage(request.resource.data.recipientId) &&
+        // The chat id is the two uids sorted and joined (privateChatId in the app, expectedChatId
+        // in the backend). participantIds is written by the sender, so without this check a
+        // signed-in user could file a message into any other pair's chat by naming its id.
+        (chatId == request.resource.data.senderId + '_' + request.resource.data.recipientId ||
+         chatId == request.resource.data.recipientId + '_' + request.resource.data.senderId) &&
+        // The media path names the object /api/chat/media-url signs, so its shape is fixed here:
+        // the sender's own folder in this chat, named after this message. A free-form path would
+        // let a sender point that route at another chat's object, and a signed URL reads straight
+        // past storage.rules.
+        (!request.resource.data.keys().hasAny(['mediaStoragePath']) ||
+         (request.resource.data.mediaStoragePath is string &&
+          (request.resource.data.mediaStoragePath.matches('private_chats/' + chatId + '/' + request.resource.data.senderId + '/' + messageId + '([._-].*)?') ||
+           request.resource.data.mediaStoragePath.matches('paid_media/' + chatId + '/' + request.resource.data.senderId + '/' + messageId + '([._-].*)?')))) &&
+        (!request.resource.data.keys().hasAny(['mediaTierPaths']) ||
+         (request.resource.data.mediaTierPaths is list &&
+          request.resource.data.mediaTierPaths.size() <= 4 &&
+          (request.resource.data.mediaTierPaths.size() < 1 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[0], chatId, request.resource.data.senderId, messageId)) &&
+          (request.resource.data.mediaTierPaths.size() < 2 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[1], chatId, request.resource.data.senderId, messageId)) &&
+          (request.resource.data.mediaTierPaths.size() < 3 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[2], chatId, request.resource.data.senderId, messageId)) &&
+          (request.resource.data.mediaTierPaths.size() < 4 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[3], chatId, request.resource.data.senderId, messageId)))) &&
+        // Server-owned fields are not the sender's to write when the message is created. The sender
+        // may delete their own message, so without this they delete a refunded paid message and
+        // re-create it at the same id with isUnlocked true and unlockRevoked false, and the
+        // purchase the refund ended is live again.
+        (!request.resource.data.keys().hasAny(['isUnlocked']) || request.resource.data.isUnlocked == false) &&
+        !request.resource.data.keys().hasAny(['unlockRevoked']) &&
+        (!request.resource.data.keys().hasAny(['deleted']) || request.resource.data.deleted == false) &&
+        // A message carries no image of its own. `mediaUri` on a message is a client write: a
+        // modified client can point it at any object the chat prefix makes readable, with no price,
+        // no protected document and no scoring behind it. The only image the app shows on a message
+        // is the one the delivery step copies to delivered_paid/ after the charge, and that copy is
+        // made by the backend with the admin SDK, which these rules do not apply to.
+        !request.resource.data.keys().hasAny(['mediaUri']) &&
+        // A paid listing is created unpaid: priced, and with nothing recorded about delivery.
+        (!request.resource.data.keys().hasAny(['hasPaidMedia']) ||
+         request.resource.data.hasPaidMedia == false ||
+         (request.resource.data.hasPaidMedia == true &&
+          request.resource.data.mediaPriceCoins is int &&
+          request.resource.data.mediaPriceCoins > 0)) &&
+        !request.resource.data.keys().hasAny(['deliveredStage', 'unlockedAt', 'unlockRevokedAt', 'unlockRevokePendingPaths']);
+      // Only the translation may change after a message is written, and it is an allowlist rather
+      // than a list of forbidden fields: the denylist this replaces named the server-owned fields
+      // one by one, so every field added later - unlockRevoked, deleted, deliveredStage - was
+      // writable by a participant the moment it existed. A buyer could clear unlockRevoked on a
+      // refunded image and re-render it, or set deleted to turn a refund into an automatic payout.
+      // Anything the server needs to change here it changes with the admin SDK, which the rules do
+      // not apply to.
+      allow update: if isAuthenticated() &&
+        request.auth.uid in resource.data.participantIds &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['translatedText']);
+      allow delete: if isAuthenticated() && (request.auth.uid == resource.data.senderId || isStaff());
+    }
+
+    // Paid media payload: readable only by the sender, so the buyer's device never
+    // receives the image before paying. The backend reads it with the Admin service
+    // account and copies it onto the message only after a successful charge.
+    match /private_chats/{chatId}/protected/{messageId} {
+      allow read: if isAuthenticated() && resource.data.senderId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+        request.resource.data.senderId == request.auth.uid &&
+        request.auth.uid in request.resource.data.participantIds &&
+        // Same pairing as the messages rule: the chat id is the two uids, so a stranger cannot
+        // file a paid payload into another pair's conversation.
+        (chatId == request.resource.data.senderId + '_' + request.resource.data.recipientId ||
+         chatId == request.resource.data.recipientId + '_' + request.resource.data.senderId) &&
+        // This document is written FIRST: FirestoreChatService.sendPrivateMessage writes this
+        // payload and only then the message, so anything the message create would refuse has to be
+        // refused here too, or the refusal leaves this document stored for a recipient who will
+        // never receive anything, readable by the sender for ever.
+        //
+        // Load-bearing here, each one proven by a mutant that turns its own case red in
+        // dmRuleBypass.test.js:
+        // - senderId != recipientId: a self-chat is refused by the message rule, and this payload
+        //   used to be stored for one;
+        // - the pair shape, size == 2 with hasOnly: a third participant is refused by the message
+        //   rule, and either half of this pair refuses it here;
+        // - recipientId in participantIds: a list that does not name its own recipient is not this
+        //   payload's conversation, and the message create refuses it through hasAll;
+        // - canReceiveDirectMessage: the permission clause, so a message refused because the
+        //   recipient's settings exclude the sender leaves nothing.
+        //
+        // Parity rather than the effective guard, and kept deliberately: exists(users/recipientId)
+        // is already denied by canReceiveDirectMessage's own get() on a missing document, and
+        // recipientId is string only keeps the comparisons below from erroring on a value they
+        // cannot compare. A mutant that removes either one leaves the suite green, which is exactly
+        // why they are labelled here instead of being left to look load-bearing. They stay because a
+        // rule read beside the message rule should ask the same questions, at the cost of one extra
+        // document read per paid-media send.
+        request.resource.data.senderId != request.resource.data.recipientId &&
+        request.resource.data.participantIds is list &&
+        request.resource.data.participantIds.size() == 2 &&
+        request.resource.data.participantIds.hasOnly([request.resource.data.senderId, request.resource.data.recipientId]) &&
+        request.resource.data.recipientId is string &&
+        request.resource.data.recipientId in request.resource.data.participantIds &&
+        exists(/databases/$(database)/documents/users/$(request.resource.data.recipientId)) &&
+        canReceiveDirectMessage(request.resource.data.recipientId) &&
+        request.resource.data.mediaUri is string &&
+        request.resource.data.mediaUri.size() > 0 &&
+        request.resource.data.mediaUri.size() < 900000 &&
+        request.resource.data.mediaPriceCoins is int &&
+        // A paid video is priced against its own bounds, not the image's: the unlock in
+        // routes/wallet.js refuses anything outside them, so a listing outside them could never
+        // be sold and must not be creatable. A rule cannot read an environment variable, so the
+        // band comes from config/paidVideo when the backend has published one and falls back to
+        // the paidVideo.js defaults otherwise; both are bounded by 50..600 either way (H152).
+        // Anything else that is not a video keeps the chat-media bound of 1000.
+        (!(request.resource.data.keys().hasAny(['mediaKind']) &&
+           request.resource.data.mediaKind is string &&
+           request.resource.data.mediaKind.lower() == 'video') ||
+         (request.resource.data.mediaPriceCoins >= paidVideoMinPriceCoins() &&
+          request.resource.data.mediaPriceCoins <= paidVideoMaxPriceCoins())) &&
+        request.resource.data.mediaPriceCoins > 0 &&
+        request.resource.data.mediaPriceCoins <= 1000 &&
+        // The backend reads this path to score the upload, to copy it to the buyer and, on a
+        // blocked verdict, to delete the object. A seller-chosen path would point all three at
+        // someone else's object, so the shape is the seller's own folder in this chat.
+        (!request.resource.data.keys().hasAny(['mediaStoragePath']) ||
+         (request.resource.data.mediaStoragePath is string &&
+          request.resource.data.mediaStoragePath.matches('paid_media/' + chatId + '/' + request.resource.data.senderId + '/' + messageId + '([._-].*)?'))) &&
+        // The same shape for the tier list: the takedown and the account-deletion sweep delete
+        // every path in it.
+        (!request.resource.data.keys().hasAny(['mediaTierPaths']) ||
+         (request.resource.data.mediaTierPaths is list &&
+          request.resource.data.mediaTierPaths.size() <= 4 &&
+          (request.resource.data.mediaTierPaths.size() < 1 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[0], chatId, request.resource.data.senderId, messageId)) &&
+          (request.resource.data.mediaTierPaths.size() < 2 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[1], chatId, request.resource.data.senderId, messageId)) &&
+          (request.resource.data.mediaTierPaths.size() < 3 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[2], chatId, request.resource.data.senderId, messageId)) &&
+          (request.resource.data.mediaTierPaths.size() < 4 || mediaTierPathIsOwn(request.resource.data.mediaTierPaths[3], chatId, request.resource.data.senderId, messageId)))) &&
+        // And for mediaUri, which the server parses back and deletes what it names. It has to be a
+        // download URL of this seller's own object for this message; anything else is refused here
+        // rather than stored and acted on later.
+        // A value that names no Storage object (a data URL, a plain string) is left as it is: the
+        // server cannot delete anything by it. A Firebase download URL is the one form the server
+        // parses and acts on, so it has to name this seller's own object for this message.
+        (!request.resource.data.mediaUri.matches('https://firebasestorage\\.googleapis\\.com/v0/b/.*') ||
+         request.resource.data.mediaUri.matches('https://firebasestorage\\.googleapis\\.com/v0/b/[^/]+/o/paid_media(%2F|/)' + chatId + '(%2F|/)' + request.resource.data.senderId + '(%2F|/)' + messageId + '([._-].*)?')) &&
+        // The delivery-failure record is the server's, and this document has no update rule at all,
+        // so after creation the only writer is the admin SDK - which is what makes these fields
+        // readable as truth by whoever reads them next. The create is the sender's, so it is
+        // refused here for the same reason the message rule refuses deliveredStage and unlockedAt:
+        // a field the server owns should not be settable by a client just because this instance of
+        // it happens to be harmless (only the sender can read this document, so a forged count
+        // misleads nobody but them).
+        !request.resource.data.keys().hasAny(['deliveryFailureCount', 'lastDeliveryFailureAtMs']);
+      allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
+    }
+
+    // Paid-media clearance: written only by the backend, after it has scored the seller's upload.
+    // No client may create, update or delete one, so a seller cannot clear their own image and a
+    // buyer cannot clear one they want unlocked.
+    match /private_chats/{chatId}/media_cleared/{messageId} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
+    // Per-buyer paid-media reveal progress: the server writes it as stages are paid,
+    // the buyer it belongs to may read it (to resume a partial reveal), nobody else.
+    match /private_chats/{chatId}/unlocks/{unlockId} {
+      allow read: if isAuthenticated() && resource.data.buyerUid == request.auth.uid;
+    }
+
+    // 1-on-1 Call Signaling
+    match /calls/{callId} {
+      allow read: if isAuthenticated() && (
+        request.auth.uid == resource.data.callerId ||
+        request.auth.uid == resource.data.calleeId ||
+        isStaff()
+      );
+      // A call carries a callerName that the callee's incoming-call screen renders, so it has to be
+      // the name on the caller's own profile document, and the caller has to have one: a missing
+      // profile refuses the call. That is safe because deletion anonymises the document in place
+      // rather than removing it, and sign-in creates it.
+      //
+      // Blocks are refused in both directions, the same way the server enforces them. Each list
+      // belongs to its owner and only its owner may read it; these are the rules' own reads, so
+      // neither check widens who can see a block list.
+      allow create: if isAuthenticated() &&
+        request.resource.data.callerId == request.auth.uid &&
+        request.resource.data.calleeId is string &&
+        request.resource.data.calleeId != request.auth.uid &&
+        exists(/databases/$(database)/documents/users/$(request.resource.data.calleeId)) &&
+        !exists(/databases/$(database)/documents/users/$(request.resource.data.calleeId)/blocks/$(request.auth.uid)) &&
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)/blocks/$(request.resource.data.calleeId)) &&
+        request.resource.data.callerName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName &&
+        request.resource.data.callType in ['AUDIO', 'VIDEO'];
+      allow update: if isAuthenticated() && (
+        request.auth.uid == resource.data.callerId ||
+        request.auth.uid == resource.data.calleeId ||
+        isStaff()
+      ) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['callerId', 'calleeId', 'callId', 'roomName']);
+      allow delete: if isStaff();
+    }
+
+    // Live Streams & Chat
+    match /streams/{streamId} {
+      allow read: if isAuthenticated();
+      // The backend writes the stream row. A client that can create it can publish a stream under
+      // any hostUid with any title, and every client reads these rows as truth.
+      allow create: if false;
+      // The host keeps their own room's presentation. `blockedViewerUids` is not theirs to write:
+      // a block also has to reach the room's token mint (joinBroadcast refuses a blocked viewer a
+      // new token) and that is a server call. Two writers for one list is how a block the host
+      // believes is in place stops nothing.
+      allow update: if isAuthenticated() &&
+        (resource.data.get('hostUid', '') == request.auth.uid || isStaff()) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['hostUid', 'blockedViewerUids']);
+      allow delete: if isAuthenticated() && (resource.data.get('hostUid', '') == request.auth.uid || isStaff());
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated();
+        // A viewer the host blocked cannot post again (the block lives on the
+        // parent stream row, so it survives reconnects and app restarts).
+        allow create: if isAuthenticated() &&
+          request.resource.data.senderId == request.auth.uid &&
+          !streamViewerIsBlocked(streamId, request.auth.uid) &&
+          request.resource.data.senderName is string &&
+          streamSenderNameIsOwn(request.auth.uid, request.resource.data.senderName) &&
+          request.resource.data.originalText is string &&
+          request.resource.data.originalText.size() >= 1 &&
+          request.resource.data.originalText.size() <= 1000 &&
+          // A gift line makes every viewer play an animation, so it is a money-backed claim, and
+          // the server writes it in the request that charged the buyer (POST /api/wallet/gift).
+          // A client may not stamp one. Absence stays allowed, and an explicit false stays
+          // allowed, so an app that ships before this rule keeps posting ordinary comments.
+          (!('isGift' in request.resource.data) || request.resource.data.isGift == false) &&
+          !('giftEmoji' in request.resource.data) &&
+          // Entitlement and level on a message are only allowed when they match the claims the
+          // server put in the sender's ID token. Absence stays allowed on purpose: a client that
+          // does not send them keeps posting, so this rule can deploy before the client ships.
+          // A rule that demanded the fields would refuse every message from an older app.
+          (!('senderVip' in request.resource.data) || (
+            request.resource.data.senderVip == true &&
+            request.auth.token.get('vipActive', false) == true
+          )) &&
+          (!('senderLevel' in request.resource.data) || (
+            request.resource.data.senderLevel is int &&
+            request.resource.data.senderLevel == request.auth.token.get('broadcastLevel', 0)
+          )) &&
+          // The VIP sticker labels are entitlement claims. Typed text is authored by whoever
+          // sends it, so a message may not carry one: the marker belongs to the sticker set,
+          // not to a comment. Narrow on purpose - only these labels, matched exactly, so
+          // ordinary bracketed words people type still post.
+          // `matches` is a full-string match and `.` does not cross a newline, so `.*` let
+          // "hi\n[VIP HOST KING]" through. [\\s\\S] is every character, newlines included.
+          !request.resource.data.originalText.matches('[\\s\\S]*(VIP HOST KING|LEGENDARY SUPPORTER|MEGA ROCKET HYPER|LION ROAR 500X|AYER UNSTOPPABLE)[\\s\\S]*');
+        allow delete: if isAuthenticated() && (
+          streamHostUid(streamId) == request.auth.uid ||
+          isStaff()
+        );
+      }
+    }
+
+    // UGC Moderation Reports
+    match /reports/{reportId} {
+      allow read: if isAuthenticated() && (resource.data.reporterId == request.auth.uid || isStaff());
+      allow create: if isAuthenticated() &&
+        request.resource.data.reporterId == request.auth.uid &&
+        request.resource.data.status == 'PENDING_REVIEW' &&
+        request.resource.data.reason is string &&
+        request.resource.data.reason.size() >= 1 &&
+        request.resource.data.reason.size() <= 500;
+      allow update, delete: if isStaff();
+    }
+
+    // Mandatory +18 Age Verification & Legal Consent Queue
+    match /age_verifications/{userId} {
+      allow read: if isOwner(userId) || isStaff();
+      allow create: if isAuthenticated() &&
+        isOwner(userId) &&
+        // Fail closed. The lock is written by the ledger and mirrored onto the user document; the
+        // applicant is allowed only when that document exists and says, in so many words, that this
+        // account is not locked. A missing field reads as locked, not as free, because the field
+        // exists to stop an account acting: an absent one is a mirror that has not landed, and the
+        // server retries it on the account's next authenticated request.
+        exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.get('underageLocked', true) == false &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'PENDING_REVIEW' &&
+        request.resource.data.dob is string &&
+        request.resource.data.ageYears is int &&
+        request.resource.data.ageYears >= 18 &&
+        request.resource.data.acceptedTermsAt is timestamp &&
+        request.resource.data.acceptedTermsAt <= request.time &&
+        request.resource.data.acceptedPrivacyAt is timestamp &&
+        request.resource.data.acceptedPrivacyAt <= request.time &&
+        request.resource.data.submittedAt is timestamp &&
+        request.resource.data.submittedAt <= request.time;
+      allow update: if isStaff() || (
+        isAuthenticated() &&
+        isOwner(userId) &&
+        resource.data.status != 'REJECTED_UNDERAGE' &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'PENDING_REVIEW' &&
+        request.resource.data.ageYears is int &&
+        request.resource.data.ageYears >= 18 &&
+        request.resource.data.submittedAt is timestamp &&
+        request.resource.data.submittedAt <= request.time
+      );
+      allow delete: if isStaff() || (isAuthenticated() && isOwner(userId) && resource.data.status != 'REJECTED_UNDERAGE');
+    }
+
+    // Payout Requests
+    match /payout_requests/{requestId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isStaff());
+      // A payout request is created by the server, which is where the reserve, the hold and the
+      // minimum live. A client-written row is a claim about money with none of those behind it, and
+      // the bank detail the payout used to need is gone from the platform (migration 054): nothing
+      // in this tree encrypts or stores an account number.
+      allow create: if false;
+      allow update, delete: if isStaff();
+    }
+
+    // Agencies Directory
+    match /agencies/{agencyId} {
+      allow read: if isAuthenticated();
+      allow write: if isStaff();
+    }
+  }
+}
+
+// What isStaff() (above) can and cannot see, because 35 call sites depend on it and the next person
+// to read this file will otherwise assume more than it does.
+//
+// It reads the ROLE on the token and nothing else. Per-admin permission grants - the list an
+// admin's toggles write in the panel - are enforced by the backend routes and by nothing here,
+// and that list is not in Firestore at all: it is the Postgres column users.admin_permissions.
+// So a permission revoked in the panel is a backend fact that takes effect on the account's next
+// request; it does not reach these rules. The admin keeps whatever these call sites grant until
+// the ROLE changes. That is tolerable today only because no money can be moved through these
+// rules - a payout row cannot be created by a client at all, and the seven balance fields are
+// refused on the profile document - but it is not obvious, and anyone who reads "revoked" as
+// "no longer an admin to Firestore" is wrong.
+//
+// A ROLE change does reach these rules, at the moment it happens: the backend stamps it in
+// staff_authority/{uid}, and staffTokenIsCurrent() refuses a token minted before the stamp. The
+// window a demoted admin keeps is therefore the time between the change and the stamp write, not
+// the hour an ID token lives - and a stamp that could not be written leaves the old window rather
+// than locking a working admin out, which is why the backend returns it on the admin response.
+//
+// Three roles are staff: SUPER_ADMIN, FINANCE_ADMIN and MODERATION_ADMIN. AGENCY_MANAGER is not, and
+// that is the whole point of the split. Its permission set is HOST_APPLICATIONS and AGENCY_ROLES_WRITE
+// and nothing else (backend/src/authMiddleware.js:76-79), it has no money capability - the
+// commission-rate route says so and refuses it (backend/src/server.js:1752-1754) - and every action its
+// panel takes is a backend call: fetchAdminHostApplications, reviewAdminHostApplication and
+// updateUserRolesAdmin all go through platformApi, and the dashboard is GET /api/agency/dashboard.
+// Nothing under app/ reads a document through Firestore for the agency path; the `agencies` collection
+// is not referenced by the app at all. So the role needs no site in this file. Until this split it was
+// admitted by the same predicate as the platform roles, and through it could read and update any
+// user's document, any private_settings and blocks, and every private-chat message in the database.
+//
+// The two older claim forms are minted, not historical: firebaseAdminBridge.js:667-671 writes
+// `adminRole`, `admin` and `role` in one Identity Toolkit `accounts:update` call, and it sets `admin`
+// and `role` from `adminRole !== 'NONE'`, which is true for AGENCY_MANAGER as well. So on a real
+// agency manager's token they are not companions of a staff role - they are a wider grant than the
+// role, and reading them as a grant in their own right admitted the role this file excludes, one line
+// above the branch that refuses it. That is why isStaff() asks the role first and reads the two older
+// forms only on a token with no `adminRole`: a build that predates the role still sends them, and a
+// token that carries the role is answered by the role.
+//
+// Consequence for a new role: every call site above assumes the role's preset is a superset of what
+// the site needs, and that the role is meant to read other people's documents at all. Check both
+// before it ships.

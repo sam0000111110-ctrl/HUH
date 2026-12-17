@@ -235,62 +235,76 @@ service cloud.firestore {
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    // The fields on a profile only the backend may write: the role, the account status, the age gate,
-    // the money, and the two entitlement claims the server computes.
+    // What a client may write to a profile document, and nothing else.
     //
-    // They were refused on the owner's own write and allowed on the staff one, which is the wrong way
-    // round for the age gate: a MODERATION_ADMIN token could clear `underageLocked` or set
-    // `ageVerified` on any account, and the age_verifications create rule reads `underageLocked` off
-    // this document - so clearing it reopened age submission with no audit row and no reviewer. Staff
-    // change these through the backend routes (USER_STATUS, AGE_REVIEWS), which audit every one, and
-    // no client path in app/ writes any of them as staff.
+    // This was a denylist until it was converted: 25 named fields refused, everything else writable
+    // by its owner. A denylist refuses only what someone remembered to name, and four fields the
+    // backend writes to this document were never named: accessRevokedAtMs, accessRevokedReason,
+    // underageLockedAtMs and phoneNumber.
     //
-    // vipActive and broadcastLevel are claims the server computes (the subscription view and the badge
-    // level) and puts on the token; the stream-chat rule reads them there. Nothing reads them from
-    // this document today, and they are closed here anyway: the next person to read one from the
-    // profile would inherit an entitlement its owner can grant himself.
-    function privilegedProfileFields() {
+    // accessRevokedAtMs is the one that matters. accountNotRevoked() above compares the token's
+    // auth_time with it, and it exists for the token minted before a ban, whose claim still says
+    // active. An account holding one could delete the mark from its own document and keep reading
+    // until that token expired, which is the case the mark was added for. The emulator test
+    // profilesAllowlistRedBefore.test.js shows that write landing against the rules this replaces.
+    //
+    // The list is derived from what the app writes, not from what seemed plausible, because an
+    // allowlist built from guesses breaks legitimate writes and nobody notices until a user cannot
+    // edit their own bio. Every entry, with the lines that write it, in
+    // app/src/main/java/com/example/data/remote/FirestoreChatService.kt:
+    //   :85-106   the signup payload (create, so not this rule)
+    //   :114-129  the sign-in heal: displayName, photoUrl, and email and dob removed
+    //   :206-214  the age-verification submit: age, acceptedTermsAt, acceptedPrivacyAt
+    //   :645-653  the profile save: displayName, bio, country, gender
+    //   :673-687  the same save, for the fields a caller leaves out
+    //   :708-715  the privacy save: profileVisibility, directMessagePermission
+    // probe-client.js replays those payloads and fails when one is refused.
+    //
+    // email and dob are listed for the removal only: the heal deletes them from documents old
+    // enough to carry them, and profileHasNoNewPii() still refuses a new value on the owner's path.
+    //
+    // What it keeps out, and why each one is the backend's: the role and the account status
+    // (isAdmin, adminRole, status, statusReason, isAgent, isHost, hostStatus,
+    // agentCommissionPercent, hostCommissionPercent) come from the audited USER_STATUS route; the age
+    // gate (ageVerified, ageVerificationStatus, underageLocked, underageLockedReason) from
+    // AGE_REVIEWS, because the age_verifications create rule reads underageLocked off this document
+    // and clearing it reopened age submission with no audit row and no reviewer; the money
+    // (pointsBalance, debtCoins, heldCoins, totalAccumulatedPoints, totalPointsSpent,
+    // hostEarningsCoins, subAgentsEarningsCoins, subAgentsCount) belongs to the ledger; vipActive and
+    // broadcastLevel are claims the server computes and the stream-chat rule reads from the token, so
+    // nothing reads them here today and the next person to do so would inherit an entitlement its
+    // owner can grant himself; uid and createdAt are fixed at create.
+    function clientWritableProfileFields() {
       return [
-        'uid',
-        'isAdmin',
-        'adminRole',
-        'status',
-        'statusReason',
-        'underageLocked',
-        'underageLockedReason',
-        'isAgent',
-        'isHost',
-        'hostStatus',
-        'ageVerified',
-        'ageVerificationStatus',
-        'agentCommissionPercent',
-        'hostCommissionPercent',
-        'pointsBalance',
-        'debtCoins',
-        'heldCoins',
-        'totalAccumulatedPoints',
-        'totalPointsSpent',
-        'hostEarningsCoins',
-        'subAgentsEarningsCoins',
-        'subAgentsCount',
-        'vipActive',
-        'broadcastLevel',
-        'createdAt'
+        'displayName',
+        'bio',
+        'country',
+        'gender',
+        'photoUrl',
+        'profileVisibility',
+        'directMessagePermission',
+        'age',
+        'acceptedTermsAt',
+        'acceptedPrivacyAt',
+        'email',
+        'dob',
+        'updatedAt'
       ];
     }
 
     function isSafeUserSelfUpdate() {
       return isTokenAccountActive() &&
         profileHasNoNewPii() &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedProfileFields()) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(clientWritableProfileFields()) &&
         request.resource.data.updatedAt is timestamp &&
         request.resource.data.updatedAt <= request.time;
     }
 
-    // Staff may write another account's profile - a moderation note, a display name, the fields the
-    // app edits - but not the privileged ones: those are the backend's, on the routes that audit them.
+    // Staff may write another account's profile - a rename, the fields the app edits - under the same
+    // allowlist, so the two rules cannot drift apart. No client path in app/ writes another account's
+    // document at all; what the backend writes goes through the routes that audit it.
     function isSafeStaffUpdate() {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(privilegedProfileFields());
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(clientWritableProfileFields());
     }
 
     // One query for a user's own messages, across every chat.
