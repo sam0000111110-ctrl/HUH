@@ -31,7 +31,7 @@ client only ever updates the preview on one that exists).
 | 11 | calls create, callerName = the users document displayName (FirestoreCallSignalingService.kt:56-79) | ALLOW |
 | 12 | calls create, callerName blank (local profile not synced) | **DENY**, on purpose |
 | 13 | calls update, status+lastActorId+seq by the callee (FirestoreCallSignalingService.kt:91-104) | ALLOW |
-| 14 | streams update, host sets blockedViewerUids (rule rejects direct writes: firestore.rules:640-642) | **DENY**, on purpose: the block is a server write (`POST /api/streams/:id/block`), because it also has to reach the room's token mint |
+| 14 | streams update, host sets blockedViewerUids (rule rejects direct writes: firestore.rules:654-656) | **DENY**, on purpose: the block is a server write (`POST /api/streams/:id/block`), because it also has to reach the room's token mint |
 | 15 | streams/{id}/messages create, client payload (FirestoreChatService.kt:448-469) | ALLOW |
 | 16 | reports create, LIVE_STREAM payload (FirestoreChatService.kt:538-553) | ALLOW |
 | 17 | reports create, USER_PROFILE payload (FirestoreChatService.kt:576-590) | ALLOW |

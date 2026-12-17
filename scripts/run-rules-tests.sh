@@ -28,7 +28,8 @@ node scripts/rules-isolation-probe.cjs seed
 reset_data
 node scripts/rules-isolation-probe.cjs check
 
-for f in firestore.test.js ageVerificationRule.test.js dmRuleBypass.test.js storage.test.js rules3.test.js rules.surprises.test.js rules.report23.test.js; do
+for f in firestore.test.js ageVerificationRule.test.js dmRuleBypass.test.js storage.test.js rules3.test.js rules.surprises.test.js rules.report23.test.js \
+  profilesAllowlist.test.js profilesAllowlistRedBefore.test.js; do
   reset_data
   node --test "$f"
 done
