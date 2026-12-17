@@ -302,3 +302,45 @@ The 50-concurrent tail belongs to the money writes, and this change does not tou
 measures a deployment above the box this ran on, two instances of the snapshot scheduler against a
 real second replica, or a production-shaped Postgres. The recompute's cost grows with the number of
 accounts and activity rows; the interval is the knob, and it is configuration for exactly that reason.
+
+### Rebased onto main at cca9f43e, with everything merged
+
+The numbers above were measured on the branch as it was cut. Main then took the pool, counters and
+tracing work, the read-only money ensure and the batched gift reads, so the branch was rebased onto
+cca9f43e and the same harness run again on the result, at 10 and 50 concurrent with the full mix.
+
+| configuration | level | rps | p50 | p95 | p99 | 5xx | timeouts | correct | verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| main as it stands (flag off) | 10 | 28.7 | 12 ms | 3961 ms | 4104 ms | 0 | 0 | all | fail (capacity) |
+| main as it stands (flag off) | 50 | 35.9 | 267 ms | 1176 ms | 2210 ms | 31 | 28 | 650 / 709 | fail (correctness) |
+| this branch (flag on) | 10 | 488.0 | 15 ms | 54 ms | 83 ms | 0 | 0 | 4887 / 4891 | fail (capacity: 488 rps) |
+| this branch (flag on) | 50 | 653.7 | 36 ms | 259 ms | 1162 ms | 1 | 0 | 6602 / 6617 | fail (correctness: one gift send) |
+
+The leaderboard's own numbers on the same runs:
+
+| configuration | level | requests | answered | 5xx | p50 | p95 | p99 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| main as it stands | 10 | 30 | 30 | 0 | 3992 ms | 4160 ms | 4170 ms |
+| main as it stands | 50 | 63 | 4 | 31 (+28 timeouts) | 4894 ms | 5104 ms | 5104 ms |
+| this branch | 10 | 502 | 502 | 0 | 17 ms | 33 ms | 51 ms |
+| this branch | 50 | 675 | 675 | 0 | 39 ms | 71 ms | 96 ms |
+
+Idle `GET /api/ranks/leaderboard` with the flag on: 744 ms before the first pass lands (the read
+falls back to the live query), then 13.7, 9.1, 6.8, 6.3 ms once it has.
+
+Three things in that table that are not about this change, and that a launch number has to say out
+loud:
+
+1. **The 488 rps at 10 concurrent is the client, not the server.** The harness is closed-loop: ten
+   workers, one request each in flight. At a mean latency of about 20 ms one worker can complete
+   about 50 requests a second, so ten of them top out near 500 whatever the server can do. The same
+   mix at 50 concurrent reached 653.7 rps. The 600 rps line is only reachable at a concurrency high
+   enough to keep the client busy, and this is the reason the level matters as much as the rate.
+2. **Main as it stands fails the leaderboard's line by ten times** (p95 4160 ms against 400 ms at 10
+   concurrent) and takes the whole run down with it at 50 (31 server errors, 28 timeouts). With the
+   flag on, the same endpoint answers p95 33 ms and 71 ms with no failures.
+3. **One gift send failed at 50 concurrent with the flag on**, out of 308: `canceling statement due to
+   lock timeout` on `POST /api/wallet/gift`. The ledger invariants still pass, so it charged nothing.
+   That failure is in the money path, which this change does not touch; it appears here because the
+   snapshot lets the run push 308 gift sends through in ten seconds instead of 32. The flag-off run
+   never reached it.
