@@ -2,7 +2,7 @@
 # Written by `node scripts/check-doc-citations.mjs --write-fingerprints`. Every changed line here is
 # a citation whose content a person is accepting; --check-fingerprints fails on a mismatch, on a
 # citation with no line here, and on a mismatch that lands in more than one place in the file.
-docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:1081|685465f450b3c41a|suspend fun deleteAccountPermanently(): Result<Unit> =
+docs/account-deletion.md|02072b8b59487490|AyerRepository.kt:1090|685465f450b3c41a|suspend fun deleteAccountPermanently(): Result<Unit> =
 docs/account-deletion.md|02072b8b59487490|AyerRepositoryAuthSession.kt:745|69b6a9a4c13a79d3|val api = platformApi
 docs/account-deletion.md|02072b8b59487490|AyerRepositoryAuthSession.kt:747|1e08b82882260e42|val bearer = getBearerHeader()
 docs/account-deletion.md|02072b8b59487490|AyerRepositoryAuthSession.kt:751|4836b0febd0c3763|val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
@@ -21,7 +21,7 @@ docs/account-deletion.md|3d6caf3fc2ad9e32|UserProfileSettingsCards.kt:612-635|36
 docs/account-deletion.md|3f7ef44714a055bb|backend/src/routes/account.js:63|cf29851cb8c4946a|const contentCleanup = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: user.uid })
 docs/account-deletion.md|4ff128500e0ac7ae|backend/src/routes/account.js:23|b7d80670b66e73b6|const moneyLeftBehind = await Promise.resolve(activeLedger.getAccountDeletionMoneySummary({ uid: use
 docs/account-deletion.md|5f9e2adacc2eaa98|AyerRepositoryAuthSession.kt:571|8bc667d8183478d5|* Failure is returned, not thrown: a user who taps sign out has to end up signed out on this
-docs/account-deletion.md|681953399343254d|AyerRepository.kt:1081-1082|d5cbbb559978c94c|suspend fun deleteAccountPermanently(): Result<Unit> =
+docs/account-deletion.md|681953399343254d|AyerRepository.kt:1090-1091|d5cbbb559978c94c|suspend fun deleteAccountPermanently(): Result<Unit> =
 docs/account-deletion.md|681953399343254d|AyerRepositoryAuthSession.kt:760|a19cd16795654083|val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
 docs/account-deletion.md|681953399343254d|AyerRepositoryAuthSession.kt:800|8d13ac23d3efffda|clearLocalSessionData()
 docs/account-deletion.md|681953399343254d|backend/src/routes/account.js:43|0664b32ac41be6e7|const mediaCleanup = await cleanupPaidMediaForDeletedUser({ adminBridge, fetchImpl, uid: user.uid })
@@ -32,19 +32,19 @@ docs/account-deletion.md|681953399343254d|backend/src/routes/account.js:63|cf298
 docs/account-deletion.md|6fa6e91bbc47fdd8|backend/src/routes/account.js:59|0e10bce0435f2fe6|await markAccessRevoked(user.uid, 'DELETED');
 docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AccountDeletionAuth.kt:39-42|b9b636bc84a42b98|fun refusalOf(error: Throwable?): Refusal = when {
 docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AyerRepositoryAuthSession.kt:749|83192a424e149d25|return Result.failure(AyerError(R.string.err_account_delete_reauth))
-docs/account-deletion.md|7115a7dcc6875404|AyerViewModel.kt:2302-2306|82457de7615239b9|if (fresh.isFailure) {
+docs/account-deletion.md|7115a7dcc6875404|AyerViewModel.kt:2309-2313|82457de7615239b9|if (fresh.isFailure) {
 docs/account-deletion.md|79ad117dd2efe6a8|ledgerStore.js:5627|5befc9f23cb1abc9|async deleteUserAccount({ uid }) {
 docs/account-deletion.md|79ad117dd2efe6a8|postgresLedgerStore.js:5842|d9f7aacf5691c12e|async deleteUserAccount({ uid }) {
 docs/account-deletion.md|7fed6266b8df47c7|UserProfileScreen.kt:848-849|26f096f16aec29e2|onDeleteAccount = {
 docs/account-deletion.md|a3c516d40cf6860d|backend/src/routes/account.js:24|821379a57c281ea0|await terminateAllUserRealtimeSessions({ uid: user.uid, activeLedger, reason: 'ACCOUNT_DELETED' });
 docs/account-deletion.md|c84402b45598f387|backend/src/routes/account.js:51|2de002576dd684a4|const accountDocuments = await deleteAccountScopedDocuments({ adminBridge, uid: user.uid }).catch(()
 docs/account-deletion.md|d657be3f3a94c9a6|UserProfileSettingsCards.kt:543-553|c2fb3019e1e441e0|.testTag("btn_delete_account_action")
-docs/account-deletion.md|da6262d518c5b1df|AyerRepository.kt:1081|685465f450b3c41a|suspend fun deleteAccountPermanently(): Result<Unit> =
-docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:2306-2310|a0796c91aadbc709|}
+docs/account-deletion.md|da6262d518c5b1df|AyerRepository.kt:1090|685465f450b3c41a|suspend fun deleteAccountPermanently(): Result<Unit> =
+docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:2313-2317|a0796c91aadbc709|}
 docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:71|d888a2167ef59b9c|import com.example.data.repository.AyerRepository
 docs/account-deletion.md|da6262d518c5b1df|UserProfileScreen.kt:850|bad547ee1f663e28|reauthenticate = { AccountDeletionReauth.reauthenticate(context) }
 docs/account-deletion.md|da6262d518c5b1df|util/AccountDeletionReauth.kt:30|d282a91b0c8e5545|suspend fun reauthenticate(context: Context): Result<Unit> {
-docs/account-deletion.md|dbaced5daacf34fa|AyerViewModel.kt:2310|c0cc7007382391f0|_uiNotice.value = msg(R.string.vm_account_deleted)
+docs/account-deletion.md|dbaced5daacf34fa|AyerViewModel.kt:2317|c0cc7007382391f0|_uiNotice.value = msg(R.string.vm_account_deleted)
 docs/account-deletion.md|df5ecec4c90722b5|accountAuthDeletion.js:17-24|5dd4eaeadfcf56b4|async function disableAndRevoke(adminBridge, uid) {
 docs/account-deletion.md|df5ecec4c90722b5|accountAuthDeletion.js:33|6ac443a57d34d251|export async function deleteAuthUserForDeletedAccount({ adminBridge, uid } = {}) {
 docs/account-deletion.md|df5ecec4c90722b5|backend/src/routes/account.js:39|16e808b746c6e644|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(()
@@ -92,24 +92,24 @@ docs/CALL_RELIABILITY.md|0faad8c7ab5d0855|CallLiveKitEngine.kt:249-257|0c4469b3a
 docs/CALL_RELIABILITY.md|181bc484fbd2ea9a|CallLiveKitEngine.kt:315-348|5cdacb9f423cda48|val ladderOn = CallReliabilityRuntime.isOn { it.degradationLadder }
 docs/CALL_RELIABILITY.md|63575ab89513c9ff|FirestoreCallSignalingService.kt:74|0e65b5e9aa104dcd|"callType" to callType.name,
 docs/call-reliability/FLAG_AUDIT.md|1820a19cca326ef1|backend/src/callStateMachine.js:81-84|ea7a71c3148af9e9|get enabled() {
-docs/call-reliability/FLAG_AUDIT.md|198bff2fc6932f75|AyerViewModel.kt:2900|4328e026f8ff15db|if (!config.flags.interruptions) return
+docs/call-reliability/FLAG_AUDIT.md|198bff2fc6932f75|AyerViewModel.kt:2907|4328e026f8ff15db|if (!config.flags.interruptions) return
 docs/call-reliability/FLAG_AUDIT.md|28e9cab1540581bd|CallForegroundService.kt:158|4732dbc6dc36057e|wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, CallSurvivalPolicy.WAKE_LOCK_TAG).apply
 docs/call-reliability/FLAG_AUDIT.md|28e9cab1540581bd|CallForegroundService.kt:170|cd333ee22a8f2cd8|wakeLock?.let { if (it.isHeld) it.release() }
 docs/call-reliability/FLAG_AUDIT.md|28e9cab1540581bd|CallSurvivalPolicy.kt:19|9b2f5f8b41473ab8|fun offerBatteryExemption(config: CallReliabilityConfigDto): Boolean = config.flags.osSurvival
-docs/call-reliability/FLAG_AUDIT.md|347ed4ba0d62de3a|AyerViewModel.kt:2807|7994758573a29f60|if (callReliabilityConfig().flags.honestConnected) {
+docs/call-reliability/FLAG_AUDIT.md|347ed4ba0d62de3a|AyerViewModel.kt:2814|7994758573a29f60|if (callReliabilityConfig().flags.honestConnected) {
 docs/call-reliability/FLAG_AUDIT.md|66b17e435b0d00d5|FirestoreCallSignalingService.kt:74|0e65b5e9aa104dcd|"callType" to callType.name,
 docs/call-reliability/FLAG_AUDIT.md|88f04334da15a37b|CallLiveKitEngine.kt:286-287|3a56bd8bc423177e|// Off unless networkChangeTrigger is on: starts recovery timing on a network change.
 docs/call-reliability/FLAG_AUDIT.md|88f04334da15a37b|CallNetworkWatcher.kt:43|cf378517c3899146|fun isEnabled(): Boolean = CallReliabilityRuntime.isOn { it.networkChangeTrigger }
-docs/call-reliability/FLAG_AUDIT.md|b16c004563a62880|AyerViewModel.kt:2719|2e3188f4ccf46534|if (callReliabilityConfig().flags.graceHangup) {
-docs/call-reliability/FLAG_AUDIT.md|b16c004563a62880|backend/src/routes/webhooks.js:76|9411f530a6bdac8a|if (callReliabilityConfig.flags.graceHangup) {
 docs/call-reliability/FLAG_AUDIT.md|b17328af5187d6d9|CallLiveKitEngine.kt:290|ee4e4fe2fdc30c8f|if (CallReliabilityRuntime.isOn { it.fastDeathDetection }) {
 docs/call-reliability/FLAG_AUDIT.md|b17328af5187d6d9|CallMediaHealth.kt:93|f9c6059c66634db8|CallReliabilityRuntime.isOn { it.honestConnected } || CallReliabilityRuntime.isOn { it.fastDeathDete
 docs/call-reliability/FLAG_AUDIT.md|beb36b585f8dd3db|CallLiveKitEngine.kt:315-348|5cdacb9f423cda48|val ladderOn = CallReliabilityRuntime.isOn { it.degradationLadder }
 docs/call-reliability/FLAG_AUDIT.md|c33600de504b3f61|CallLiveKitEngine.kt:249-257|0c4469b3a51c1283|if (CallReliabilityRuntime.isOn { it.audioPriority } && !CallReliabilityRuntime.isOn { it.degradatio
 docs/call-reliability/FLAG_AUDIT.md|c99128f1f7d4dee7|backend/src/callTelemetry.js:186|ccc18c4fc2f19d07|return Boolean(this.config?.flags?.telemetry);
 docs/call-reliability/FLAG_AUDIT.md|c99128f1f7d4dee7|CallTelemetry.kt:38|dc1415c730a07880|fun isEnabled(): Boolean = configProvider().flags.telemetry
+docs/call-reliability/FLAG_AUDIT.md|caffdd5eccfe669e|AyerViewModel.kt:2726|2e3188f4ccf46534|if (callReliabilityConfig().flags.graceHangup) {
+docs/call-reliability/FLAG_AUDIT.md|caffdd5eccfe669e|backend/src/routes/webhooks.js:76|9411f530a6bdac8a|if (callReliabilityConfig.flags.graceHangup) {
 docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|AyerFirebaseMessagingService.kt:84|d24c43de2118f21d|com.example.calls.CallPrewarm.warm(callId)
-docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|AyerViewModel.kt:2688|6d4b0e411d1ed674|val prewarmedToken = com.example.calls.CallPrewarm.cachedTokenFor(callId)
+docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|AyerViewModel.kt:2695|6d4b0e411d1ed674|val prewarmedToken = com.example.calls.CallPrewarm.cachedTokenFor(callId)
 docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|backend/src/callPrewarm.js:25|077e7bcd1059a34a|return Boolean(this.config?.flags?.startupSpeed);
 docs/call-reliability/FLAG_AUDIT.md|e3360537c0daddab|backend/src/server.js:766|868d62370b61ee4b|enabled: callReliabilityConfig.flags.admissionControl,
 docs/call-reliability/FLAG_AUDIT.md|ecfcf04a557b1c34|backend/src/server.js:811|386a56f370641662|maxAttempts: callReliabilityConfig.flags.incomingCallUi ? callReliabilityConfig.incoming.pushRetryCo
@@ -159,9 +159,9 @@ docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1934|b0a16b38bfcd5
 docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1935-1939|0d3d83db50caadc7|if (envProblems.length > 0) {
 docs/DEPLOY_RUNBOOK.md|93c295d4b5b17411|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
 docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/data/repository/AyerRepositoryAuthSession.kt:594|33556164134b653d|internal suspend fun AyerRepository.notifyServerSignOutImpl(): Result<Unit> {
-docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/ui/AyerViewModel.kt:3521|21fa5f7c51503e99|repository.notifyServerSignOut().getOrThrow()
-docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/sql/schema.sql:507-520|b719e06b809812b3|CREATE TABLE IF NOT EXISTS moderation_reports (
-docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/sql/schema.sql:743|3e27d7ab50fafdba|CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx ON moderation_reports (tar
+docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/ui/AyerViewModel.kt:3528|21fa5f7c51503e99|repository.notifyServerSignOut().getOrThrow()
+docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/sql/schema.sql:512-525|b719e06b809812b3|CREATE TABLE IF NOT EXISTS moderation_reports (
+docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/sql/schema.sql:748|3e27d7ab50fafdba|CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx ON moderation_reports (tar
 docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/src/ledger/ledgerRules.js:215|9ae0309e81b64466|export const MODERATION_REPORTS_PER_DAY = 20;
 docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/src/ledger/postgresLedgerStore.js:5451|6d2a2d7bfa3aafe7|const res = await this.pool.query(
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/chatMediaClearance.js:263|923866012daddc28|return { cleared: false, code: 'CHAT_MEDIA_VIDEO_NOT_SCORED', status: 409, ...base, reason: 'VIDEO_N
@@ -244,7 +244,7 @@ docs/legal/evidence-notes.md|3ed5afbae9e48207|backend/src/livekitJwt.js:17|3fe6a
 docs/legal/evidence-notes.md|3ed5afbae9e48207|backend/src/moderationService.js:66-67|ad6f262149cf70c0|* moderation budget fetch a page of their choosing - and an uploaded payload has to be a real image
 docs/legal/evidence-notes.md|3f66b3b57e31d87c|backend/src/hardening.js:27|e370a6b5466c8c7c|export function getClientIp(req, env = process.env) {
 docs/legal/evidence-notes.md|422bfd277bf51f2c|app/src/main/java/com/example/data/ChatMediaVerification.kt:72-73|5bcbd7a64e152c6e|internal fun shouldAsk(flagEnabled: Boolean, paidStoragePath: String?): Boolean =
-docs/legal/evidence-notes.md|422bfd277bf51f2c|app/src/main/java/com/example/ui/AyerViewModel.kt:3904|2b33b60148f27b21|repository.verifyPaidChatUpload(
+docs/legal/evidence-notes.md|422bfd277bf51f2c|app/src/main/java/com/example/ui/AyerViewModel.kt:3911|2b33b60148f27b21|repository.verifyPaidChatUpload(
 docs/legal/evidence-notes.md|422bfd277bf51f2c|app/src/main/java/com/example/ui/AyerViewModelAdmin.kt:56-58|02cebbb5f08b7bf8|val result = repository.submitModerationSample(
 docs/legal/evidence-notes.md|422bfd277bf51f2c|backend/src/chatMediaClearance.js:223|2e2a9201b0f88d61|export async function verifyChatMediaUpload({
 docs/legal/evidence-notes.md|422bfd277bf51f2c|backend/src/chatMediaClearance.js:71|1dd5759a43e5e47c|if (!ids) return { applied: false, reason: 'NO_CHAT_CONTEXT' };
@@ -446,8 +446,8 @@ docs/PLAY_CONSOLE_FACTS.md|f2f6185f04084218|app/build.gradle.kts:143|622e744d7f7
 docs/play-internal-track.md|54e2c7b602cbe880|app/build.gradle.kts:146|ac4e3b42815b1e77|applicationId = "com.aistudio.ayer.live"
 docs/play-internal-track.md|7a7cb6ee6e20d346|backend/src/playBillingVerifier.js:135|662b5611b55c029c|const expectedPkgName = env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live';
 docs/play-internal-track.md|7a7cb6ee6e20d346|backend/src/playReconciliation.js:41|4b10a6417f5dd382|const pkg = packageName || env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live';
-docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|app/src/main/java/com/example/ui/AyerViewModel.kt:3904|2b33b60148f27b21|repository.verifyPaidChatUpload(
-docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|app/src/main/java/com/example/ui/AyerViewModel.kt:3987|566b0851a658f157|mediaStoragePath = tierPaths.last(),
+docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|app/src/main/java/com/example/ui/AyerViewModel.kt:3911|2b33b60148f27b21|repository.verifyPaidChatUpload(
+docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|app/src/main/java/com/example/ui/AyerViewModel.kt:3994|566b0851a658f157|mediaStoragePath = tierPaths.last(),
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/chatMediaClearance.js:263|923866012daddc28|return { cleared: false, code: 'CHAT_MEDIA_VIDEO_NOT_SCORED', status: 409, ...base, reason: 'VIDEO_N
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/hardening.js:155-156|57e968a1638c6a16|if (String(env.CHAT_MEDIA_MODERATION_ENABLED || '').trim().toLowerCase() === 'true' && !hasModeratio
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/routes/adminRoutes.js:733|cd6450bc430f09f6|if (featureFlags.takedownRefundEnabled && hasAdminPermission(effectiveUser, ADMIN_PERMISSIONS.PAYOUT

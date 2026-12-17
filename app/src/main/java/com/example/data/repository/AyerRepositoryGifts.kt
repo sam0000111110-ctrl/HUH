@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import android.util.Log
 import com.example.R
 import com.example.data.model.GiftItem
 import com.example.data.remote.SendGiftRequestDto
@@ -71,7 +72,9 @@ internal suspend fun AyerRepository.sendGiftImpl(
         throw cancelled
     } catch (transport: Throwable) {
         // No answer at all. This is the case the key exists for: the charge may have committed
-        // and the person will tap again, and that tap has to be the same gift to the server.
+        // and the person will tap again, and that tap has to be the same gift to the server. The
+        // caller still gets a clean not-sent result, and the attempt keeps its key.
+        Log.w("AyerRepository", "gift send got no answer; the attempt keeps its key", transport)
         return GiftSendResult(sent = false)
     }
     // An answer arrived, of any kind: this attempt is decided, so a later tap is a new gift.
