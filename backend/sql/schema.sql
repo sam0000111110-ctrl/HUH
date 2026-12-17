@@ -113,7 +113,7 @@ CREATE TABLE IF NOT EXISTS ledger_entries (
     entry_type TEXT NOT NULL,
     bucket TEXT NOT NULL DEFAULT 'POINTS',
     delta BIGINT NOT NULL,
-    balance_after BIGINT NOT NULL CHECK (balance_after >= 0),
+    balance_after BIGINT CONSTRAINT ledger_entries_balance_after_check CHECK (CASE WHEN entry_type = 'PLATFORM_REVENUE' THEN balance_after IS NULL OR balance_after >= 0 ELSE NOT (balance_after IS NULL) AND balance_after >= 0 END),
     idempotency_key TEXT UNIQUE NOT NULL,
     reference_id TEXT,
     description TEXT NOT NULL,

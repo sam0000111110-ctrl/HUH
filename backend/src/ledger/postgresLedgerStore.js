@@ -2357,7 +2357,7 @@ export class PostgresLedgerStore {
           bucket: e.bucket,
           amount: Number(e.delta),
           delta: Number(e.delta),
-          balanceAfter: Number(e.balance_after),
+          balanceAfter: e.balance_after === null ? null : Number(e.balance_after), // null on a PLATFORM_REVENUE row: see migration 058
           idempotencyKey: e.idempotency_key,
           referenceId: e.reference_id || null,
           description: e.description,
@@ -6929,7 +6929,7 @@ export class PostgresLedgerStore {
             entryType: e.entry_type,
             bucket: e.bucket,
             delta: Number(e.delta),
-            balanceAfter: Number(e.balance_after),
+            balanceAfter: e.balance_after === null ? null : Number(e.balance_after), // null on a PLATFORM_REVENUE row: see migration 058
             metadata: e.metadata ?? null
           })
         },
@@ -6985,7 +6985,7 @@ export class PostgresLedgerStore {
           entryType: e.entry_type,
           bucket: e.bucket,
           delta: Number(e.delta),
-          balanceAfter: Number(e.balance_after),
+          balanceAfter: e.balance_after === null ? null : Number(e.balance_after), // null on a PLATFORM_REVENUE row: see migration 058
           // The provenance replays read the metadata of each row; without it a Postgres snapshot
           // could never agree with its own wallets.
           metadata: e.metadata ?? null
