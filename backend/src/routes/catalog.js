@@ -45,7 +45,7 @@ export function createCatalogRoutes({ callEngine, callReliabilityConfig, env, fe
       //
       // This route is served before the handler authenticates, and it stays public: a caller
       // with no valid token gets the list prices rather than a 401.
-      let giftViewer = null;
+      let giftViewer;
       try {
         giftViewer = await authenticateRequest(req, env, tokenVerifier);
       } catch {

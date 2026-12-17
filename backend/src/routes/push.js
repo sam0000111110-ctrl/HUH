@@ -65,7 +65,7 @@ export function createPushRoutes({ adminBridge, chatNotifyDedupe, logger, push, 
       const nowMs = Date.now();
       const isStale = (sentAtMs) => !(sentAtMs > 0) || nowMs - sentAtMs > CHAT_NOTIFY_RECENCY_WINDOW_MS || sentAtMs - nowMs > CHAT_NOTIFY_FUTURE_TOLERANCE_MS;
       const messageId = String(body.messageId || '').trim();
-      let storedMessage = null;
+      let storedMessage;
       if (messageId) {
         storedMessage = await adminBridge.getDocument({
           path: `private_chats/${chatId}/messages/${messageId}`
@@ -82,7 +82,7 @@ export function createPushRoutes({ adminBridge, chatNotifyDedupe, logger, push, 
         // composite index this query needs is missing, and folding that into "not found" made a
         // missing index look like "this sender has no message": every old build lost its
         // notifications silently and the log said nothing.
-        let recent = null;
+        let recent;
         try {
           recent = await adminBridge.queryRecentChatMessages({ chatId, senderUid: user.uid, limit: 1 });
         } catch (err) {
