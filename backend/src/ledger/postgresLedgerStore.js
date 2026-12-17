@@ -246,6 +246,17 @@ export class PostgresLedgerStore {
   async _creditPlatformRevenueTx(client, { amount, idempotencyKey, referenceId = null, description, metadata = {}, allowNegative = false }) {
     // See _creditPlatformRevenueSync: a reversal has to move the number the other way.
     if (amount === 0 || (amount < 0 && !allowNegative)) return null;
+    const flag = String(this.env?.PLATFORM_REVENUE_SNAPSHOT_ENABLED ?? '').trim().toLowerCase();
+    // With PLATFORM_REVENUE_SNAPSHOT_ENABLED the charge stops touching the treasury row: it cannot
+    // know the running total without the lock it is dropping, so it records NULL and the total is
+    // materialised from the ledger (platformRevenueSnapshot.js).
+    if (flag === 'true' || flag === '1') {
+      await client.query(`INSERT INTO ledger_entries (entry_uuid, uid, entry_type, bucket, delta, balance_after, idempotency_key, reference_id, description, metadata, created_at)
+         VALUES ($1,$2,'PLATFORM_REVENUE','PLATFORM_REVENUE',$3,NULL,$4,$5,$6,$7, to_timestamp($8::double precision/1000)) ON CONFLICT (idempotency_key) DO NOTHING`,
+        [crypto.randomUUID(), PLATFORM_TREASURY_UID, amount, idempotencyKey, referenceId, description, JSON.stringify(metadata), this.now()]
+      );
+      return null;
+    }
     // The treasury is a single row every charge touches, so it is the last row to rewrite per gift.
     const { wallet: platWallet } = await this._moneyEnsure(client, { uid: PLATFORM_TREASURY_UID });
     const nextBalance = Number(platWallet.platformRevenueCoins || 0) + Number(amount);
@@ -257,21 +268,10 @@ export class PostgresLedgerStore {
        VALUES ($1,$2,'PLATFORM_REVENUE','PLATFORM_REVENUE',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))
        ON CONFLICT (idempotency_key) DO NOTHING
        RETURNING entry_uuid`,
-      [crypto.randomUUID(), PLATFORM_TREASURY_UID, amount, nextBalance, idempotencyKey, referenceId, description, JSON.stringify(metadata),
-        this.now()
-      ]
+      [crypto.randomUUID(), PLATFORM_TREASURY_UID, amount, nextBalance, idempotencyKey, referenceId, description, JSON.stringify(metadata), this.now()]
     );
-    if (ins.rowCount === 0) {
-      return Number(platWallet.platformRevenueCoins || 0);
-    }
-    const upd = await client.query(
-      `UPDATE wallet_accounts
-       SET platform_revenue_coins = platform_revenue_coins + $1,
-           updated_at = NOW()
-       WHERE uid = $2
-       RETURNING *`,
-      [amount, PLATFORM_TREASURY_UID]
-    );
+    if (ins.rowCount === 0) return Number(platWallet.platformRevenueCoins || 0);
+    const upd = await client.query(`UPDATE wallet_accounts SET platform_revenue_coins = platform_revenue_coins + $1, updated_at = NOW() WHERE uid = $2 RETURNING *`, [amount, PLATFORM_TREASURY_UID]);
     return Number(upd.rows[0].platform_revenue_coins);
   }
 
