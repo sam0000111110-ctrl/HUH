@@ -131,12 +131,26 @@ test('the batch refuses a user with no wallet row', async () => {
   );
 });
 
-test('the treasury is not locked by the batch: its lock stays at the revenue credit, as before', () => {
+test('flag off: the treasury is not locked by the batch, and its lock stays at the revenue credit', () => {
   const text = readFileSync(new URL('../src/ledger/postgresLedgerStore.js', import.meta.url), 'utf8');
   const gift = text.slice(text.indexOf('async sendGiftAtomic('), text.indexOf('\n  async ', text.indexOf('async sendGiftAtomic(')));
   assert.ok(gift.includes('this._requireUsersTx(c, [senderUid, recipientUid])'), 'sender and recipient in one statement');
   assert.ok(!gift.includes('this._requireUsersTx(c, [senderUid, recipientUid, PLATFORM_TREASURY_UID])'),
     'and the treasury is not in it: batching it moved the lock to the start of the transaction and held it for the whole charge, which made every gift serialise against every other gift');
-  const treasury = text.slice(text.indexOf('async _creditPlatformRevenueTx('), text.indexOf('async _creditPlatformRevenueTx(') + 900);
-  assert.ok(treasury.includes('this._moneyEnsure(client, { uid: PLATFORM_TREASURY_UID })'), 'the treasury is still locked where the revenue credit takes it');
+  const credit = text.slice(text.indexOf('async _creditPlatformRevenueTx('), text.indexOf('async _creditPlatformRevenueTx(') + 1600);
+  const flagOff = credit.slice(credit.indexOf("if (flag === 'true' || flag === '1') {"));
+  assert.ok(flagOff.includes('this._moneyEnsure(client, { uid: PLATFORM_TREASURY_UID })'),
+    'with the flag off the treasury is still locked exactly where the revenue credit takes it');
+});
+
+test('flag on: no statement in the charge path touches the treasury row at all', () => {
+  // A stronger claim than the flag-off half: the row is not locked, not read and not written, so the
+  // batch cannot hold it either. If the lock ever moves back into this path, the first test fails; if
+  // the flagged path ever grows a treasury statement, this one does.
+  const text = readFileSync(new URL('../src/ledger/postgresLedgerStore.js', import.meta.url), 'utf8');
+  const credit = text.slice(text.indexOf('async _creditPlatformRevenueTx('), text.indexOf('async _creditPlatformRevenueTx(') + 1600);
+  const flagged = credit.slice(credit.indexOf("if (flag === 'true' || flag === '1') {"), credit.indexOf('// The treasury is a single row every charge touches'));
+  assert.ok(flagged.includes(',$3,NULL,'), 'the flagged row records no balance');
+  assert.ok(!flagged.includes('_moneyEnsure'), 'and no account is ensured');
+  assert.ok(!flagged.includes('wallet_accounts'), 'and no wallet row is read, locked or written');
 });
