@@ -81,6 +81,12 @@ docker compose -f deploy/docker-compose.prod.yml restart backend
 ```
 **[repo: deploy/docker-compose.prod.yml]** for the service name and file.
 
+**`BOOT_EXIT_ON_STORE_FAILURE` decides which of those two you get.** Off, which is the default,
+is exactly the behaviour above: the process keeps serving and you restart it by hand. On, the
+process logs one `store_init_failed` line naming the error and exits non-zero, so the restart
+policy is the retry and `docker compose ps` shows `Restarting`. Either way, read `/ready`, not
+`/live`: `/live` answers 200 in both cases.
+
 **If Caddy cannot get a certificate** the log says so and `https://<domain>` fails before it reaches
 the backend. Check the domain's `A` record points at this server and that 80 and 443 are open; the
 Caddyfile gets the certificate on its own once they are. **[repo: deploy/Caddyfile]**

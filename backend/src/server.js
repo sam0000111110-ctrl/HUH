@@ -1946,9 +1946,32 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     server, realtimeEngine, adminBridge, logger, metrics, getLedger, getCallStore,
     runSweeperTick, runContentPurgeNow, runRetentionPurgeNow
   } = createCallServer({ env: envWithDefaultStore });
+  // A store that cannot initialise leaves the process listening with every data route answering 500.
+  // Both stores cache the failed promise (see getLedger and getCallStoreAndHydrate), so nothing retries
+  // it, and `restart: unless-stopped` never fires because the process never exits: to a health check
+  // that only asks "is it listening" the service is up. Off by default, because a running system has
+  // to behave exactly as it does today until someone turns this on; on, the process exits non-zero and
+  // the restart policy becomes the retry, the same idiom the migrate service uses in
+  // deploy/docker-compose.prod.yml.
+  const bootExitOnStoreFailure = parseBoolFlag(env.BOOT_EXIT_ON_STORE_FAILURE, false);
   Promise.all([getLedger(), getCallStore()])
     .then(([store, callStore]) => console.log(`[ayer-calls-backend] Ready (ledger=${store.mode}, calls=${callStore.mode})`))
-    .catch((err) => console.error('[ayer-calls-backend] Initialization failed:', err.message));
+    .catch((err) => {
+      const reason = err?.message || String(err);
+      if (!bootExitOnStoreFailure) {
+        console.error('[ayer-calls-backend] Initialization failed:', reason);
+        return;
+      }
+      // One line, because this is what an operator reads at 2am: what failed, and what happens next.
+      console.error(JSON.stringify({
+        level: 'fatal',
+        msg: 'store_init_failed',
+        error: reason,
+        action: 'exiting non-zero so the restart policy retries the container. Serving instead would answer 500 on every data route while /live kept answering 200',
+        flag: 'BOOT_EXIT_ON_STORE_FAILURE'
+      }));
+      process.exit(1);
+    });
 
   // One pass every 15 seconds: stale calls, server-authoritative state, and the billing
   // catch-up. The pass itself lives in the factory, where the call settings it needs are in

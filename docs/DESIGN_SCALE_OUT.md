@@ -105,7 +105,7 @@ say what a degraded instance looks like.
 
 ## 5. Billing out of the event loop
 
-Today a 15 s `setInterval` (`backend/src/server.js:1958`) calls `billActiveCallMinutes`, which asks
+Today a 15 s `setInterval` (`backend/src/server.js:1981`) calls `billActiveCallMinutes`, which asks
 `callEngine.tickBilling()` for every due minute across every active call and charges them in one
 serial loop on the main thread (`backend/src/server.js:1586`). At 1,000 calls that is ~250 charges in one burst
 every 15 s, competing with request handling.
