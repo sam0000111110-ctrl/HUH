@@ -68,3 +68,34 @@ The throughput line above is NOT a capacity number.
 
 `backend/test/mixedLoadVerdict.test.js` holds that rule still: 1,000 rps with 5% failures is
 asserted to be a failed run.
+
+## Measuring what a round trip costs
+
+The database in production is on its own host, so every statement a request makes costs a network round
+trip that a test on one machine never pays. `backend/load/pg-latency-proxy.mjs` puts that cost back:
+it sits between the backend and Postgres and holds each chunk it receives from the client for a fixed
+number of milliseconds, so one statement costs one delay and a request that makes 32 statements costs 32
+delays. It delays per chunk, never per byte, so it models latency and not bandwidth. It is a measurement
+tool: nothing under `src/` imports it and CI never runs it.
+
+```bash
+node backend/load/pg-latency-proxy.mjs --listen 6543 --upstream 5433 --delay-ms 5 &
+DATABASE_URL=postgres://postgres@127.0.0.1:6543/huh_load backend/load/run.sh
+```
+
+Prove it before trusting it, with `backend/load/pg-latency-proxy-proof.mjs`, which sends the same 20
+small statements through a direct connection and through the proxy at 1 ms and 5 ms:
+
+```
+direct       per statement 0.138 ms  (20 statements in 3 ms)
+proxy +1ms   per statement 1.244 ms  (20 statements in 25 ms)
+proxy +5ms   per statement 5.313 ms  (20 statements in 106 ms)
+added by 1ms: 1.106 ms per statement
+added by 5ms: 5.175 ms per statement
+```
+
+One added millisecond of round-trip latency costs one millisecond per statement, which is the property
+the experiment depends on. Measured with it: a gift at 1 concurrent costs 8 ms at 0 ms of added latency,
+46 ms at 1 ms and 179 ms at 5 ms, which is 32 round trips times the round-trip latency, give or take the
+noise. At 50 concurrent the same added latency shows up as capacity (563 to 488 requests per second)
+rather than as gift latency, because queueing inside the database dominates there.
