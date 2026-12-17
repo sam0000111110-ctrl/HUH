@@ -54,6 +54,10 @@ export const ACTIVITY_TYPES = Object.freeze(['GIFT_SENT', 'GIFT_RECEIVED', 'MATC
 // The tables this seeder owns. `users` cascades to everything with a foreign key to it; gift_events
 // has no foreign key (a gift outlives an account) so it is named explicitly.
 export const SEED_TABLES = Object.freeze([
+  // The leaderboard snapshot has no foreign key to users (a score is derived data, not an account),
+  // so it is named here or a re-seed would leave a board describing the rows that were just replaced.
+  'leaderboard_snapshot',
+  'leaderboard_snapshot_meta',
   'gift_events',
   'ledger_entries',
   'ledger_holds',
@@ -160,8 +164,18 @@ async function main() {
       return;
     }
     if (accounts > 0 && reset) {
-      console.log(`--reset: truncating ${SEED_TABLES.join(', ')}`);
-      await client.query(`TRUNCATE ${SEED_TABLES.join(', ')} RESTART IDENTITY CASCADE`);
+      // Only the tables this database actually has: a seed run against a checkout older than a
+      // migration should not fail on a table that does not exist yet.
+      const present = await client.query(
+        `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename = ANY($1::text[])`,
+        [SEED_TABLES]
+      );
+      const names = new Set(present.rows.map((r) => r.tablename));
+      const toTruncate = SEED_TABLES.filter((t) => names.has(t));
+      console.log(`--reset: truncating ${toTruncate.join(', ')}`);
+      if (toTruncate.length > 0) {
+        await client.query(`TRUNCATE ${toTruncate.join(', ')} RESTART IDENTITY CASCADE`);
+      }
     }
 
     const counts = plannedCounts();

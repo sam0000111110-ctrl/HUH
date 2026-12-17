@@ -47,6 +47,7 @@ import { sweepPendingPaidMediaRevocations } from './paidMediaRefundRevoke.js';
 import { runContentPurge, createParkedRowsMonitor } from './contentPurge.js';
 import { runRetentionPurge, resolveRetentionConfig } from './retentionPurge.js';
 import { runMediaQuotaSweep } from './mediaQuota.js';
+import { createLeaderboardSnapshotScheduler } from './leaderboardSnapshot.js';
 import { createCatalogRoutes } from './routes/catalog.js';
 import { createWebhooksRoutes } from './routes/webhooks.js';
 import { createAuthRoutes } from './routes/auth.js';
@@ -1858,10 +1859,24 @@ export function createCallServer({
   const callsRoutes = createCallsRoutes({ adminBridge, apiKey, apiSecret, assertFeatureEnabled, billingScheduler, callEngine, callPrewarm, callStateSweeper, callTelemetry, featureFlags, fetchImpl, getCallStoreAndHydrate, livekitUrl, logger, modService, persistCallMutation, persistedCallIds, push, readJsonBody, ringRetry, sendJson });
   const pushRoutes = createPushRoutes({ adminBridge, chatNotifyDedupe, logger, push, readJsonBody, sendJson });
 
+  // The leaderboard's scheduled snapshot. Off unless LEADERBOARD_SNAPSHOT_ENABLED is set, and the
+  // factory only builds it: the timer starts in main(), so a test server never runs one by accident.
+  // The pool is resolved lazily, the same way the health probe resolves it, so an in-memory
+  // deployment simply has nothing to run.
+  const leaderboardSnapshotScheduler = createLeaderboardSnapshotScheduler({
+    getPool,
+    env,
+    logger,
+    nowProvider: () => Date.now()
+  });
+
   return {
     server,
     callEngine,
     realtimeEngine,
+    // The board's background pass, so an operator or a test can run one on demand.
+    leaderboardSnapshotScheduler,
+    runLeaderboardSnapshotNow: () => leaderboardSnapshotScheduler.runOnce(),
     // Use the same bridge and observability for the CLI jobs and the HTTP handlers.
     adminBridge,
     logger,
@@ -1944,7 +1959,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   };
   const {
     server, realtimeEngine, adminBridge, logger, metrics, getLedger, getCallStore,
-    runSweeperTick, runContentPurgeNow, runRetentionPurgeNow
+    runSweeperTick, runContentPurgeNow, runRetentionPurgeNow, leaderboardSnapshotScheduler
   } = createCallServer({ env: envWithDefaultStore });
   // A store that cannot initialise leaves the process listening with every data route answering 500.
   // Both stores cache the failed promise (see getLedger and getCallStoreAndHydrate), so nothing retries
@@ -1954,6 +1969,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // the restart policy becomes the retry, the same idiom the migrate service uses in
   // deploy/docker-compose.prod.yml.
   const bootExitOnStoreFailure = parseBoolFlag(env.BOOT_EXIT_ON_STORE_FAILURE, false);
+
+  // The creator leaderboard's snapshot: one background aggregate per configured interval, and the
+  // read path served from its table. Disabled by default; when disabled this is a no-op and the
+  // endpoint runs the query it has always run.
+  const snapshotStart = leaderboardSnapshotScheduler.start();
+  if (snapshotStart.started) {
+    console.log(`[ayer-calls-backend] leaderboard snapshot: every ${snapshotStart.intervalMs} ms, serving reads younger than ${snapshotStart.maxAgeMs} ms`);
+  }
   Promise.all([getLedger(), getCallStore()])
     .then(([store, callStore]) => console.log(`[ayer-calls-backend] Ready (ledger=${store.mode}, calls=${callStore.mode})`))
     .catch((err) => {

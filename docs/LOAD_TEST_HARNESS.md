@@ -208,3 +208,139 @@ under load was not in the mix, so 609 rps with zero errors was true and misleadi
 This harness adds the instrument. It does not fix the query. The fix (an index on
 `iap_transactions(uid)`, or the leaderboard reading counters it already maintains) is a separate
 change with its own review.
+
+## 10. The leaderboard snapshot, measured with this harness
+
+The harness found the leaderboard failing and then measured the two fixes. Both runs below use the
+same harness, box, seed, mix and levels as section 6.
+
+The first fix (migration 056, an index on `iap_transactions(uid)`) removed the scan but not the
+aggregate: 946 ms of a 986 ms plan was still the HashAggregate over 1.8M joined activity rows. The
+second fix stops running that aggregate on requests at all. One background pass per interval writes
+`(uid, score, position)` for every account into `leaderboard_snapshot`; the read path is two index
+reads over that table. The money path is untouched: nothing is written there when a gift or a boost
+is charged.
+
+It is behind `LEADERBOARD_SNAPSHOT_ENABLED`, off by default. Off, the store binds the statement it
+has always run, character for character, and a test holds that text against a frozen copy. The
+interval (`LEADERBOARD_SNAPSHOT_INTERVAL_MS`, default 30 s) and the maximum age a snapshot may have
+before it is refused (`LEADERBOARD_SNAPSHOT_MAX_AGE_MS`, default 5 minutes) are configuration.
+
+### Idle leaderboard latency
+
+| | before the index | after the index | snapshot, flag on |
+| --- | --- | --- | --- |
+| `GET /api/ranks/leaderboard` | 500 after 5.0 s | 743 ms, 200 | 12 ms first call, then 4-5 ms |
+
+### Levels, same harness and seed
+
+| run | level | rps | p50 | p95 | p99 | 5xx | timeouts | correct |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| before the index | 10 | 22.2 | 11 ms | 52 ms | 95 ms | 20 | 0 | 228 / 248 |
+| after the index | 10 | 29.7 | 11 ms | 3812 ms | 3985 ms | 0 | 0 | 359 / 359 |
+| snapshot | 10 | 626.9 | 13 ms | 47 ms | 79 ms | 0 | 0 | 6277 / 6277 |
+| before the index | 50 | 21.9 | 332 ms | 1141 ms | 2252 ms | 10 | 40 | 321 / 371 |
+| after the index | 50 | 36.3 | 268 ms | 1065 ms | 1736 ms | 31 | 31 | 652 / 714 |
+| snapshot | 50 | 632.0 | 38 ms | 290 ms | 1161 ms | 0 | 0 | 6392 / 6392 |
+
+The leaderboard endpoint on its own, which is the row that matters:
+
+| run | level | requests | answered | 5xx | timeouts | p50 | p95 | p99 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| before the index | 10 | 20 | 0 | 20 | 0 | - | - | - |
+| after the index | 10 | 30 | 30 | 0 | 0 | 3812 ms | 4014 ms | 4057 ms |
+| snapshot | 10 | 634 | 634 | 0 | 0 | 18 ms | 31 ms | 37 ms |
+| before the index | 50 | 42 | 0 | 2 | 40 | - | - | - |
+| after the index | 50 | 64 | 2 | 31 | 31 | 4791 ms | 5112 ms | 5112 ms |
+| snapshot | 50 | 646 | 646 | 0 | 0 | 47 ms | 78 ms | 115 ms |
+
+So the endpoint is inside the pass line at both levels: p95 31 ms and 78 ms against 400 ms, p99 37 ms
+and 115 ms against 1,000 ms, zero 5xx. The collateral 500s on `wallet-summary`, `badges-me` and
+`gifts-feed` are gone with it, because nothing on the read path is aggregating any more.
+
+The whole run at 50 concurrent still fails one line: p99 1,161 ms against 1,000 ms. That tail is not
+the leaderboard (p99 115 ms). It is the money writes: gift send p95 1,922 ms and p99 2,609 ms, boost
+purchase p95 1,492 ms, both unchanged from the after-index baseline (gift send p50 1,136 ms, p95
+1,933 ms there). Those are the slowest paths at 50 concurrent on this box and this change does not
+touch them.
+
+### What the recompute costs, and what it costs live traffic
+
+| situation | pass duration | effect on the read path |
+| --- | --- | --- |
+| idle database, one pass | 786 ms | none: it runs once per interval |
+| during a 50-concurrent run, 30 s interval | 1,179 ms | one pass per 30 s; 10 concurrent still passed at 626.9 rps |
+| during a run, 3 s interval (a pass every 3 s) | 1,510-1,847 ms | 10 concurrent fell to 525.7 rps, p95 47 -> 53 ms; 50 concurrent 632 -> 561.6 rps |
+
+The cost is the pass's CPU share. At the default 30 s a pass is about 4% of one core and the read
+path does not show it; at 3 s it is about 27% of one core and throughput drops 16%. The options if a
+deployment ever needs a shorter interval than its box can pay for: a longer interval (the read path
+does not care), running the pass on its own connection with a lower `statement_timeout` so a slow
+pass gives up rather than queueing, or moving the pass to a single dedicated worker. None of them is
+built here.
+
+### Staleness, end to end
+
+Measured on the same database with the flag on, `LEADERBOARD_SNAPSHOT_INTERVAL_MS=1000` and
+`LEADERBOARD_SNAPSHOT_MAX_AGE_MS=2000`:
+
+- fresh snapshot: 200 in 14 ms;
+- the advisory lock held by another session for 12 s, so every pass skipped (`leaderboard_snapshot_skipped`,
+  reason `locked_elsewhere`) and the snapshot aged past its maximum: the read fell back to the live
+  query, 200 in 766 ms, and logged `leaderboard_snapshot_fallback` with `reason: "stale"`, `ageMs:
+  6462`, `maxAgeMs: 2000`;
+- lock released: the next pass wrote and the read was 14 ms again.
+
+A restart does not empty it, because the snapshot is a table. A crashed pass leaves the previous
+snapshot in place until its age passes the limit, and then the read falls back. Two instances cannot
+write at once: the advisory lock makes the second skip. An in-memory deployment has no pool and the
+pass reports `no_pool` rather than failing.
+
+### What is still not covered
+
+The 50-concurrent tail belongs to the money writes, and this change does not touch them. Nothing here
+measures a deployment above the box this ran on, two instances of the snapshot scheduler against a
+real second replica, or a production-shaped Postgres. The recompute's cost grows with the number of
+accounts and activity rows; the interval is the knob, and it is configuration for exactly that reason.
+
+### Rebased onto main at cca9f43e, with everything merged
+
+The numbers above were measured on the branch as it was cut. Main then took the pool, counters and
+tracing work, the read-only money ensure and the batched gift reads, so the branch was rebased onto
+cca9f43e and the same harness run again on the result, at 10 and 50 concurrent with the full mix.
+
+| configuration | level | rps | p50 | p95 | p99 | 5xx | timeouts | correct | verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| main as it stands (flag off) | 10 | 28.7 | 12 ms | 3961 ms | 4104 ms | 0 | 0 | all | fail (capacity) |
+| main as it stands (flag off) | 50 | 35.9 | 267 ms | 1176 ms | 2210 ms | 31 | 28 | 650 / 709 | fail (correctness) |
+| this branch (flag on) | 10 | 488.0 | 15 ms | 54 ms | 83 ms | 0 | 0 | 4887 / 4891 | fail (capacity: 488 rps) |
+| this branch (flag on) | 50 | 653.7 | 36 ms | 259 ms | 1162 ms | 1 | 0 | 6602 / 6617 | fail (correctness: one gift send) |
+
+The leaderboard's own numbers on the same runs:
+
+| configuration | level | requests | answered | 5xx | p50 | p95 | p99 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| main as it stands | 10 | 30 | 30 | 0 | 3992 ms | 4160 ms | 4170 ms |
+| main as it stands | 50 | 63 | 4 | 31 (+28 timeouts) | 4894 ms | 5104 ms | 5104 ms |
+| this branch | 10 | 502 | 502 | 0 | 17 ms | 33 ms | 51 ms |
+| this branch | 50 | 675 | 675 | 0 | 39 ms | 71 ms | 96 ms |
+
+Idle `GET /api/ranks/leaderboard` with the flag on: 744 ms before the first pass lands (the read
+falls back to the live query), then 13.7, 9.1, 6.8, 6.3 ms once it has.
+
+Three things in that table that are not about this change, and that a launch number has to say out
+loud:
+
+1. **The 488 rps at 10 concurrent is the client, not the server.** The harness is closed-loop: ten
+   workers, one request each in flight. At a mean latency of about 20 ms one worker can complete
+   about 50 requests a second, so ten of them top out near 500 whatever the server can do. The same
+   mix at 50 concurrent reached 653.7 rps. The 600 rps line is only reachable at a concurrency high
+   enough to keep the client busy, and this is the reason the level matters as much as the rate.
+2. **Main as it stands fails the leaderboard's line by ten times** (p95 4160 ms against 400 ms at 10
+   concurrent) and takes the whole run down with it at 50 (31 server errors, 28 timeouts). With the
+   flag on, the same endpoint answers p95 33 ms and 71 ms with no failures.
+3. **One gift send failed at 50 concurrent with the flag on**, out of 308: `canceling statement due to
+   lock timeout` on `POST /api/wallet/gift`. The ledger invariants still pass, so it charged nothing.
+   That failure is in the money path, which this change does not touch; it appears here because the
+   snapshot lets the run push 308 gift sends through in ten seconds instead of 32. The flag-off run
+   never reached it.
