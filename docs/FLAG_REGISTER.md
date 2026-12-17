@@ -39,20 +39,21 @@ mechanism and the number behind each line, not that either stays true as the cod
 | 1 | `LEADERBOARD_SNAPSHOT_ENABLED` | the leaderboard stops taking the database down with it: p95 4,014 ms → 47 ms at 10 concurrent, and 0 server errors at 50 where the live query produced 31 |
 | 2 | `MONEY_ACCOUNT_READONLY` | the gift stops rewriting the rows it only reads: that upsert was 628 ms of a 640 ms gift at 50 concurrent |
 | 3 | `MONEY_BATCHED_GIFT_READS` | five fewer round trips per gift: p50 179 ms → 152 ms at 5 ms of added latency. Turn it on **after** `MONEY_ACCOUNT_READONLY`, which it was built on top of |
-| 4 | `LEDGER_RETRY_LOCK_TIMEOUT` | a lock timeout becomes a bounded retry instead of a 500: 14 × 500 in 6,757 gift requests at 60 concurrent → 0 in 6,399, with 18 absorbed |
-| 5 | `MONEY_READ_NO_LOCK` | two GET routes stop taking a write lock on the user row, so a wallet summary cannot 500 because a charge holds the row: 1 × 500 in 290 requests → 0 in 330, p95 1,254 ms → 909 ms |
-| 6 | `OBSERVABILITY_EXTRAS_ENABLED` | the request id on every log line a request touches, and a counter for money operations that failed rather than were refused. It measured free: 669.4 rps at 100 concurrent, inside the 650.0-712.3 band the same configuration produced without it. The slow-statement line from `PG_INSTRUMENTATION_ENABLED` carries the id only when this is also on |
-| 7 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot restarts the container instead of leaving a process that answers 200 on `/live` and 500 on everything that matters |
+| 4 | `TREASURY_CREDIT_LAST` | the treasury credit becomes the last statement before COMMIT, so the one row every gift serialises on is not held while the activity counters and the gift event are written: 897 → 1,145 tx/s and p95 210 → 157 ms in the isolated gift benchmark, and in the full mix 78% of sampled active sessions at 200 concurrent are waiting on that row |
+| 5 | `LEDGER_RETRY_LOCK_TIMEOUT` | a lock timeout becomes a bounded retry instead of a 500: 14 × 500 in 6,757 gift requests at 60 concurrent → 0 in 6,399, with 18 absorbed |
+| 6 | `MONEY_READ_NO_LOCK` | two GET routes stop taking a write lock on the user row, so a wallet summary cannot 500 because a charge holds the row: 1 × 500 in 290 requests → 0 in 330, p95 1,254 ms → 909 ms |
+| 7 | `OBSERVABILITY_EXTRAS_ENABLED` | the request id on every log line a request touches, and a counter for money operations that failed rather than were refused. It measured free: 669.4 rps at 100 concurrent, inside the 650.0-712.3 band the same configuration produced without it. The slow-statement line from `PG_INSTRUMENTATION_ENABLED` carries the id only when this is also on |
+| 8 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot restarts the container instead of leaving a process that answers 200 on `/live` and 500 on everything that matters |
 
-**Turn 1-5 on together, in one deploy, before real traffic.** They change how the money path and the
+**Turn 1-6 on together, in one deploy, before real traffic.** They change how the money path and the
 busiest read path behave under load, and the only honest way to know they hold is a load run at the
-level you intend to serve (`backend/load/run.sh`). Order 3 depends on 2; the other four are
+level you intend to serve (`backend/load/run.sh`). Order 3 depends on 2; the other five are
 independent of each other.
 
-**6 can go on at the same time as 1-5 or before them.** It changes no behaviour a user can see and no
+**7 can go on at the same time as 1-6 or before them.** It changes no behaviour a user can see and no
 throughput we can measure; it changes what you can see. There is no reason to deploy without it.
 
-**7 is independent of all of them** and should be on from the first deploy.
+**8 is independent of all of them** and should be on from the first deploy.
 
 **`PG_INSTRUMENTATION_ENABLED` is deliberately not on this list any more.** The argument for it was that
 you cannot diagnose the first incident without it, and that argument still holds. What changed is that it
@@ -164,7 +165,10 @@ feature writes when it starts, or ask the endpoint the flag changes:
   `MONEY_READ_NO_LOCK` was measured the other way round: with `MONEY_ACCOUNT_READONLY`,
   `MONEY_BATCHED_GIFT_READS` and `LEDGER_RETRY_LOCK_TIMEOUT` all on and the full mix, leaderboard
   included. So one combination has been measured and the others have not, and the launch order says
-  "turn 1-5 on together" on the strength of five separate runs rather than one.
+  "turn 1-6 on together" on the strength of six separate runs rather than one. `TREASURY_CREDIT_LAST` is
+  the weakest of the six in that sense: it was measured on an isolated gift benchmark, 200 distinct
+  senders, 6 s per cell, and the full-mix number in its row is a waiting-session share rather than a
+  before-and-after of the same run.
 - **The diagnostic cost was measured on 17 December, after this page was written**, on the same two-core
   box with the database on the same machine, each diagnostic flag alone with the three money flags on in
   every row, at 100 and 200 concurrent. Two things make the answer a range rather than a figure: the same
