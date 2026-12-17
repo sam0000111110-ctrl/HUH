@@ -73,12 +73,24 @@ for (const file of files) {
         record(match[1], file, line, "String(env.X ?? '') compared to 'true'");
       }
     }
+    // Pattern 5: a boolean default written inline, whatever the name. `String(process.env.X ?? 'false')`
+    // with no comparison anywhere near it is a flag that pattern 4 misses and the _ENABLED net below
+    // misses too, because the name does not carry the suffix. A 'true' or 'false' default is the tell:
+    // a string setting defaults to '', a port to a number, and only a switch defaults to 'false'.
+    for (const match of text.matchAll(/String\(\s*(?:this\.)?(?:process\.)?env\??\.([A-Z][A-Z0-9_]*) *\?\? *'(true|false)'/g)) {
+      record(match[1], file, line, `boolean default '${match[2]}' inline`);
+    }
   });
 }
 
 // Anything named *_ENABLED and read from the environment is a flag by construction, whatever pattern
-// reads it. This is the net under the four patterns above: a new reader that none of them match still
-// cannot smuggle a switch past the register.
+// reads it: `env.X`, `env?.X`, `process.env.X`, `process.env['X']` and `envFlag(env, 'X')` are all
+// covered. This is the net under the five patterns above.
+//
+// What no scan can catch: a switch whose name does not end in _ENABLED, has no inline boolean default,
+// and is read as bare truthiness (`if (process.env.SOMETHING)`) with no comparison. By reading that one
+// line there is nothing to tell it from a string setting. The convention is therefore part of the gate:
+// a new switch carries the _ENABLED suffix, a boolean default, or a comparison against 'true'.
 for (const file of files) {
   const lines = fs.readFileSync(file, 'utf8').split('\n');
   lines.forEach((text, index) => {

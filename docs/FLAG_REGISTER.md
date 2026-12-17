@@ -33,18 +33,21 @@ The set to turn on for the first deploy, in this order. Each line says what it b
 | 1 | `LEADERBOARD_SNAPSHOT_ENABLED` | the leaderboard stops taking the database down with it: p95 4,014 ms → 47 ms at 10 concurrent, and 0 server errors at 50 where the live query produced 31 |
 | 2 | `MONEY_ACCOUNT_READONLY` | the gift stops rewriting the rows it only reads: that upsert was 628 ms of a 640 ms gift at 50 concurrent |
 | 3 | `MONEY_BATCHED_GIFT_READS` | five fewer round trips per gift: p50 179 ms → 152 ms at 5 ms of added latency. Turn it on **after** `MONEY_ACCOUNT_READONLY`, which it was built on top of |
-| 4 | `PG_INSTRUMENTATION_ENABLED` | you cannot diagnose the first incident without it: it is what produced the 628-of-640 attribution above, and it records pool wait separately from query time, which decides whether the fix is the pool or the database |
-| 5 | `OBSERVABILITY_EXTRAS_ENABLED` | the request id on every log line a request touches, and a counter for money operations that failed rather than were refused. The slow-statement line from 4 carries the id only when this is also on |
-| 6 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot restarts the container instead of leaving a process that answers 200 on `/live` and 500 on everything that matters |
+| 4 | `LEDGER_RETRY_LOCK_TIMEOUT` | a lock timeout becomes a bounded retry instead of a 500: 14 × 500 in 6,757 gift requests at 60 concurrent → 0 in 6,399, with 18 absorbed |
+| 5 | `MONEY_READ_NO_LOCK` | two GET routes stop taking a write lock on the user row, so a wallet summary cannot 500 because a charge holds the row: 1 × 500 in 290 requests → 0 in 330, p95 1,254 ms → 909 ms |
+| 6 | `PG_INSTRUMENTATION_ENABLED` | you cannot diagnose the first incident without it: it is what produced the 628-of-640 attribution above, and it records pool wait separately from query time, which decides whether the fix is the pool or the database |
+| 7 | `OBSERVABILITY_EXTRAS_ENABLED` | the request id on every log line a request touches, and a counter for money operations that failed rather than were refused. The slow-statement line from 6 carries the id only when this is also on |
+| 8 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot restarts the container instead of leaving a process that answers 200 on `/live` and 500 on everything that matters |
 
-**Turn 1-3 on together, in one deploy, before real traffic.** They are the three that change how the
-money path and the busiest read path behave under load, and the only honest way to know they hold is a
-load run at the level you intend to serve (`backend/load/run.sh`).
+**Turn 1-5 on together, in one deploy, before real traffic.** They change how the money path and the
+busiest read path behave under load, and the only honest way to know they hold is a load run at the
+level you intend to serve (`backend/load/run.sh`). Order 3 depends on 2; the other four are
+independent of each other.
 
-**4 and 5 can go on at the same time as 1-3 or before them.** They change no behaviour a user can see;
+**6 and 7 can go on at the same time as 1-5 or before them.** They change no behaviour a user can see;
 they change what you can see. There is no reason to deploy without them.
 
-**6 is independent of all of them** and should be on from the first deploy.
+**8 is independent of all of them** and should be on from the first deploy.
 
 The flags that should stay **off** at launch, and why, are in section 3. The two that are already on and
 matter for compliance are in section 5: `RETENTION_PURGE_ENABLED` is **off**, which means the retention
@@ -57,6 +60,8 @@ windows in `docs/RETENTION.md` are not enforced yet.
 | `LEADERBOARD_SNAPSHOT_ENABLED` | `false` (`LEADERBOARD_SNAPSHOT_DEFAULTS.enabled`) | the creator leaderboard is served from a table a background pass fills, instead of aggregating every account and 1.8M activity rows per request | before: p95 4,014 ms at 10 concurrent, 31 server errors at 50, 36.3 rps. after: p95 47 ms at 10, 0 server errors at 50, 632 rps (`#1078`, `docs/LOAD_TEST_HARNESS.md`) | a snapshot older than `LEADERBOARD_SNAPSHOT_MAX_AGE_MS` is not served: the read falls back to the live query and logs it, so a dead recompute is slow rather than stale. Losing the table costs a recompute, not a coin: it is derived data and no money path writes it | migration 057 (runs in the deploy) and one recompute pass |
 | `MONEY_ACCOUNT_READONLY` | `false` | a money transaction's account ensure becomes a read instead of an upsert that set `updated_at` and took the row lock | at 50 concurrent the upsert was 628 ms of a 640 ms gift, 160.3 ms mean over 3.92 calls; the load mix passes at 10 and 50 with the flag on and fails at 50 with it off (`#1080`) | a money route no longer creates an account row, so a caller with no account row gets an error instead of a silent creation. That is the decided policy: a money route never creates accounts | independent |
 | `MONEY_BATCHED_GIFT_READS` | `false` | the sender's and recipient's locks and the rank reads are batched into fewer statements. The treasury is deliberately **not** batched, because its lock would then be held for the whole charge | gift p50 179 ms → 152 ms at 5 ms of added round-trip latency, five round trips removed (`#1084`) | same rows, same lock order (users then wallets); the treasury stays out so gifts do not serialise against each other. Needs `MONEY_ACCOUNT_READONLY` first: it edits the same function and was developed on top of it | `MONEY_ACCOUNT_READONLY` |
+| `LEDGER_RETRY_LOCK_TIMEOUT` | `false` | a transaction that hits the 2 s lock timeout (`55P03`) is retried, bounded, on the same idempotency key instead of surfacing a 500 | at 60 concurrent senders: flag off, 14 × 500 in 6,757 gift requests (0.21%), each after 2.01-2.03 s which is `PG_LOCK_TIMEOUT_MS` giving up; flag on, 0 × 500 in 6,399 with 18 absorbed by a retry that then succeeded (`#1085`) | it does not raise the ceiling, it turns a failure into a wait: in the retry case the user waits up to four seconds instead of two. Safe only because the retry re-runs the same idempotency key and takes the advisory lock, so an attempt that did commit cannot charge twice | independent; proven end to end by a Postgres test that holds the sender's row and asserts the gift succeeds and charges exactly once |
+| `MONEY_READ_NO_LOCK` | `false` | `GET /api/wallet/summary` and `GET /api/badges/me` read the user and wallet rows without the ensure-upsert and without `FOR UPDATE`, so a read cannot queue behind a charge holding the same account's rows | 50 concurrent, full mix: flag off, 290 wallet-summary requests, 1 × 500 (`55P03` at 2,067 ms), p50 851 ms, p95 1,254 ms; flag on, 330 requests, 0 × 500, p50 656 ms, p95 909 ms (`#1088`). The PR calls the count a rare event rather than a clean before/after: across four runs the flag-off summaries produced 1, 0 and 1 lock-timeout 500s and the flag-on run none | **a summary read taken while a charge is in flight can show the balance from before that charge commits**, where the locking read would have waited for it. A deliberate change to what a read means: a wallet summary is a snapshot. The read still never creates or modifies a row | independent |
 | `PG_INSTRUMENTATION_ENABLED` | `false` | wraps the pool so statement wait time, statement time, idle and queued connections, and a give-up counter are recorded, and every statement slower than `PG_SLOW_QUERY_MS` is logged with the request id it belongs to | no before/after of its own: it is the instrument, not the fix. What it produced is the attribution in `MONEY_ACCOUNT_READONLY`'s row (`#1077`) | one counter and one log line per slow statement. `PG_SLOW_QUERY_MS=1` logs every statement, which is a lot of volume: use it to diagnose, not as a setting | the id on the slow-statement line needs `OBSERVABILITY_EXTRAS_ENABLED` |
 | `OBSERVABILITY_EXTRAS_ENABLED` | `false` | the request id reaches every log line a request causes, and a counter counts money operations that failed rather than being refused | no measurement of its own; it is what makes the slow-statement line from `PG_INSTRUMENTATION_ENABLED` traceable to a request | a small cost on every log line. Off is the old path, not a new one that behaves the same: no context is entered and no field is added | independent, but pairs with `PG_INSTRUMENTATION_ENABLED` |
 | `BOOT_EXIT_ON_STORE_FAILURE` | `false` | a store that cannot initialise at boot logs one `store_init_failed` line and exits non-zero, so the container's restart policy retries, instead of serving 500s behind a 200 on `/live` | the defect is reproducible: with the flag off the process keeps answering `/live` 200 with the database unreachable, with it on it exits 1 (`backend/test/bootStoreFailure.test.js`, `#1079`) | a database that is briefly unavailable at boot restarts the container rather than running degraded, which is the intent. It does not retry inside the process; the supervisor does | independent |
@@ -141,9 +146,12 @@ feature writes when it starts, or ask the endpoint the flag changes:
 - **No flag here has been turned on in production**, because there is no production yet. Every number
   in section 2 was measured on a two-core box with the server, the client and PostgreSQL on the same
   machine, which is a floor and not a statement about the VPS.
-- **The three money and leaderboard flags were measured with the others off**, one change at a time, on
-  a mix that removed the leaderboard for the money runs because its timeouts contaminated every other
-  endpoint. Turning 1-3 on together has not been measured as a combination.
+- **The first three were measured with the others off**, one change at a time, on a mix that removed
+  the leaderboard for the money runs because its timeouts contaminated every other endpoint.
+  `MONEY_READ_NO_LOCK` was measured the other way round: with `MONEY_ACCOUNT_READONLY`,
+  `MONEY_BATCHED_GIFT_READS` and `LEDGER_RETRY_LOCK_TIMEOUT` all on and the full mix, leaderboard
+  included. So one combination has been measured and the others have not, and the launch order says
+  "turn 1-5 on together" on the strength of five separate runs rather than one.
 - **`PUSH_ENABLED` and `TRUST_PROXY` differ between the code default and the compose.** Both are stated
   above rather than reconciled: reconciling them is a change, and this document does not change
   defaults.
