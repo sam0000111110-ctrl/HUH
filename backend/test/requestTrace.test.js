@@ -100,12 +100,12 @@ async function startServer(env) {
 function captureLogs() {
   const lines = [];
   const originals = { log: console.log, warn: console.warn, error: console.error };
-  const capture = (level) => (text) => {
+  const capture = () => (text) => {
     try { lines.push(JSON.parse(String(text))); } catch { lines.push({ msg: String(text) }); }
   };
-  console.log = capture('log');
-  console.warn = capture('warn');
-  console.error = capture('error');
+  console.log = capture();
+  console.warn = capture();
+  console.error = capture();
   return {
     lines,
     restore() { console.log = originals.log; console.warn = originals.warn; console.error = originals.error; }
