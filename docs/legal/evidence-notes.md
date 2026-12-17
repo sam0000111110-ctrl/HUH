@@ -79,7 +79,7 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 |---|---|
 | In-app path | `app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:848-852` (the delete action, with reauthentication), `app/src/main/res/values-en/strings.xml:859` (button label), `:868-870` (confirmation and its label), `app/src/main/java/com/example/util/AccountDeletionReauth.kt:28` |
 | What is deleted, what is kept | the deletion rows in the Privacy Policy table above |
-| Other people see "deleted account" | `backend/src/ledger/postgresLedgerStore.js:5943` (`display_name='حساب محذوف'`) |
+| Other people see "deleted account" | `backend/src/ledger/postgresLedgerStore.js:5978` (`display_name='حساب محذوف'`) |
 | Deletion by email | there is no such inbox yet: `[[PRIVACY EMAIL]]` is an owner fact |
 
 | Users can report a person, a message, a stream or a call | `backend/src/routes/moderation.js:54` (`POST /api/reports`), `firestore.rules:748-755` (a report is created by its reporter and can only be read by them or an administrator) |

@@ -32,6 +32,11 @@ test('with the flag off the credit is taken before the activity counters', () =>
   assert.ok(firstActivity > offSite, 'the flag-off credit must run before the activity counters');
 });
 
+// Anything that could reach the database. Word boundaries, so `DELETE` with no trailing space cannot
+// slip past, and the helpers the store writes through, so a rename does not hide a statement. This is
+// a structural check on the shape of the code, not a scan for one list of spellings.
+const STATEMENT = /\b(INSERT|UPDATE|DELETE|SELECT|MERGE|UPSERT|TRUNCATE)\b|\b(c|client)\.query\s*\(|_Tx\s*\(|_moneyEnsure|_recordActivityTx/;
+
 test('with the flag on the credit is the last statement before the return', () => {
   const body = sendGiftBody();
   const onSite = body.indexOf('if (treasuryCreditLast) await creditTreasury();');
@@ -41,9 +46,24 @@ test('with the flag on the credit is the last statement before the return', () =
   assert.ok(lastActivity > 0 && giftEvent > 0, 'the statements the lock used to cover are gone');
   assert.ok(onSite > lastActivity, 'the flag-on credit must run after the activity counters');
   assert.ok(onSite > giftEvent, 'the flag-on credit must run after the gift event');
-  const tail = body.slice(onSite, body.indexOf('return {', onSite));
-  assert.ok(!/INSERT INTO|UPDATE |_recordActivityTx|_moneyEnsure/.test(tail),
-    'nothing may write after the flag-on credit, or the lock is held across it again');
+  const callLength = 'if (treasuryCreditLast) await creditTreasury();'.length;
+  const tail = body.slice(onSite + callLength, body.indexOf('return {', onSite));
+  assert.ok(!STATEMENT.test(tail),
+    `nothing may reach the database after the flag-on credit, or the lock is held across it again: ${tail.trim()}`);
+});
+
+test('the credit it defers to is the credit and nothing else', () => {
+  const body = sendGiftBody();
+  const arrowStart = body.indexOf('const creditTreasury = async () => {');
+  assert.ok(arrowStart > 0, 'the deferred credit is gone');
+  const arrowEnd = body.indexOf('\n      };\n', arrowStart);
+  assert.ok(arrowEnd > arrowStart, 'could not find the end of the deferred credit');
+  const arrow = body.slice(arrowStart, arrowEnd);
+  assert.equal((arrow.match(/\bawait\b/g) || []).length, 1,
+    'the deferred credit must make exactly one call, so nothing can be hidden inside it');
+  assert.ok(arrow.includes('_creditPlatformRevenueTx('), 'and that call must be the platform revenue credit');
+  assert.ok(!STATEMENT.test(arrow.slice(arrow.indexOf('_creditPlatformRevenueTx(') + 30)),
+    'no second statement may follow the credit inside the deferred call');
 });
 
 test('the credit is defined once and called from the two call sites only', () => {

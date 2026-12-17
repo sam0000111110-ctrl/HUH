@@ -140,7 +140,7 @@ docs/DEPLOY_RUNBOOK.md|45034f00aca1a37f|backend/src/hardening.js:135-137|3ec43cc
 docs/DEPLOY_RUNBOOK.md|47e2bd7d4888b9a5|backend/src/hardening.js:125-165|168065f7892911b4|export function validateProductionEnv(env = process.env) {
 docs/DEPLOY_RUNBOOK.md|482733ba5ecbc254|backend/src/ledger/postgresLedgerStore.js:4472|fa80ba06daa9f20a|`SELECT 1 FROM audit_logs WHERE action = 'ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION' AND target_id = $1
 docs/DEPLOY_RUNBOOK.md|4963dbe8a82a3373|backend/src/hardening.js:138|1707782e7420852e|if (/ayer_password@localhost/.test(String(env.DATABASE_URL || ''))) problems.push('DATABASE_URL stil
-docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledger/postgresLedgerStore.js:4089|fd5b4d5fb30842a8|if (!['APPROVED', 'PAID', 'REJECTED'].includes(norm)) throw new CallEngineError('INVALID_DECISION',
+docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledger/postgresLedgerStore.js:4102|06c76877f871a3f7|throw new CallEngineError('SELF_APPROVAL_FORBIDDEN', 'لا يمكن للمستخدم مراجعة أو اعتماد طلب السحب ال
 docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledgerStore.js:3815|8259e90b6af04d0e|throw new CallEngineError('SELF_APPROVAL_FORBIDDEN', 'لا يمكن للمستخدم مراجعة أو اعتماد طلب السحب ال
 docs/DEPLOY_RUNBOOK.md|68896f5a2fcdb2e9|backend/src/ledger/ledgerRules.js:28|36b40d7f34ee7335|export const PAYOUT_HOLD_HOURS = 24;
 docs/DEPLOY_RUNBOOK.md|68896f5a2fcdb2e9|backend/src/ledgerStore.js:3624|4c040573fb3b7a0c|_payoutHoldMs() {
@@ -355,7 +355,7 @@ docs/legal/evidence-notes.md|a26e9909846a0ee0|app/src/main/java/com/example/data
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:210|6847d17aa332c20c|function profileHasNoNewPii() {
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:215|e0d70801c74ab1fe|function isSafeUserSelfCreate(data, userId) {
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:343-345|248a86c0ac4203f2|match /private_settings/{docId} {
-docs/legal/evidence-notes.md|a944d740acd36a8c|backend/src/ledger/postgresLedgerStore.js:5943|5bd77b91c7c69175|// Read before the row is anonymised: after this the account no longer knows which contact it
+docs/legal/evidence-notes.md|a944d740acd36a8c|backend/src/ledger/postgresLedgerStore.js:5978|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
 docs/legal/evidence-notes.md|a9dabc1bb30514db|backend/src/profileAnonymize.js:50|0a1e538be87763fc|await adminBridge.setDocument({
 docs/legal/evidence-notes.md|a9dabc1bb30514db|backend/src/profileAnonymize.js:52|519aecd286f709df|merge: true,
 docs/legal/evidence-notes.md|a9dabc1bb30514db|backend/src/routes/account.js:52-54|eb86cc29853790f4|// The profile document stays as the referent every report, moderation record and payout row
