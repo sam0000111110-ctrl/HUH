@@ -253,10 +253,11 @@ test('the stream block list is read through exists(), so a missing row cannot re
 });
 
 test('the rules keep the block list and the gift fields out of a client write', () => {
-  assert.match(
-    rulesText,
-    /!request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasAny\(\['hostUid', 'blockedViewerUids'\]\)/
-  );
+  // The stream update rule is an allowlist now, so the block list and the host id are kept out by
+  // not being on the list rather than by being named in a denylist. That is the stronger shape and
+  // the one to pin: `hasOnly(['title'])` refuses every other field on the row, including the two this
+  // test was written for and every field the server starts writing later.
+  assert.match(rulesText, /affectedKeys\(\)\.hasOnly\(\['title'\]\)/);
   assert.match(rulesText, /!\(\s*'isGift' in request\.resource\.data\) \|\| request\.resource\.data\.isGift == false/);
   assert.match(rulesText, /!\(\s*'giftEmoji' in request\.resource\.data\)/);
 });

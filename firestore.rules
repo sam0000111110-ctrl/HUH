@@ -394,11 +394,21 @@ service cloud.firestore {
       // any uid and then read it, and anything filed under it. The Admin SDK bypasses these rules,
       // so the pairing path is unaffected.
       allow create: if false;
-      allow update: if isStaff() || (
-        isAuthenticated() &&
-        request.auth.uid in resource.data.participantIds &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['participantIds', 'createdAt'])
-      );
+      // The row is server-owned in full, and this was the last update denylist in the file. It named
+      // participantIds and createdAt, so a participant could write every other field on a document
+      // that no client writes and no client reads a field off: the app opens matches/{id}/messages
+      // and takes chatType from the backend's DTOs. A rule that permits writes nobody makes is
+      // attack surface with no feature behind it.
+      //
+      // The reason the field was locked is still the reason this is refused: the chat rules under
+      // this document resolve participation from participantIds, so a participant who can add a uid
+      // to it can read and post in a chat they were never paired into. That was true of one field
+      // and is now true of the document.
+      //
+      // Sam's decision, logged here for a one-word reversal: the match row is server-owned in full.
+      // The Admin SDK bypasses these rules, so the pairing path and every server-side repair are
+      // unaffected, and a staff write goes through the backend rather than through this rule.
+      allow update: if false;
       allow delete: if isStaff();
 
       match /messages/{messageId} {
@@ -633,11 +643,30 @@ service cloud.firestore {
         !exists(/databases/$(database)/documents/users/$(request.auth.uid)/blocks/$(request.resource.data.calleeId)) &&
         request.resource.data.callerName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName &&
         request.resource.data.callType in ['AUDIO', 'VIDEO'];
+      // What the two parties may write, and nothing else. It was a denylist, which refuses only the
+      // fields someone remembered to name, and four of the fields on this document were named: the
+      // identity ones below. Everything else was writable by either party, `callerName` included,
+      // and that is the name the callee's incoming-call screen renders.
+      //
+      // The list is what the app writes, from the two writes in
+      // app/src/main/java/com/example/calls/FirestoreCallSignalingService.kt:
+      //   :69-79  the invitation: callId, roomName, callerId, callerName, calleeId, callType,
+      //           status, updatedAt
+      //   :96-103 the state update: status, lastActorId, updatedAt, seq
+      // The invitation is a `set(..., merge)`, which is an update when the document already exists,
+      // so a retried invitation re-sends the create fields through this rule. Identical values make
+      // no diff and pass; callerName and callType are here because a caller who renamed themselves
+      // between the two attempts produces one, and the denylist allowed it.
+      //
+      // callerId, calleeId, callId and roomName stay out, which is the denylist's own four: a
+      // participant rewriting who the call is between is the thing that rule was for.
       allow update: if isAuthenticated() && (
         request.auth.uid == resource.data.callerId ||
         request.auth.uid == resource.data.calleeId ||
         isStaff()
-      ) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['callerId', 'calleeId', 'callId', 'roomName']);
+      ) && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'status', 'lastActorId', 'updatedAt', 'seq', 'callerName', 'callType'
+      ]);
       allow delete: if isStaff();
     }
 
@@ -651,9 +680,23 @@ service cloud.firestore {
       // a block also has to reach the room's token mint (joinBroadcast refuses a blocked viewer a
       // new token) and that is a server call. Two writers for one list is how a block the host
       // believes is in place stops nothing.
+      // What the host may write on the row the backend owns: the title, and nothing else.
+      //
+      // The server writes this document with eight fields - hostUid, hostName, title, roomName,
+      // status, blockedViewerUids, startedAtMs, updatedAtMs (backend/src/server.js
+      // publishStreamChatRow) - on start, on every block change and when a stream ends, and every
+      // client reads the row as truth. The denylist named two of the eight, so a host could rewrite
+      // the status of a live room, its start time or its host name, and a stale row could be made to
+      // say LIVE again.
+      //
+      // The app itself writes none of them: the only client-side reference to this document is a
+      // listener for blockedViewerUids (FirestoreChatService.kt:508). `title` is here because it is
+      // the one host write the tests pin (firestore.test.js:723), and it is also a field the server
+      // writes: a conflict, kept writable and recorded here rather than resolved by guessing, because
+      // removing it would refuse a caller the repository can show.
       allow update: if isAuthenticated() &&
         (resource.data.get('hostUid', '') == request.auth.uid || isStaff()) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['hostUid', 'blockedViewerUids']);
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title']);
       allow delete: if isAuthenticated() && (resource.data.get('hostUid', '') == request.auth.uid || isStaff());
 
       match /messages/{messageId} {

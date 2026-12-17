@@ -860,11 +860,34 @@ test("Match participants cannot add themselves or others to participantIds", asy
   });
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const malloryDb = testEnv.authenticatedContext(MALLORY_UID).firestore();
+
+  // The subject this case exists for: the chat rules under this document resolve participation from
+  // participantIds, so a participant who can add a uid to it can read and post in a chat they were
+  // never paired into.
   await assertFails(
     aliceDb.collection("matches").doc("match_pi").update({ participantIds: [ALICE_UID, BOB_UID, MALLORY_UID] })
   );
+
+  // The row is server-owned in full now, so the refusal is not only about participantIds. This used
+  // to assert the opposite, with `note` standing in for "a field that is not participantIds" - the
+  // placeholder was carrying a subject the rule never had, since no client writes any field on this
+  // row and none reads one. The case now proves the refusal of a field that is not the lock, which
+  // is the property the placeholder was there to show, and the outsider's refusal stays beside it.
+  await assertFails(aliceDb.collection("matches").doc("match_pi").update({ note: "ok" }));
+  await assertFails(aliceDb.collection("matches").doc("match_pi").update({ status: "ENDED" }));
   await assertFails(malloryDb.collection("matches").doc("match_pi").update({ note: "x" }));
-  await assertSucceeds(aliceDb.collection("matches").doc("match_pi").update({ note: "ok" }));
+
+  // And the row still does its job. Without this half, a rule that refused everything for any reason
+  // would pass this case.
+  await assertSucceeds(aliceDb.collection("matches").doc("match_pi").get());
+  await assertSucceeds(
+    aliceDb.collection("matches").doc("match_pi").collection("messages").doc("mp1").set({
+      senderId: ALICE_UID,
+      senderName: "Alice",
+      text: "hi",
+      timestamp: Date.now(),
+    })
+  );
 });
 
 test("Email and date of birth are private: not on the profile, owner-only in private_settings/identity", async () => {
