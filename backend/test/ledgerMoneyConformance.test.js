@@ -27,10 +27,10 @@
 // are pinned in KNOWN_SHAPE_DIVERGENCES rather than dropped: they are not money, but a new one has
 // to be looked at, so the list is compared exactly and any change fails the test.
 //
-// Two scenarios, because one of them is a known defect and the other must stay strict. The
-// subscription scenario is marked `todo`: grantSubscriptionPeriod fails on Postgres with SQLSTATE
-// 22003 (see the marker on that test), and the memory store credits the period. Marking only that
-// scenario keeps every other money path strict, so a new divergence there still fails the run.
+// Three cases, all strict. The money sequence is the broad one; the subscription grant and the
+// economy configuration are the two operations that diverged on the harness's first run, kept apart
+// so a regression there names itself instead of appearing as one line in a long list. Nothing here
+// is marked `todo`: a divergence fails the run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MemoryLedgerStore, PostgresLedgerStore } from '../src/ledgerStore.js';
@@ -463,6 +463,7 @@ function compare(memoryRun, postgresRun, pgLedgerRows, { checkReplays = true } =
 
 async function withDatabase(fn) {
   const pg = (await import('pg')).default;
+  const { closePoolAndDropDatabase } = await import('./helpers/pgTeardown.js');
   const base = pgTestUrl();
   const admin = new pg.Client({ connectionString: base });
   await admin.connect();
@@ -476,10 +477,13 @@ async function withDatabase(fn) {
     await runMigrations(pool);
     return await fn(pool);
   } finally {
-    if (pool) await pool.end().catch(() => {});
+    // The repo's teardown helper, not a bare pool.end() + DROP: dropping a database whose backends
+    // the server has not reaped yet turns into an uncaughtException on whichever test is running
+    // (helpers/pgTeardown.js has the measurement). This file created its own teardown first and hit
+    // exactly that, one run in three.
     const closer = new pg.Client({ connectionString: base });
     await closer.connect().catch(() => {});
-    await closer.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch((err) => console.error(err.message));
+    await closePoolAndDropDatabase({ admin: closer, pool, name }).catch((err) => console.error(err.message));
     await closer.end().catch(() => {});
     await admin.end().catch(() => {});
   }
@@ -555,6 +559,70 @@ test('the two ledger implementations agree on the subscription grant', {
       `${problems.length} divergence(s) between the memory and Postgres ledgers:\n${problems.join('\n')}`
     );
     assert.deepEqual(shapeKinds, KNOWN_SHAPE_DIVERGENCES_SUBSCRIPTION, 'response-shape differences changed');
+  });
+});
+
+// Ties in the transaction list.
+//
+// The list a user reads is newest first. One call can write two entries with the same created_at (a
+// subscription writes its grant and its boost from one clock reading), so "newest first" needs a
+// tiebreak or the two stores answer differently, and Postgres with no tiebreak is free to answer
+// either way.
+//
+// This asserts the invariant directly: across the list, (timestamp, id) descends, and both stores
+// produce the same entries in the same order. It does not prove the old query would fail here -
+// without the tiebreak the order depends on the plan and the physical order of the rows, so a
+// pre-fix run can return the right order by luck. The missing tiebreak was found by reading the
+// query in src/ledger/postgresLedgerStore.js, not by this case; what this case does is keep it fixed.
+test('the transaction list orders entries that share a timestamp newest first', { skip: pgSkipReason(), timeout: 600_000 }, async () => {
+  await withDatabase(async (pool) => {
+    const clock = makeClock();
+    const memory = new MemoryLedgerStore({ nowProvider: clock.now, env: ENV });
+    await memory.init();
+    const postgres = new PostgresLedgerStore({ pool, nowProvider: clock.now, env: ENV });
+    await postgres.init();
+
+    const run = async (store, uid) => {
+      await store.ensureUser({ uid, displayName: uid, email: `${uid}@conformance.test` });
+      // Three grants, each writing its grant row and its boost row from one clock reading.
+      for (let i = 1; i <= 3; i += 1) {
+        clock.tick();
+        await store.grantSubscriptionPeriod({
+          uid,
+          displayName: uid,
+          email: `${uid}@conformance.test`,
+          planId: 'sub_vip_monthly',
+          productId: 'sub_vip_monthly',
+          purchaseToken: `tie_token_${i}`,
+          orderId: `GPA.tie.${i}`,
+          activeUntilMs: CLOCK_START + i * 30 * 24 * 60 * 60 * 1000
+        });
+      }
+      return (await store.getWalletSummary(uid)).transactions;
+    };
+
+    const memoryList = await run(memory, 'tie_memory');
+    const postgresList = await run(postgres, 'tie_postgres');
+
+    for (const [label, list] of [['memory', memoryList], ['postgres', postgresList]]) {
+      for (let i = 1; i < list.length; i += 1) {
+        const a = list[i - 1];
+        const b = list[i];
+        const ordered = a.timestamp > b.timestamp || (a.timestamp === b.timestamp && a.id > b.id);
+        assert.ok(
+          ordered,
+          `${label}: ${a.entryType} (${a.timestamp}/${a.id}) must not come before ${b.entryType} (${b.timestamp}/${b.id})`
+        );
+      }
+    }
+
+    const shape = (list) => list.map((e) => `${e.entryType}:${e.idempotencyKey}`);
+    assert.deepEqual(shape(memoryList), shape(postgresList), 'the two stores must list the same entries in the same order');
+
+    // The case only means anything if it produced ties: one entry whose predecessor shares its
+    // timestamp is the situation the tiebreak exists for.
+    const ties = postgresList.filter((e, i, l) => i > 0 && l[i - 1].timestamp === e.timestamp);
+    assert.ok(ties.length > 0, 'the scenario must write at least one pair of entries with the same timestamp');
   });
 });
 
