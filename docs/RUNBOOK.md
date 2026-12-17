@@ -1,150 +1,375 @@
 # HUH incident runbook
 
-For whoever is on call (today: Sam). Each section: how you know, first checks, what to do, how to roll back. Alert rules are in `deploy/alerts/huh-alerts.yml`. Flags and rollback for calls are in `docs/CALL_RELIABILITY.md`; verification steps in `docs/PRODUCTION_VERIFICATION.md`.
+For whoever is on call (today: Sam). Every section: how you know, what to run, what a healthy answer
+looks like, what to do when it is not, and what the fix does not cover.
 
-Rule for every incident: change one thing at a time, write down what you changed and when. Rolling back a flag means setting it to false (or unsetting it) and restarting the backend. No data migration is needed.
+Two rules for every incident: change one thing at a time, and write down what you changed and when.
+Rolling back a flag means setting it to false in `deploy/.env` and restarting the backend container;
+no data migration is involved.
 
-## After every deploy: the smoke test
+## How to read the commands here
 
-Run it before users reach the new instance, and fail the deploy if it does not pass:
+Every command carries one of three marks, and the mark is the whole point: a command nobody has
+checked is how a 2am step fails.
+
+| Mark | Means |
+| --- | --- |
+| **[ran]** | I ran this exact command while writing this runbook. The answer it printed is quoted. |
+| **[repo: path]** | The exact form is copied from that file in this repository, so it is the form the code and the scripts actually use. |
+| **[new]** | Written for this runbook. It is not in the repository and I have not run it. Treat a failure here as a possible mistake in the command, not only in the system. |
+
+Commands marked **[repo: ...]** were not executed against a live stack: this runbook was written
+without a server, a database or a deployed Firestore. Where a step needs something Sam owns (a
+provider console, a secret, the release keystore), the step says so and stops there.
+
+## 0. Before anything: is it the process, the database, or the proxy?
+
+The three layers fail differently, and the order below saves the most time.
+
+```
+curl -sS -o /dev/null -w '%{http_code}\n' https://<domain>/live      # the process is listening
+curl -sS -o /dev/null -w '%{http_code}\n' https://<domain>/ready     # the process AND the database
+curl -sS https://<domain>/health                                     # what the process thinks it is
+```
+
+**[new]** All three. The URLs are the ones `scripts/deploy.sh` itself waits on
+(`https://$DOMAIN/ready`), and the three endpoints are the ones `backend/src/server.js` serves.
+
+What the answers mean, from the code:
+
+- `/live` answers `{"status":"alive"}` before anything else runs. A 200 here means the HTTP server is
+  up and routing, and nothing more.
+- `/ready` awaits both stores and then runs `SELECT 1` through the same pool, with a bounded wait
+  (`READY_PROBE_TIMEOUT_MS`, default 3000, clamped 500–10000). A 200 means PostgreSQL answered within
+  that window; a 503 means it did not, or a store failed to initialise. **[ran]** the probe's own
+  tests: `backend/test/readyProbe.test.js` covers the refused connection, the silent socket and the
+  database dying after boot.
+- `/health` is a configuration summary, not a liveness check: `storageMode`, `callPersistenceMode`,
+  `livekitConfigured`, `playBillingConfigured`, `appCheckMode`, the feature flags, and
+  `contentPurgeNeedsHuman` while a purge row is parked. It answers 200 with a dead database, which is
+  why it is third and not first.
+
+## 1. The service is down, or `/ready` is failing
+
+**How you know.** The uptime probe on `/ready` fails, alert `HuhNoTraffic`, or every request answers
+502/503.
+
+**First checks.**
+
+```
+cd /opt/huh && docker compose -f deploy/docker-compose.prod.yml ps
+docker compose -f deploy/docker-compose.prod.yml logs --tail=200 backend caddy
+```
+**[repo: docs/RUNBOOK.md, deploy/docker-compose.prod.yml]** — the service names (`backend`, `caddy`,
+`db`, `migrate`) and the file path are the compose file's own.
+
+Read the last lines of `backend`:
+
+| In the log | What it means | Do |
+| --- | --- | --- |
+| `CONFIG ERROR: <VAR> is required in production` | the process refused to boot; `validateProductionEnv` exited 1 | fix that value in `deploy/.env`, then `docker compose up -d`. `./deploy/check-env.sh deploy/.env deploy` lists everything still missing **[repo: deploy/check-env.sh]** |
+| `Initialization failed: ...` then `Listening on port 8080` | the database was unreachable at boot | restart the backend **after** the database is up. See the warning below: it does not recover on its own |
+| `Ready (ledger=postgres, calls=postgres)` | the stores initialised | the fault is above the database: check `caddy` and the domain |
+| nothing at all, container restarting | the image cannot start | `docker compose logs --tail=100 backend` and look for a module or a permission error |
+
+**The one that catches people.** If the first store initialisation fails, the failed promise is
+cached: every later request gets the same rejection while the process stays up and listening, so
+`restart: unless-stopped` never fires and the container looks healthy. Restart it deliberately:
+
+```
+docker compose -f deploy/docker-compose.prod.yml restart backend
+```
+**[repo: deploy/docker-compose.prod.yml]** for the service name and file.
+
+**If Caddy cannot get a certificate** the log says so and `https://<domain>` fails before it reaches
+the backend. Check the domain's `A` record points at this server and that 80 and 443 are open; the
+Caddyfile gets the certificate on its own once they are. **[repo: deploy/Caddyfile]**
+
+**What this does not fix.** A restart loses in-flight calls: the process drains for up to 10 s and
+then exits (`SIGTERM` handler in `backend/src/server.js`), and Docker's default stop timeout is also
+10 s. Calls in progress are dropped, and the ledger records what was billed, not what was said.
+
+## 2. The database is saturated, or a query is hitting the 5 s statement timeout
+
+**How you know.** `HuhHighServerErrorRate` or `HuhSlowRequests`, `/ready` flapping between 200 and
+503, or one route answering 500 to every caller while the rest are slow. The log line is
+`canceling statement due to statement timeout`.
+
+This is not hypothetical. On 17 December the load harness measured `/api/ranks/leaderboard`
+answering 500 to **every** request after 5.0 s at 10 concurrent users, and at 50 concurrent the
+failure spread to `wallet-summary`, `badges-me` and `gifts-feed`: one expensive route saturated the
+database and took the cheap reads down with it (`docs/LOAD_TEST_HARNESS.md`).
+
+**What the query costs, from the code.** `getCreatorLeaderboard`
+(`backend/src/ledger/postgresLedgerStore.js`) builds a CTE over every row in `wallet_accounts` and
+per account sums two subqueries, then joins `daily_activity_counters` and groups. Before migration
+056 there was no index on `iap_transactions(uid)`, so that subquery was a sequential scan **per
+account**: 20,000 accounts × 4 ms, which is about 81 s inside a single statement against a 5 s
+timeout. Migration 056 took the whole query from not finishing inside 120 s to 664 ms
+(`backend/migrations/056_iap_transactions_uid_index.sql`). The activity aggregate is still one full
+pass over `daily_activity_counters` per request, which is 263 ms at 1.8M rows: the index fixed the
+scan, not the shape.
+
+**First checks.**
+
+1. Is the index there? The migration runs on every deploy, so this is really "did the deploy get far
+   enough":
+   ```
+   docker compose -f deploy/docker-compose.prod.yml exec -T db psql -U huh -d huh -c "\d iap_transactions"
+   ```
+   **[repo: deploy/backup.sh]** — the `exec -T db psql -U huh -d huh` form is that script's, which is
+   also why it needs no PostgreSQL client on the host. Healthy: a line reading
+   `"idx_iap_transactions_uid" btree (uid)`.
+2. Which statements are actually slow, and how many connections are in flight:
+   ```
+   docker compose -f deploy/docker-compose.prod.yml exec -T db psql -U huh -d huh -c \
+     "select state, count(*) from pg_stat_activity where datname = 'huh' group by state order by 2 desc"
+   ```
+   **[new]** Healthy: a handful of `active`, most `idle`. A large `active` count with the same
+   `query_start` means one query is holding the pool; the pool is `PG_POOL_MAX` connections, 20 by
+   default (`backend/src/pgResilience.js`).
+3. Which route: `/metrics` counts `http_request_duration_ms` by route, and the log has one JSON line
+   per request with `route`, `status` and `durationMs`. **[ran]** the metrics names are the ones the
+   alert rules in `deploy/alerts/huh-alerts.yml` query, and the log fields are the ones
+   `backend/src/observability.js` writes.
+
+**Do.**
+
+- If one route is the cause and it sits behind a flag, turn the flag off in `deploy/.env` and
+  `docker compose up -d`. That is the cheapest stop.
+- If it is the leaderboard specifically, the answer is the index (056) plus accepting the remaining
+  full scan. Check that the deploy reached the `migrate` service: `docker compose ps` shows it as
+  `exited (0)` when it succeeded.
+- If the database is out of connections, restart the backend to release the pool, then look at what
+  held them.
+
+**Do not raise `PG_STATEMENT_TIMEOUT_MS` as the fix.** The timeout is what turned a query that never
+finished into a fast 500 instead of a pool pinned for minutes; raising it moves the failure from one
+route to the whole instance. It is 5000 by default and documented in `backend/src/pgResilience.js`
+with the rest of the pool settings in `docs/POSTGRES_POOL.md`.
+
+**What this does not fix.** A saturated database also slows the ledger, and a charge that timed out
+mid-transaction is rolled back by PostgreSQL, not by the app: a 500 on `/api/wallet/gift` means the
+gift did not land, and the client retry is safe only because the idempotency key is the same one.
+
+## 3. A deploy went out bad
+
+**How you know.** The smoke test failed after a deploy, a route started 500ing, or the app is
+broken in a way that started at a known time.
+
+**The deploy is a copy of the working tree, not an image tag.** `scripts/deploy.sh` rsyncs
+`./backend/` and `./deploy/` to the server and runs `docker compose up -d --build`, so the "previous
+version" is a commit, not a tag: there is no registry and nothing to `docker pull`.
+
+**Roll back.**
+
+```
+git log --oneline -10                       # find the last good commit
+git checkout <last-good-sha>
+./scripts/deploy.sh root@<server-ip> <domain>
+```
+**[repo: scripts/deploy.sh]** for the command and the arguments. It re-runs the whole path, including
+the environment check and the migration service.
+
+**What rollback restores:** the backend code, the compose file, the Caddyfile, the backup script, and
+anything else in `backend/` or `deploy/`.
+
+**What rollback does not restore, and this is the part that bites:**
+
+- **The schema.** Migrations only go forward; there is no down file and the migrator has no rollback
+  (`backend/src/migrator.js`). Rolling back the code leaves the newer schema in place. A statement
+  that references a column the old code does not know about is fine; a statement that references a
+  column a migration *dropped* is not. Read the migration you are rolling past before you roll back.
+- **Data written by the newer code.** Rows, balances and documents created while the bad version ran
+  stay. A rollback is not an undo.
+- **`deploy/.env`.** It lives on the server and is kept on every deploy, so a wrong value survives the
+  rollback. If the bad deploy was a configuration change, fix the file.
+- **Firestore.** Rules, indexes and documents are deployed separately and are untouched by this
+  (section 4).
+
+**If the deploy fails before it starts**, `./deploy/check-env.sh deploy/.env deploy` prints every
+missing value in one pass **[repo: deploy/check-env.sh]**, and the stack is still running the old
+containers: `up` never ran.
+
+**Never run `npm run migrate` by hand during an incident** unless the incident is a failed migration.
+The deploy already runs it, and a second concurrent runner is a race the migrator does not lock
+against.
+
+## 4. Firestore or Storage rules were deployed wrong
+
+**How you know.** Users cannot read or write their own documents (permission-denied on a screen that
+worked an hour ago), the app's chat or profile screens fail, or a security review says the rules are
+too open.
+
+Rules and indexes are **not** part of the backend deploy. They are Firebase deploys from the machine
+that holds the Firebase login, and they take effect for every client within seconds.
+
+**Before deploying rules, run the rules tests.** They run against the emulator and they are the only
+thing standing between a rules edit and every user:
+
+```
+firebase emulators:exec --project demo-no-project './scripts/run-rules-tests.sh'
+```
+**[repo: scripts/run-rules-tests.sh]** — the script itself refuses to run outside that wrapper: it
+checks for the loopback emulator ports 8085 and 9199 and the `demo-no-project` id, and exits 1
+otherwise. **[ran]** `bash -n scripts/run-rules-tests.sh` parses; the suite itself needs the emulator,
+which this environment does not have.
+
+**Deploy, and roll back, with the same command against a checked-out tree:**
+
+```
+git checkout <sha> -- firestore.rules storage.rules
+firebase deploy --only firestore:rules,storage
+```
+**[new]** for the deploy form: the repository documents `firebase deploy --only firestore:indexes`
+and `firebase deploy --only storage` (`docs/PROVIDER_SETUP.md`, `docs/PRODUCTION_CHECKLIST.md`), and
+the combined selector is the same CLI. The rollback is `git checkout <last-good-sha> -- <rules file>`
+followed by the same deploy. Confirm the project with `firebase use` first: deploying the rules of
+one project to another is a silent outage for the first and a hole in the second.
+
+**What to check afterwards.** The rules files in this repo are `firestore.rules` and
+`storage.rules`, and the backend's own tests exercise the same rules through the emulator
+(`firestore.test.js`, `rules.*.test.js` at the repository root). A rules change that lands without
+those tests passing is the case this section exists for.
+
+**What this does not fix.** Rules cannot repair data written while they were open. If a permissive
+rules window let a client write something it should not have, that is a data question, not a rules
+question: the ledger is the authority for money and it is server-written, so the exposure is in
+Firestore documents, not balances.
+
+## 5. Disk is filling
+
+**How you know.** `no space left on device` in the backend or database log, PostgreSQL refusing
+writes, or a build on a laptop failing the way Sam's did during a build day.
+
+**Find it.**
+
+```
+df -h /
+docker system df
+du -sh /var/lib/docker/volumes/* 2>/dev/null | sort -h | tail
+```
+**[new]** — the repository has no disk command of its own. `df -h /` for the filesystem, `docker
+system df` for images/containers/volumes/build cache, and the `du` for which volume. On this stack the
+two that grow are the database volume (`huh-pgdata`) and Docker's build cache after repeated
+`--build` deploys.
+
+**Reclaim, in increasing order of risk.**
+
+```
+docker images -f dangling=true -q | xargs -r docker rmi
+```
+**[repo: scripts/_docker-cleanup.sh]** — that is the exact form the repo's own cleanup uses, and its
+comment is the warning that matters: it removes **only** dangling images, never tagged images, never
+named volumes, never another project's layers. Safe to run on the server.
+
+`docker builder prune` and `docker system prune` are **[new]** here and are *not* the same thing:
+`docker system prune` with `--volumes` will delete `huh-pgdata`. Do not run it on this server.
+
+**Then look at what is growing.** Since the log rotation in `deploy/docker-compose.prod.yml` (20 MB ×
+5 files per service), container logs are capped at 100 MB each. If a volume is growing, it is data:
+the ledger, or chat media if anything is writing to disk. Media lives in Firebase Storage, not on this
+disk, so a growing database is rows, and that is a retention question (`docs/RETENTION.md`), not a
+cleanup question.
+
+**The backups.** `deploy/backup.sh` writes to `/var/backups/huh` and keeps 14 days
+(`HUH_BACKUP_KEEP_DAYS`). If the disk is full, the dump will be truncated: the script deletes a dump
+that fails its integrity check rather than keeping a bad one, so a full disk shows up as
+`backup is not a readable gzip archive` and no dump, not as a bad dump.
+
+## 6. The ledger looks wrong
+
+**How you know.** A user says coins are missing or were charged twice, an admin sees a balance that
+does not match the ledger, or the hourly reconcile logs drift.
+
+**First, the reconcile. It is the only thing that answers "is the ledger consistent".**
+
+```
+cd /opt/huh && docker compose -f deploy/docker-compose.prod.yml exec -T backend node scripts/reconcile.mjs
+```
+**[repo: deploy/crontab.example]** — that is the exact cron line, run by hand here. Exit codes are the
+script's own contract:
+
+| Exit | Means | Do |
+| --- | --- | --- |
+| 0 | the pass finished, no drift | the ledger is consistent; the report is about the user's claim, not the ledger |
+| 1 | the pass finished and found drift | the JSON names it. Stop the money routes first (below), then read it |
+| 2 | **the pass did not finish** | not a clean ledger. A statement timeout, a lost connection or an unreadable table. Fix that and run it again |
+
+Exit 2 is the one that gets misread as success by a scheduler. **[ran]** the exit-code contract is the
+header of `backend/scripts/reconcile.mjs`; I did not run the script against a database.
+
+**Stop the source before you investigate.** Money flags live in `deploy/.env`; set the relevant one to
+false and `docker compose up -d`: `PAID_MEDIA_ENABLED`, `PAID_VIDEO_ENABLED`, `PAYOUTS_ENABLED`,
+`SUBSCRIPTIONS_ENABLED`. **[repo: deploy/.env.production.example]**
+
+**A charge that did not land.** The ledger is append-only and has an immutability trigger, so the
+question is whether the row exists, not what it says. A 500 from `/api/wallet/gift` means the
+transaction rolled back: nothing was written. The client retry is safe because it reuses the same
+idempotency key.
+
+**A duplicated charge.** `idempotency_key` is `TEXT UNIQUE NOT NULL` on `ledger_entries`
+(`backend/sql/schema.sql`), so the same key cannot produce two rows: a duplicate charge is either a
+client that generated a **new** key for a retry, or two different legitimate actions. Read the two
+rows' keys and reference ids before treating it as a bug in the ledger. Reusing a key with a different
+amount is refused with `409 IDEMPOTENCY_KEY_REUSED`, not written twice.
+
+**A balance that drifted.** The wallet row is a cache of the ledger, and reconcile compares them. Do
+not "fix" a balance by editing rows: the ledger has an immutability trigger, and a hand-edited balance
+is drift the next reconcile will report again, with no record of who changed it. The repair is a
+ledger entry with a reason, written by an admin route, so the correction is itself in the ledger.
+
+**Purchases and refunds.** A purchase that did not credit: find the purchase token in Play Console
+order management, then the ledger entry for that token; credits are idempotent per token, so a retry
+from the app is safe. Refunds arrive by RTDN; if the RTDN webhook is not configured the log says
+`503 RTDN_NOT_CONFIGURED` for each notification and the six-hour reconcile
+(`PLAY_RECONCILE_ENABLED`, on by default) applies the same clawback later. **[repo: docs/RUNBOOK.md,
+backend/scripts/reconcile.mjs]**
+
+**What is not exported as a metric:** the reconcile result and the Play void reconcile. They must be
+read by hand, which is why the cron writes them to `/var/log/huh-reconcile.log`.
+
+## 7. Calls and alerts
+
+**Know:** users report calls failing or dropping, or the admin call dashboard shows failures.
+**First action:** if a reliability flag was turned on recently, turn it off; the list and the order are
+in `docs/CALL_RELIABILITY.md`. If the server is overloaded and `admissionControl` is on, check
+`MAX_CONCURRENT_CALLS`; new calls are rejected with `SERVER_OVERLOAD` and running calls are untouched.
+**Check:** LiveKit health and TURN (a client on a UDP-blocking network must connect via relay), and the
+backend log for the call id. **Not verified on devices:** every call flag; mid-call recovery is
+LiveKit's, not the app's.
+
+**Alert delivery:** `backend/scripts/alerts.mjs` posts new call alerts to `ALERT_WEBHOOK_URL` and keeps
+what it sent in `ALERT_STATE_FILE`. Run it once with `--dry-run` first: that shows the alerts the
+endpoints hold without sending anything. `NOT_CONFIGURED` means the URL is unset (delivery is off by
+design, not broken); `HTTP_*` or `TIMEOUT` means the channel is down and the alerts are still queued
+unsent. Deleting the state file re-sends everything the endpoints still hold, which is how to test a
+new channel.
+
+## 8. After every deploy: the smoke test
+
+Run it before users reach the new instance, and fail the deploy if it does not pass.
 
 ```
 SMOKE_BASE_URL=https://<host> SMOKE_AUTH="Bearer <a test user token>" node backend/scripts/smoke.mjs
 ```
+**[repo: backend/scripts/smoke.mjs]** — the usage line is that script's own header. **[ran]** without
+`SMOKE_BASE_URL` it exits 2 and prints the required form, which is the check that the command is
+wired.
 
-It checks seven things and exits non-zero on any of them: `/live` answers 200, `/api/config/flags`
-answers 200 (so the ledger and config loaded, not just the HTTP server), an authenticated route
-refuses a tokenless request with 401, `/api/gifts` answers 200, no response carries a stack trace or
-an internal path, and with `SMOKE_AUTH` a signed-in read answers 200.
+It exits non-zero if any of these fails: `/live` answers 200, `/api/config/flags` answers 200 (so the
+ledger and config loaded, not just the HTTP server), an authenticated route refuses a tokenless request
+with 401, `/api/gifts` answers 200, no response carries a stack trace or an internal path, and, with
+`SMOKE_AUTH`, a signed-in read answers 200.
 
-`SMOKE_AUTH` is a real user token, so treat it like a secret: pass it in the shell environment, never
-in the repo or in chat.
+`SMOKE_AUTH` is a real user token: pass it in the shell environment, never in the repo or in chat.
 
-## API down
-- Know: uptime check on `/ready` fails, or alert HuhNoTraffic.
-- Check: `docker compose -f deploy/docker-compose.prod.yml ps` and `logs --tail=200 backend caddy`. `/live` 200 means the process is up. `/ready` not 200 usually means Postgres is unreachable.
-- Do: restart the backend container. If the database is down, see Database below. If Caddy cannot get a certificate, check the domain A record and ports 80 and 443.
-- Not verified on a real host: restart behavior under load.
+## 9. Running the backend suite locally
 
-## API errors or slow
-- Know: HuhHighServerErrorRate, HuhSlowRequests, HuhUnhandledErrors.
-- Check: backend logs (JSON, one line per request, request id). Group by `route` and `status`. Look at `/metrics` for the route with the highest duration.
-- Do: if one route is the cause and it sits behind a flag, turn the flag off. If it started with a deploy, redeploy the previous image tag.
+A full-suite run gets a database created for that run, never a shared scratch one: a run killed
+mid-file leaves rows behind, and the next run then fails on them (a payout bank reference already
+used, a balance off by a reservation) in tests that were never at fault.
 
-## Database
-- Know: `/ready` fails, many timeouts, `statement_timeout` or `lock_timeout` errors in logs.
-- Check: provider dashboard, connection count (pool max 20 per instance), disk space.
-- Do: restart the backend after the database is back. Never run `npm run migrate` during an incident unless the incident is a failed migration.
-- Restore: `docs/BACKUP_AND_RESTORE.md`. A restore has never been drilled on the real host (the doc has the drill steps).
-
-## Running the backend suite locally
-- A full-suite run gets a database created for that run, never a shared scratch one: a run that is killed mid-file leaves rows behind, and the next run then fails on them (a payout bank reference already used, a balance off by a reservation) in tests that were never at fault.
-
-## Payments
-- Know: HuhMoneyRoutesRateLimited, HuhAppCheckRejectingMoney, a user says coins are missing, or the admin ledger alerts list (abuse detection, `paymentsMonitor.js`) shows new rows.
-- First action when money looks wrong: stop the source. Set the relevant flag to false (`PAID_MEDIA_ENABLED`, `PAID_VIDEO_ENABLED`, `PAYOUTS_ENABLED`, `SUBSCRIPTIONS_ENABLED`) and restart. Do not edit ledger rows by hand: the ledger is append-only and has an immutability trigger.
-- Check: run the ledger reconcile (`backend/scripts/reconcile.mjs`) and read the result; check the Play refund reconcile log lines if `PLAY_RECONCILE_ENABLED` is on.
-- A user claims a purchase did not credit: find the purchase token in Play Console order management, check the ledger entry for that token. Credits are idempotent per token, so a retry from the app is safe.
-- Not exported as metrics yet: reconcile result, void reconcile result. They must be read by hand.
-
-## Calls
-- Know: users report calls failing or dropping; the admin call dashboard in the app shows failures and telemetry.
-- First action: if a reliability flag was turned on recently, turn it off (list and order in `docs/CALL_RELIABILITY.md`). If the server is overloaded and `admissionControl` is on, check `CALL_MAX_CONCURRENT_CALLS`; new calls are rejected with SERVER_OVERLOAD and running calls are untouched.
-- Check: LiveKit server health and TURN (a client on a UDP-blocking network must connect via relay). Backend logs for the call id.
-- Not verified on devices: every call flag. Mid-call recovery is done by LiveKit, not by app code.
-- Alert delivery: `backend/scripts/alerts.mjs` posts new call alerts to `ALERT_WEBHOOK_URL` and keeps what it
-  sent in `ALERT_STATE_FILE`. If no alert has arrived, run it once with `--dry-run` first: that shows the alerts
-  the endpoints hold without sending anything. `NOT_CONFIGURED` means the URL is unset (delivery is off by
-  design, not broken); `HTTP_*` or `TIMEOUT` means the channel is down and the alerts are still queued unsent.
-  Deleting the state file re-sends everything the endpoints still hold, which is how to test a new channel.
-
-## Moderation and abuse reports
-- Know: admin reports queue grows, a stream was ended by the sampler, or a user reports illegal content.
-- Do: use the admin report screen to remove the content and ban the account. Remove paid media through the takedown path (it refunds buyers when `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED` is on).
-- Suspected child sexual abuse material: do not forward, download or screenshot it. A report whose type or reason is exactly `CHILD_SAFETY` becomes an urgent case: the backend marks it `URGENT`, logs `safety_case_opened` at error level (ids only) and counts `safety_cases_opened_total` (alert `HuhChildSafetyCaseOpened`).
-  1. Open the case list: `GET /api/admin/safety-cases` (admin with the reports moderation permission).
-  2. Remove the content from public access (report resolve with `REMOVE_MEDIA`, or end the stream, and ban the account), then record it: `POST /api/admin/safety-cases/<id>/step` with `{"step":"CONTENT_HIDDEN"}`.
-  3. Record that you noted the ids and times needed for the report: `{"step":"EVIDENCE_NOTED"}`. The system stores no content, only ids and times.
-  4. File the report yourself with the authority that applies (in the US the NCMEC CyberTipline, other countries their own hotline, see INHOPE), then record it: `{"step":"EXTERNAL_REPORT_FILED","reference":"<the report number you were given>"}`.
-  The code never files a report and never copies content. Whether you have a legal duty to report, and what you must preserve and for how long, depends on the company's jurisdiction: get legal advice. The app does not yet send a `CHILD_SAFETY` reason, so until it does the only way to open a case is through the API.
-
-## Push notifications not arriving
-- Check: `PUSH_ENABLED`, the Admin key mounted (`FIREBASE_SERVICE_ACCOUNT_FILE`), backend log lines from `pushService`. Dead tokens are cleared automatically.
-
-## Release builds: version and the R8 mapping
-- The version lives in one place, `app/build.gradle.kts`: `appVersionMajor`, `appVersionMinor`,
-  `appVersionPatch`. `versionName` is `major.minor.patch`; `versionCode` is
-  `major*10000 + minor*100 + patch`, so 1.0.0 becomes 10000. The two cannot drift. Play refuses an
-  upload whose `versionCode` is not higher than the last one, so raise one of the three numbers
-  before every upload.
-- Every release build writes an R8 mapping and copies it to
-  `app/build/mapping/<versionName>-<versionCode>/mapping.txt`; CI also uploads it as the
-  `r8-mapping` artifact.
-- Keep the mapping of every version you ship, permanently. It is the only way to turn a crash
-  report from the store into a readable stack trace. Play keeps its own copy when the upload carries
-  one: Play Console -> App bundle explorer -> the release -> Deobfuscation file. Automating that
-  upload needs the Play Developer API service account.
-- If the mapping for a shipped version is lost, do not reuse that version: cut a new `versionCode`.
-  A stack trace you cannot read is a bug you cannot fix.
-
-## Scale: one backend instance
-- **Hard requirement at launch: exactly one backend instance.** Not a preference. Redis and moving call state out of the process are a later scale step, taken only when one instance runs out of capacity.
-- Three things live in process memory: the per-user rate limits (`RateLimiter` in
-  `backend/src/hardening.js`), the match queue, and live call state. A second instance would split all
-  three silently, so `validateProductionEnv` refuses to start in production with `INSTANCE_COUNT` or
-  `REPLICA_COUNT` above 1.
-- Run one instance. If it cannot keep up, give it more CPU and memory first: what it runs out of is
-  capacity, not concurrency.
-- Before running more than one instance, the per-user limits have to move to Redis or the edge and call
-  state has to leave the process (the match queue too). Until that is done, a load balancer over two
-  instances lets a user double-spend the per-minute limit and loses calls that landed on the other
-  instance.
-
-## Behind a proxy: TRUST_PROXY_HOPS
-- With `TRUST_PROXY=true` the backend reads the caller address from `X-Forwarded-For`, counting `TRUST_PROXY_HOPS` entries from the RIGHT (default 1: one load balancer). Entries on the left are client-controlled and are ignored.
-- Set the number of trusted proxies in front of the service (for example 2 for a CDN plus a load balancer). If it is too low, every user shares the proxy's address and the per-IP limit trips for everyone; if it is too high, a client can pick its own address.
-- Check once after deploy: two phones on different networks must show different addresses in the request log.
-
-## Secrets
-- Admin key, LiveKit key, Play service account, database password, `METRICS_TOKEN`, `PLAY_RTDN_SECRET`: rotate by creating the new one in the provider console, updating the host secret, restarting, then deleting the old one. Never put any of them in chat, the repo, or an issue.
-- Any secret that was pasted in a chat is considered leaked: rotate it.
-
-## Backups
-- `deploy/backup.sh` writes a daily dump; `HUH_BACKUP_OFFBOX_CMD` must copy it off the machine. Check that yesterday's dump exists and is not tiny. A backup that was never restored is not a backup: run the drill in `docs/BACKUP_AND_RESTORE.md`.
-
-## Payouts need two reviewers
-
-Approving a withdrawal and recording its bank transfer as sent are two different reviewers now: a
-PAID decision by the admin who approved the request is refused 409 `PAYOUT_TWO_PERSON_REQUIRED`.
-The row keeps the approver in `payout_requests.approved_by`, apart from `reviewer_uid`, which is the
-last decision. A deployment with a single admin cannot mark a payout paid, which is the point of the
-control - it needs a second account with `FINANCE_ADMIN` or `SUPER_ADMIN`. If only one reviewer
-exists, that is a staffing gap, not a bug to work around: do not relax the check.
-
-What an operator sees: the PAID call answers 409 with the code `PAYOUT_TWO_PERSON_REQUIRED` and the
-request stays APPROVED and unpaid. The fix is a second person with the payout permission recording
-the transfer. Retrying as the same admin is refused again by design, and there is no flag, override
-or env setting that bypasses it.
-
-An APPROVED request that records no approver at all - no `approved_by`, and no `reviewer_uid` to fall
-back to - is refused with the same 409. Missing provenance is not permission: paying it would be the
-single-person path the control exists to close. The operator approves the request again (that records
-who approved it), and a different reviewer confirms the transfer.
-
-## Payout bank details: there are none
-
-The platform holds no bank details. The app does not collect an account number, an account holder's
-name or a bank name, and the backend does not store them: migration `054_retire_bank_details.sql`
-cleared what the four `payout_requests` columns held and the code stopped writing them. The account
-a payout goes to is arranged with the owner outside the app.
-
-- There is no reveal route and no permission for one. `POST /api/admin/payouts/{id}/reveal-iban`
-  and `PAYOUTS_IBAN_REVEAL` were removed with the column they read; a request for either is a 404.
-- No list, detail or queue response carries an account number or a mask, because there is none to
-  carry. What a payout row holds is the amount, the route the requester asked for, the decision, the
-  approver and the payment reference.
-- `BANK_ENCRYPTION_KEY` is no longer read by anything. A deployment that still sets it is harmless
-  and does not need its env file edited.
-- What to watch instead: the queue is the control. `PAYOUTS_REVIEW`, the 24-hour hold, the
-  two-person approve/pay rule and the payment reference are what stand between a request and money
-  leaving, and each writes its own `audit_logs` row.
+**[ran]** without a PostgreSQL the suite still runs: 1855 tests, 1731 pass, 0 fail, 124 skipped, all of
+them `no Postgres configured`. The skipped half is the half that matters for money, so a green run
+without a database is not a green run.

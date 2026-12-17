@@ -126,7 +126,7 @@ docs/COIN_TRANSFER.md|84d413b91ff6c8ae|backend/src/routes/transfers.js:62|9b2311
 docs/COIN_TRANSFER.md|988477813c6dc7bb|backend/src/ledgerStore.js:1605-1610|ccd60d291a11ef19|}
 docs/COIN_TRANSFER.md|e00db06af39980cf|backend/src/ledgerStore.js:999-1022|93ab20fdf59ce334|};
 docs/COIN_TRANSFER.md|f8bad79397e9a4d0|backend/sql/schema.sql:59-61|5fbdbc817f8286e6|updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-docs/DEPLOY_RUNBOOK.md|0015612f890947ab|app/build.gradle.kts:61|385ca0ec60d8b863|val callBackendUrl: String = run {
+docs/DEPLOY_RUNBOOK.md|0ce1fa452851b556|backend/src/hardening.js:158-163|8fb0fe03f9d63b3d|// Everything that must not be duplicated lives in process memory: rate limits, the
 docs/DEPLOY_RUNBOOK.md|0f0134ffdc0fd89e|backend/src/hardening.js:125|741e0a72dcbb406a|export function validateProductionEnv(env = process.env) {
 docs/DEPLOY_RUNBOOK.md|118f5598b9c3a0f7|backend/src/hardening.js:134|129fea031ac8a9d4|if (url && !/^wss:\/\//i.test(url)) problems.push('LIVEKIT_URL must use wss://');
 docs/DEPLOY_RUNBOOK.md|16608b1693919a66|app/src/main/java/com/example/util/SessionRevocationInterceptor.kt:68|8f244013d4a49fbb|addInterceptor(SessionRevocationInterceptor())
@@ -164,12 +164,12 @@ docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/sql/schema.sql:512-525|b719e06b8
 docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/sql/schema.sql:748|3e27d7ab50fafdba|CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx ON moderation_reports (tar
 docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/src/ledger/ledgerRules.js:215|9ae0309e81b64466|export const MODERATION_REPORTS_PER_DAY = 20;
 docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/src/ledger/postgresLedgerStore.js:5451|6d2a2d7bfa3aafe7|const res = await this.pool.query(
+docs/DEPLOY_RUNBOOK.md|aced8288c687dd4b|app/build.gradle.kts:61|385ca0ec60d8b863|val callBackendUrl: String = run {
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/chatMediaClearance.js:263|923866012daddc28|return { cleared: false, code: 'CHAT_MEDIA_VIDEO_NOT_SCORED', status: 409, ...base, reason: 'VIDEO_N
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/hardening.js:155-156|57e968a1638c6a16|if (String(env.CHAT_MEDIA_MODERATION_ENABLED || '').trim().toLowerCase() === 'true' && !hasModeratio
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/routes/wallet.js:545|ede1281bf8f99797|const stagesAlreadyPaid = Number(inFlight?.exists ? inFlight.fields?.chargedStages || 0 : 0);
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/DEPLOY_RUNBOOK.md|c186a9c0eba29bcd|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
-docs/DEPLOY_RUNBOOK.md|f60238622dd56ee6|backend/src/hardening.js:158-163|8fb0fe03f9d63b3d|// Everything that must not be duplicated lives in process memory: rate limits, the
 docs/DESIGN_SCALE_OUT.md|01cddbf3fb36c7e6|backend/src/server.js:1598|1ed14af926c066b3|idempotencyKey: `call_${charge.callId}_m${charge.minuteIndex}`,
 docs/DESIGN_SCALE_OUT.md|1fcb36db83d180e9|backend/src/server.js:1586|a08bb4e0bef3e8a7|const charges = callEngine.tickBilling({ callId, minOverdueMs });
 docs/DESIGN_SCALE_OUT.md|395aa839059f4d27|realtimeEngine.js:103-105|9421aaec68a1a771|this.matchQueue = new Map(); // uid -> queue entry
