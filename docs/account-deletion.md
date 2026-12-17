@@ -32,8 +32,8 @@ The order matters: step 1 runs **before** step 2, so a failure at step 2 leaves 
 
 `DELETE /api/account` at `backend/src/server.js:2256` runs these in order:
 
-1. `activeLedger.getAccountDeletionMoneySummary` (`backend/src/server.js:72`) reads what the account still holds while it exists, so the person is told in their own numbers what goes with the account. A read: it never blocks the deletion.
-2. `terminateAllUserRealtimeSessions` (`backend/src/server.js:667`) drops the user's live streams and calls.
+1. `activeLedger.getAccountDeletionMoneySummary` (`backend/src/server.js:1132`) reads what the account still holds while it exists, so the person is told in their own numbers what goes with the account. A read: it never blocks the deletion.
+2. `terminateAllUserRealtimeSessions` (`backend/src/server.js:670`) drops the user's live streams and calls.
 3. `activeLedger.deleteUserAccount` (`postgresLedgerStore.js:5842` for Postgres, `ledgerStore.js:5627` for the in-memory store) is a **soft** delete: sets `deleted_at`, rewrites `display_name` to `حساب محذوف`, blanks `email`, `dob`, `bio`, `photo_url`; deletes the `age_verifications` row and the `user_blocks` rows in both directions; writes one `ACCOUNT_DELETED` row to `audit_logs`. The `users` row itself stays.
 4. `accountGate.invalidate` (`backend/src/server.js:14`) drops the gate's cached user object for this uid, so the deleted account stops passing `assertAccountActive` on every route before its entry would have expired. `clear()` would empty every other user's entry too, which is the stampede that cache exists to prevent.
 5. `deleteAuthUserForDeletedAccount` (`backend/src/server.js:30`, defined at `accountAuthDeletion.js:33`) deletes the Firebase Auth record rather than disabling it: a disabled record keeps the address and the phone number, so signing up again would collide with an account the person left. `disableAndRevokeUser` (`firebaseAdminBridge.js:680`, reached through `accountAuthDeletion.js:17-24`) is the fallback when the delete is unavailable or fails, and a failure here never fails the request.

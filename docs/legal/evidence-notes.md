@@ -71,7 +71,7 @@ This file was first written against `a606fe5`, and that anchor is not evidence f
 | A banned account cannot spend | `backend/src/ledger/ledgerRules.js:503` (`assertAccountActive`), reached through `backend/src/ledgerStore.js:1303` (`assertUserCanOperate`, the wallet path at `backend/src/routes/wallet.js:350`), and on the call and match paths at `backend/src/server.js:3180` (`/api/calls/initiate`) and `:2664` (`/api/match/join`) |
 | The stream can be ended automatically by the check | `backend/src/moderationService.js:126` (`PROHIBITED_TEXT_SIGNALS`), `backend/src/moderationService.js:522` (`shouldTerminateStream`), `backend/src/server.js:2379` (the sample route and its answer, `shouldTerminateStream` at 2127) |
 | The broadcaster is told before frames are sent | `app/src/main/java/com/example/util/ModerationDisclosure.kt:28`, `app/src/main/res/values-en/strings.xml:1674` |
-| Features that ship off | `backend/src/server.js:172` (`resolveFeatureFlags`) |
+| Features that ship off | `backend/src/server.js:175` (`resolveFeatureFlags`) |
 
 ## Account deletion page
 
