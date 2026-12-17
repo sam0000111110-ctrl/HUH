@@ -9,6 +9,8 @@
  * exposed as Prometheus text on /metrics, guarded by METRICS_TOKEN when set.
  */
 
+import { currentRequestId } from './requestContext.js';
+
 const SENSITIVE_KEY = /(authorization|token|secret|password|passwd|api[-_]?key|apikey|cookie|email|phone|msisdn|iban|card)/i;
 const REDACTED = '[redacted]';
 const LEVELS = { debug: 10, info: 20, warn: 30, error: 40, silent: 100 };
@@ -41,6 +43,8 @@ export function createLogger({ env = process.env, now = () => new Date(), sink =
     if ((LEVELS[level] ?? LEVELS.info) < threshold) return;
     const line = { ts: now().toISOString(), level, msg: String(message) };
     if (fields && typeof fields === 'object') Object.assign(line, redactValue(fields));
+    const requestId = currentRequestId();
+    if (requestId && line.requestId === undefined) line.requestId = requestId;
     const text = JSON.stringify(line);
     if (level === 'error') sink.error(text);
     else if (level === 'warn') sink.warn(text);
@@ -73,6 +77,7 @@ function escapeName(name) {
 export function createMetrics({ buckets = DEFAULT_BUCKETS_MS } = {}) {
   const counters = new Map();
   const histograms = new Map();
+  const gauges = new Map();
   const helpers = new Map();
 
   function inc(name, labels = {}, by = 1) {
@@ -100,6 +105,14 @@ export function createMetrics({ buckets = DEFAULT_BUCKETS_MS } = {}) {
     }
   }
 
+  /** A level that goes up and down (pool connections, queue depth). Last write wins per label set. */
+  function gauge(name, value, labels = {}) {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return;
+    const safeName = escapeName(name);
+    gauges.set(`${safeName}|${labelKey(labels)}`, { name: safeName, labels: labelKey(labels), value: numeric });
+  }
+
   function render() {
     const lines = [];
     const emitted = new Set();
@@ -124,12 +137,20 @@ export function createMetrics({ buckets = DEFAULT_BUCKETS_MS } = {}) {
       lines.push(`${entry.name}_sum${entry.labels ? `{${entry.labels}}` : ''} ${Number(entry.sum.toFixed(3))}`);
       lines.push(`${entry.name}_count${entry.labels ? `{${entry.labels}}` : ''} ${entry.count}`);
     }
+    for (const entry of gauges.values()) {
+      if (!emitted.has(`g:${entry.name}`)) {
+        lines.push(`# TYPE ${entry.name} gauge`);
+        emitted.add(`g:${entry.name}`);
+      }
+      lines.push(`${entry.name}${entry.labels ? `{${entry.labels}}` : ''} ${entry.value}`);
+    }
     return `${lines.join('\n')}\n`;
   }
 
   return {
     inc,
     observe,
+    gauge,
     render,
     /** Idempotent counter handle so call sites stay short. */
     counter(name, labels = {}) {

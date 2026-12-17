@@ -53,6 +53,26 @@ export function buildPoolConfig(env = process.env) {
   };
 }
 
+/**
+ * The migration job's pool.
+ *
+ * Same rules as the server's, with two differences that matter for a job that runs beside a live
+ * server: it is capped at `PG_MIGRATE_POOL_MAX` (default 4) so it cannot take a server's worth of
+ * connections while it runs, and it always has a connect timeout. A migration that waits for ever for
+ * a connection holds the deploy open with no error to show for it: `pg` treats a falsy
+ * `connectionTimeoutMillis` as no timeout at all, so inheriting `PG_CONNECT_TIMEOUT_MS=0` here would
+ * turn a busy database into a hung deploy.
+ */
+export function buildMigratePoolConfig(env = process.env) {
+  const base = buildPoolConfig(env);
+  return {
+    ...base,
+    max: envIntOr(env, 'PG_MIGRATE_POOL_MAX', 4, 1),
+    connectionTimeoutMillis: base.connectionTimeoutMillis > 0 ? base.connectionTimeoutMillis : 5000,
+    application_name: `${base.application_name}-migrate`
+  };
+}
+
 export async function withPgRetry(fn, { retries = 2, delayMs = 25, onRetry = null } = {}) {
   let attempt = 0;
   for (;;) {

@@ -67,3 +67,40 @@ queue inside Postgres instead of in the app.
 Measure before changing it: `PG_CONNECT_TIMEOUT_MS` failures in the log (`timeout exceeded when
 trying to connect`) mean the pool is the bottleneck; slow queries with no connect failures mean the
 database is, and a bigger pool makes that worse.
+
+## What the pool was actually doing, measured
+
+The paragraph above tells you to measure. Until this page had numbers, nothing did. With
+`PG_INSTRUMENTATION_ENABLED=true` (`docs/TRACING_AND_COUNTERS.md`) the backend now records statement
+duration, statements over `PG_SLOW_QUERY_MS`, failures by sqlstate, connection-acquire waits and pool
+depth.
+
+`backend/load/run.sh` at 50 concurrent for 10 s, real PostgreSQL 14 (`max_connections = 100`,
+`superuser_reserved_connections = 3`), `PG_POOL_MAX` at its default of 20:
+
+| Run | 5xx | Acquire failures | Statement timeouts (57014) | Lock timeouts (55P03) | p99 |
+| --- | --- | --- | --- | --- | --- |
+| instrumentation on, extras off | 52 | 0 | 75 | 1 | 4017 ms |
+| instrumentation on, extras on | 54 | 0 | 76 | 3 | 4072 ms |
+
+So on this machine the pool was not the bottleneck and raising `PG_POOL_MAX` would not have helped:
+not one request failed waiting for a connection, and every failure was a statement that ran out of time
+inside Postgres. The leaderboard's aggregate held the database long enough that 25 registration
+`INSERT INTO users` took a median of 992 ms (max 1916 ms) without failing, which is the collateral
+slowness the load harness reports on other endpoints.
+
+That is a statement about this database on this machine, not a promise about production. The check is
+the same one this page always prescribed: if `pg_pool_acquire_timeout_total` moves, the pool is the
+bottleneck; if only `pg_slow_query_total` and `pg_query_errors_total{sqlstate="57014"}` move, the
+database is.
+
+## The migration job's pool
+
+`backend/scripts/migrate.mjs` used to open a `Pool` with no configuration, so `pg` used its own
+defaults: ten connections, no connect timeout, no statement timeout, no application name. It was
+outside both the budget above and the timeouts that keep a stuck statement from pinning a slot.
+
+It now takes `buildMigratePoolConfig`: capped at `PG_MIGRATE_POOL_MAX` (default 4) so the job cannot
+take a server's worth of connections, and always with a connect timeout, because a migration that waits
+for ever for a connection holds a deploy open with no error to show for it. `PG_CONNECT_TIMEOUT_MS=0`
+is ignored here on purpose: to `pg` a zero is no timeout at all.
