@@ -856,3 +856,23 @@ BEGIN
       CHECK (min_platform_percent >= 15 AND min_platform_percent <= 100);
   END IF;
 END $$;
+
+-- The leaderboard snapshot (migration 057). The creator leaderboard's aggregate runs in the
+-- background once per interval and writes (uid, score, position) here; the read path is two index
+-- scans over these rows. `leaderboard_snapshot_meta` is one row and carries the age of the snapshot,
+-- which the read path checks before it serves anything.
+CREATE TABLE IF NOT EXISTS leaderboard_snapshot (
+    uid TEXT PRIMARY KEY,
+    score BIGINT NOT NULL CHECK (score > 0),
+    rank_position INT NOT NULL CHECK (rank_position > 0),
+    computed_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_leaderboard_snapshot_position ON leaderboard_snapshot (rank_position);
+
+CREATE TABLE IF NOT EXISTS leaderboard_snapshot_meta (
+    id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    computed_at TIMESTAMPTZ NOT NULL,
+    rows_written INT NOT NULL DEFAULT 0 CHECK (rows_written >= 0),
+    duration_ms INT NOT NULL DEFAULT 0 CHECK (duration_ms >= 0)
+);

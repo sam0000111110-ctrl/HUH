@@ -12,6 +12,7 @@ import { assertCanChangeUserStatus, assertCanResolveReport, normalizeModerationR
 import { resolveSubscriptionPlan } from '../subscriptions.js';
 import { MAX_PRIMARY_CUT_PERCENT, COINS_PER_USD, MIN_PAYOUT_COINS, giftIdBelongsToMedia, PAYOUT_HOLD_MS, resolveSettlementHoldMs, resolvePayoutHoldMs, normalizePayoutHoldHours, MAX_BROADCAST_SESSION_SECONDS, MAX_SESSION_JOINS, MAX_GIFT_FEED_LIMIT, MAX_GIFT_FEED_PAGE, TOP_GIFTS_IN_STREAM_TOTALS, GIFT_EVENT_PUBLIC_SQL, BADGE_ADMIN_USERS_LIMIT, DEFAULT_BADGE_LEVELS, validateBadgeLevels, computeBadgeLevel, badgeProgress, sanitizePhoneNumber, DAILY_BONUS_COINS, DAILY_CLAIM_COOLDOWN_MS, AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS, AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW, AGE_CORRECTION_WINDOW_MS, AGE_PROVIDER_MAX_ATTEMPTS_PER_WINDOW, AGE_PROVIDER_ATTEMPT_WINDOW_MS, AGE_PROVIDER_MAX_ATTEMPTS_PER_DAY, AGE_PROVIDER_ATTEMPT_DAY_MS, startOfUtcDay, DAILY_FREE_REWARD_CAP_COINS, FIRST_PURCHASE_BONUS_MAX_COINS, resolveRankGiftDiscountEnabled, resolveAgenciesEnabled, resolveFirstPurchaseBonusPercent, ALLOWED_CLIENT_SPEND_ENTRY_TYPES, SERVER_ONLY_SPEND_ENTRY_TYPES, MAX_PAID_MEDIA_COINS, shapeLeaderboardEntry, shapeLeaderboardResponse, clampLeaderboardLimit, SERVER_MISSION_CATALOG, DEFAULT_ECONOMY_CONFIG, normalizeGiftFeedCursor, generateReferralCode, hashDeviceId, requireDeviceHash, computeExactAgeFromDob, REPORT_THRESHOLD_BAN, VALID_USER_STATUSES, VALID_ADMIN_ROLES, resolveAdminRoleSync, assertAccountActive, assertGiftRecipientEligible, assertAdultVerified, normalizeMinPlatformPercent, validateCommissionPair, computeRevenueSplit, agentRateCeiling, readPrimaryCutPercent, splitAgentShare, sanitizeSpendDescription, SAFETY_CASE_STEPS, isChildSafetyReport, cleanSafetyReference, payoutTerms, resolveIapAmount, assertActionAppliesToReport, assertSamePayoutAttempt, MAX_OPEN_AGENCY_INVITES, resolveAgencyInviteTtlMs, isLegacyMintedUid, normalizeInvitePhone, normalizeInviteEmail, normalizeInviteContact, normalizeInviteRate, publicAgencyInvite } from './ledgerRules.js';
 import { roleAuditSnapshot, sameConfigValue, isSystemReviewer, ageCooldownSentence, ageRateLimitedSentence, ageCorrectionLimitedSentence, coinTransferDebits, mediaRecoveryCharges, groupPaidMediaCharges, isProfileHiddenFrom, PLATFORM_TREASURY_UID, PAID_MEDIA_RECOVERY_LIST_LIMIT } from './sharedLedgerHelpers.js';
+import { CREATOR_LEADERBOARD_SQL, readLeaderboardSnapshot, resolveLeaderboardSnapshotConfig } from '../leaderboardSnapshot.js';
 
 export class PostgresLedgerStore {
   constructor({
@@ -31,6 +32,11 @@ export class PostgresLedgerStore {
     this.firstPurchaseBonusPercent = resolveFirstPurchaseBonusPercent(env);
     this.rankGiftDiscountEnabled = resolveRankGiftDiscountEnabled(env);
     this.refundPolicy = paidMediaRefundPolicy(env);
+    // The leaderboard's scheduled snapshot (src/leaderboardSnapshot.js). Off unless
+    // LEADERBOARD_SNAPSHOT_ENABLED is set, and off means the read path is the query this class
+    // has always run.
+    this.leaderboardSnapshot = resolveLeaderboardSnapshotConfig(env);
+    this.leaderboardSnapshotFallbackNotedAtMs = 0;
   }
 
   async init() {
@@ -838,49 +844,26 @@ export class PostgresLedgerStore {
     const safeLimit = clampLeaderboardLimit(limit);
     return this._withTx(async (c) => {
       const tiers = await this._getRankTiersTx(c);
+      // The snapshot path. LEADERBOARD_SNAPSHOT_ENABLED is off by default; when it is on, the
+      // aggregate below runs in the background once per interval (src/leaderboardSnapshot.js) and
+      // this reads its table instead. A missing, empty or stale snapshot is not served: the reason
+      // is logged and the live query below answers, so a recompute that dies costs latency rather
+      // than correctness.
+      if (this.leaderboardSnapshot?.enabled) {
+        const snapshot = await readLeaderboardSnapshot(c, {
+          limit: safeLimit,
+          viewerUid,
+          maxAgeMs: this.leaderboardSnapshot.maxAgeMs,
+          nowMs: this.now()
+        });
+        if (snapshot.ok) return this._shapeSnapshotBoard(snapshot, tiers, safeLimit);
+        this._noteLeaderboardSnapshotFallback(snapshot);
+      }
       const w = this.rankWeights || DEFAULT_RANK_WEIGHTS;
+      // The statement is the one this method has always run, character for character: it lives in
+      // src/leaderboardSnapshot.js as CREATOR_LEADERBOARD_SQL so a test can hold it still.
       const res = await c.query(
-        `WITH totals AS (
-           SELECT w.uid,
-                  GREATEST(
-                    COALESCE((SELECT SUM(t2.coins_credited) FROM iap_transactions t2
-                               WHERE t2.uid = w.uid AND NOT t2.is_voided), 0)
-                    + COALESCE((SELECT SUM(g2.coins_credited) FROM subscription_grants g2
-                                 WHERE g2.uid = w.uid
-                                   AND NOT EXISTS (SELECT 1 FROM ledger_entries e2
-                                                    WHERE e2.uid = w.uid
-                                                      AND e2.idempotency_key = 'sub_clawback_' || g2.grant_key)), 0)
-                  , 0)::bigint AS purchased,
-                  GREATEST(COALESCE(w.total_points_spent, 0), 0)::bigint AS spent,
-                  COALESCE(SUM(CASE WHEN d.activity_type = 'GIFT_SENT' THEN d.activity_count ELSE 0 END), 0)::bigint AS gifts_sent,
-                  COALESCE(SUM(CASE WHEN d.activity_type = 'GIFT_RECEIVED' THEN d.activity_count ELSE 0 END), 0)::bigint AS gifts_received,
-                  COALESCE(SUM(CASE WHEN d.activity_type = 'MATCH_COMPLETED' THEN d.activity_count ELSE 0 END), 0)::bigint AS calls_completed
-             FROM wallet_accounts w
-             LEFT JOIN daily_activity_counters d ON d.uid = w.uid
-            GROUP BY w.uid, w.total_points_spent
-         ), scored AS (
-           SELECT t.uid,
-                  LEAST($6::bigint,
-                        t.purchased * $1::bigint + t.spent * $2::bigint + t.gifts_sent * $3::bigint
-                        + t.gifts_received * $4::bigint + t.calls_completed * $5::bigint) AS score
-             FROM totals t
-             JOIN users u ON u.uid = t.uid
-            WHERE t.uid <> $7
-              AND u.deleted_at IS NULL
-              AND u.status = 'ACTIVE'
-              AND u.profile_visibility <> 'PRIVATE'
-         ), ranked AS (
-           SELECT s.uid, s.score,
-                  ROW_NUMBER() OVER (ORDER BY s.score DESC, s.uid ASC) AS position,
-                  COUNT(*) OVER () AS total_ranked
-             FROM scored s
-            WHERE s.score > 0
-         )
-         SELECT r.uid, r.score, r.position, r.total_ranked, u.display_name, u.country_code
-           FROM ranked r
-           JOIN users u ON u.uid = r.uid
-          WHERE r.position <= $8 OR r.uid = $9
-          ORDER BY r.position`,
+        CREATOR_LEADERBOARD_SQL,
         [
           Number(w.purchasedCoins) || 0,
           Number(w.spentCoins) || 0,
@@ -910,6 +893,58 @@ export class PostgresLedgerStore {
       }
       return shapeLeaderboardResponse({ entries, totalRanked, me });
     });
+  }
+
+  /**
+   * The snapshot's rows, shaped exactly as the live query's rows are.
+   *
+   * Same function, same tiers, same page rule: a row is in the page when its position is inside the
+   * limit, and the caller's own row comes back beside the page when it is not. Anything else would
+   * make the two paths disagree on a screen that is supposed to look identical either way.
+   */
+  _shapeSnapshotBoard(snapshot, tiers, safeLimit) {
+    const entries = [];
+    let me = null;
+    for (const row of snapshot.rows || []) {
+      const shaped = shapeLeaderboardEntry({
+        uid: row.uid,
+        displayName: row.display_name,
+        countryCode: row.country_code,
+        score: Number(row.score) || 0,
+        position: Number(row.rank_position) || 0
+      }, tiers);
+      if (shaped.position <= safeLimit) entries.push(shaped);
+    }
+    if (snapshot.meRow) {
+      me = shapeLeaderboardEntry({
+        uid: snapshot.meRow.uid,
+        displayName: snapshot.meRow.display_name,
+        countryCode: snapshot.meRow.country_code,
+        score: Number(snapshot.meRow.score) || 0,
+        position: Number(snapshot.meRow.rank_position) || 0
+      }, tiers);
+    }
+    return shapeLeaderboardResponse({ entries, totalRanked: snapshot.totalRanked, me });
+  }
+
+  /**
+   * Say once a minute that the snapshot could not be served.
+   *
+   * The fallback is correct but slow, and a recompute that stops is exactly the failure a log has to
+   * make visible. One line per request would bury it instead, so the note is rate limited; the first
+   * one after a quiet minute is the one that matters.
+   */
+  _noteLeaderboardSnapshotFallback(snapshot) {
+    const nowMs = this.now();
+    if (nowMs - Number(this.leaderboardSnapshotFallbackNotedAtMs || 0) < 60_000) return;
+    this.leaderboardSnapshotFallbackNotedAtMs = nowMs;
+    console.warn(JSON.stringify({
+      level: 'warn',
+      msg: 'leaderboard_snapshot_fallback',
+      reason: snapshot?.reason || 'unknown',
+      ageMs: snapshot?.ageMs ?? null,
+      maxAgeMs: this.leaderboardSnapshot?.maxAgeMs ?? null
+    }));
   }
 
   /** The Postgres twin of `recordAuthAudit`: one audit row, then the caller sees its 403. */
