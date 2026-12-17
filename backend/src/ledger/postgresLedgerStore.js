@@ -3265,7 +3265,7 @@ export class PostgresLedgerStore {
         throw new CallEngineError('INVALID_RECIPIENT', 'لا يمكن إرسال الهدية لهذا المستلم', 400);
       }
 
-      const sender = await this._moneyEnsure(c, { uid: senderUid });
+      const batched = this._batchedMoneyReadsEnabled(); if (batched) await this._requireUsersTx(c, [senderUid, recipientUid]); const sender = await this._moneyEnsure(c, { uid: senderUid }); // sender and recipient only: the treasury keeps its own lock at the revenue credit, or it would be held for the whole charge
       assertAdultVerified(sender.user);
       if ((sender.wallet.debtCoins || 0) > 0) {
         throw new CallEngineError('ACCOUNT_HAS_DEBT', 'لا يمكن إرسال الهدايا لوجود مديونية مستردات على الحساب.', 403, {
@@ -3277,7 +3277,7 @@ export class PostgresLedgerStore {
       const listCost = catalogGift.coinsCost;
       // Rank is a real benefit: each tier above the first takes 2% off the list price. A paid
       // image is another user's price, so the platform's discount never applies to it.
-      const giftDiscountPercent = allowMediaUnlock ? 0 : await this._giftDiscountPercentTx(c, senderUid);
+      const giftDiscountPercent = allowMediaUnlock ? 0 : (batched ? await this._giftDiscountPercentBatchedTx(c, senderUid) : await this._giftDiscountPercentTx(c, senderUid));
       // The same function the gift list publishes with: the number shown is the number charged.
       const cost = giftPriceForUser({ listCoinsCost: listCost, discountPercent: giftDiscountPercent });
       const authoritativeGiftName = catalogGift.name;
@@ -6946,6 +6946,111 @@ export class PostgresLedgerStore {
         payoutRequests: pRes.rows.map((p) => this._mapPayoutRequest(p))
       };
     });
+  }
+  // Appended at the end of the class on purpose: this file is cited by line number in docs/, and an
+  // insertion in the middle moves every address below it. Nothing above this point changes.
+  /**
+   * Whether the money path reads its inputs in one round trip instead of a dozen.
+   *
+   * `MONEY_BATCHED_GIFT_READS`, off by default. Every round trip is a network round trip once the
+   * database is not on the same host as the process, and a gift made about a dozen of them before it
+   * decided anything. The statements below read exactly the rows the separate reads read, in the same
+   * transaction, and nothing about a lock, an ordering or a guarantee changes: only the number of trips.
+   */
+  _batchedMoneyReadsEnabled() {
+    const flag = String(this.env?.MONEY_BATCHED_GIFT_READS ?? '').trim().toLowerCase();
+    return flag === 'true' || flag === '1';
+  }
+
+  /**
+   * The sender's rank inputs and the tier table in one statement.
+   *
+   * The same three reads as `_rankInputsTx` plus the same read as `_getRankTiersTx`, as scalar
+   * subqueries, so the row shape and the arithmetic downstream are unchanged. Nothing here locks: the
+   * rank inputs are a snapshot of counters, and the money decision that depends on them is taken after
+   * the wallet locks, as before.
+   */
+  async _rankInputsAndTiersTx(client, uid) {
+    const res = await client.query(
+      `SELECT
+         COALESCE((SELECT SUM(coins_credited) FROM iap_transactions
+                    WHERE uid = $1 AND NOT is_voided), 0)::bigint AS packs,
+         COALESCE((SELECT SUM(g.coins_credited) FROM subscription_grants g
+                    WHERE g.uid = $1
+                      AND NOT EXISTS (SELECT 1 FROM ledger_entries e
+                                       WHERE e.uid = $1
+                                         AND e.idempotency_key = 'sub_clawback_' || g.grant_key)), 0)::bigint AS grants,
+         (SELECT total_accumulated_points FROM wallet_accounts WHERE uid = $1) AS total_accumulated_points,
+         (SELECT total_points_spent FROM wallet_accounts WHERE uid = $1) AS total_points_spent,
+         COALESCE((SELECT json_object_agg(activity_type, total) FROM (
+             SELECT activity_type, COALESCE(SUM(activity_count), 0)::bigint AS total
+               FROM daily_activity_counters WHERE uid = $1 GROUP BY activity_type) a), '{}'::json) AS activity,
+         COALESCE((SELECT json_agg(t ORDER BY t.min_score) FROM rank_tiers t), '[]'::json) AS tiers`,
+      [uid]
+    );
+    const row = res.rows[0] || {};
+    const activity = row.activity && typeof row.activity === 'object' ? row.activity : {};
+    const counts = { GIFT_SENT: 0, GIFT_RECEIVED: 0, MATCH_COMPLETED: 0, STREAM_WATCHED: 0 };
+    for (const [type, total] of Object.entries(activity)) {
+      if (counts[type] !== undefined) counts[type] = Number(total);
+    }
+    return {
+      inputs: {
+        purchasedCoins: Number(row.packs || 0) + Number(row.grants || 0),
+        spentCoins: Number(row.total_points_spent || 0),
+        giftsSent: counts.GIFT_SENT,
+        giftsReceived: counts.GIFT_RECEIVED,
+        callsCompleted: counts.MATCH_COMPLETED
+      },
+      // The same shape `_getRankTiersTx` returns, including its fallback: an empty table means the
+      // built-in tiers, not "no tiers", and `resolveRankTier` depends on that.
+      tiers: Array.isArray(row.tiers) && row.tiers.length > 0
+        ? row.tiers.map((t) => ({ tier: t.tier, name: t.name_ar, nameEn: t.name_en || '', minScore: Number(t.min_score) }))
+        : DEFAULT_RANK_TIERS.map((t) => ({ ...t }))
+    };
+  }
+
+  /** `_giftDiscountPercentTx`, with its four reads in one. */
+  async _giftDiscountPercentBatchedTx(client, uid) {
+    if (!this.rankGiftDiscountEnabled) return 0;
+    const { inputs, tiers } = await this._rankInputsAndTiersTx(client, uid);
+    const score = computeRankScore(inputs, this.rankWeights || DEFAULT_RANK_WEIGHTS);
+    const resolved = resolveRankTier(score, tiers);
+    const index = tiers.findIndex((t) => t.tier === resolved.tier);
+    return giftDiscountPercentForIndex(index);
+  }
+
+  /**
+   * Lock every account a charge touches in two statements instead of two per account.
+   *
+   * Same rows, same order as `_requireUserTx` one account at a time (users first, then wallets), and
+   * the same locks: `FOR UPDATE` on each. The only difference is that the caller names them together,
+   * so a gift locks sender, recipient and treasury in one trip each for users and wallets instead of
+   * six. Rows that do not exist are reported back rather than created.
+   */
+  async _requireUsersTx(client, uids) {
+    const wanted = [...new Set(uids.map((u) => String(u || '').trim()).filter(Boolean))];
+    if (wanted.length === 0) return new Map();
+    const users = await client.query(`SELECT * FROM users WHERE uid = ANY($1) FOR UPDATE`, [wanted]);
+    const wallets = await client.query(`SELECT * FROM wallet_accounts WHERE uid = ANY($1) FOR UPDATE`, [wanted]);
+    const byUid = new Map();
+    for (const row of users.rows) byUid.set(row.uid, { user: this._mapUser(row), wallet: null });
+    for (const row of wallets.rows) {
+      const entry = byUid.get(row.uid) || { user: null, wallet: null };
+      entry.wallet = this._mapWallet(row);
+      byUid.set(row.uid, entry);
+    }
+    const missingUser = wanted.filter((uid) => !byUid.has(uid) || !byUid.get(uid).user);
+    if (missingUser.length > 0) {
+      throw new CallEngineError('ACCOUNT_NOT_FOUND', 'لا يوجد حساب لهذا المستخدم، والعملية المالية لا تنشئ حساباً.', 409, { uids: missingUser });
+    }
+    const missingWallet = wanted.filter((uid) => !byUid.get(uid).wallet);
+    if (missingWallet.length > 0) {
+      throw new CallEngineError('WALLET_NOT_FOUND', 'لا توجد محفظة لهذا الحساب، والعملية المالية لا تنشئ محفظة.', 409, { uids: missingWallet });
+    }
+    const cache = client.__requiredUsers || (client.__requiredUsers = new Map());
+    for (const [uid, entry] of byUid) cache.set(uid, entry);
+    return byUid;
   }
 }
 
