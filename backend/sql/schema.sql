@@ -314,6 +314,11 @@ CREATE TABLE IF NOT EXISTS iap_transactions (
     verified_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- The rank score and the leaderboard sum purchases per account, so a fresh database needs the
+-- same index migration 056 puts on an existing one. Without it that read scans the table once per
+-- account, and the leaderboard scans it 20,000 times in one query.
+CREATE INDEX IF NOT EXISTS idx_iap_transactions_uid ON iap_transactions (uid);
+
 CREATE TABLE IF NOT EXISTS agencies (
     id TEXT PRIMARY KEY,
     owner_uid TEXT NOT NULL,

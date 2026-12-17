@@ -1,0 +1,27 @@
+-- 056: the index the rank score and the leaderboard read.
+--
+-- Both `getUserRank` (through `_rankInputsTx`) and `getCreatorLeaderboard` sum an account's
+-- purchases with
+--
+--   SELECT SUM(coins_credited) FROM iap_transactions WHERE uid = $1 AND NOT is_voided
+--
+-- and iap_transactions carried only its primary key and the unique purchase token. There was no
+-- index on `uid`, so that read was a sequential scan of the whole table every time it ran.
+--
+-- Measured on a seeded PostgreSQL 16 (20,000 accounts, 60,000 purchases, 1.8M activity-counter
+-- rows), before and after this index, with EXPLAIN (ANALYZE, BUFFERS):
+--
+--   * the single-account subquery: Seq Scan, 60,000 rows read to return 3, 4.47 ms
+--     -> Bitmap Index Scan on idx_iap_transactions_uid, 3 rows, 0.043 ms
+--   * `getUserRank` per call: 5.6 ms -> 0.6 ms
+--   * `getCreatorLeaderboard`: that subquery runs once per account, so the whole query did not
+--     finish inside 120 s -> 664 ms. With PG_STATEMENT_TIMEOUT_MS at its default of 5000 the
+--     server cancelled it first, which is a 500 to every caller of /api/ranks/leaderboard.
+--
+-- CREATE INDEX CONCURRENTLY is intentionally not used, for the reason 007 gives: the migrator
+-- runs migrations inside a single transaction on boot, and CONCURRENTLY cannot run in one. The
+-- table is small at launch (purchases only, not ledger rows), so the write lock is short; an
+-- operator who needs it online can run the same statement by hand with CONCURRENTLY first, and
+-- this migration then finds the index already there.
+
+CREATE INDEX IF NOT EXISTS idx_iap_transactions_uid ON iap_transactions (uid);

@@ -210,6 +210,15 @@ open class AyerRepository(
     internal val firestoreChatService: FirestoreChatService =
         FirestoreChatService(context.applicationContext)
 ) {
+    /**
+     * The idempotency keys of gift attempts that have no answer yet, so a retry after a request
+     * that never came back is the same gift to the server rather than a second charge.
+     *
+     * One instance per repository, which is one per process: an attempt outlives the screen that
+     * started it, and a key that died with the ViewModel would be exactly the hole it closes.
+     */
+    internal val giftAttemptKeys: GiftAttemptKeys = GiftAttemptKeys()
+
     companion object {
         /**
          * How many ledger entries one wallet summary asks for: the most the server will send.

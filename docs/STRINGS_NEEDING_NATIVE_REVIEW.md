@@ -15,6 +15,7 @@ each one, Arabic included, before the next release.
 | `agent_transfer_*` (30 keys) | The agent transfer sheet: recipient, amount, note, the free-coin line, the gift list, the confirmations, and the server refusal codes | de, en, es, fr, hi, in, pt, ru, tr | تحويل عملات أو هدايا (and the rest) |
 | `badge_agent` | Profile identity header and private chat header, the chip beside the name | de, en, es, fr, hi, in, pt, ru, tr | وكيل |
 | `vm_subagent_invite_saved` | Agency screen, the notice after an invite is created for a contact that belongs to no verified account, so nothing was sent and the invite waits for them at sign-up | de, en, es, fr, hi, in, pt, ru, tr | تم حفظ الدعوة، وستظهر لـ %1$s عند الانضمام. |
+| `vm_action_in_progress_wait` | Gift sheet and live stream, when a second tap arrives while the first gift is still being sent | de, en, es, fr, hi, in, pt, ru, tr | في طلب لسه شغّال. استنى لما يخلص وجرب تاني. |
 
 Scope: only the keys added by the client fixers during this wave. Any string another fixer adds
 belongs in this table, marked the same way, rather than shipping as if a speaker had written it.

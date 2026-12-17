@@ -37,6 +37,17 @@ process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
  * - Transaction BEGIN / COMMIT / ROLLBACK rollback snapshots
  * - All LedgerStore & CallStore SQL queries
  */
+
+// The statements the migrator sends are the migration files, and this harness models rows as plain
+// objects rather than applying DDL: what a migration creates is proven by schemaDrift.test.js against
+// sql/schema.sql and by the Postgres-gated tests against a real database, not by this fake. The set is
+// read from the migration loader the migrator itself uses, so a new migration is accepted here the day
+// it is written. Acknowledging each one with another `includes` line was the previous shape, and it
+// broke this file on every migration added since (six times, each fixed with the same line).
+// Normalised the same way executeQuery normalises a statement, because that is the form compared.
+const migrationStatements = new Set(
+  loadMigrations().map((migration) => String(migration.sql).replace(/\s+/g, ' ').trim())
+);
 function createStatefulPgHarness() {
   const freshState = () => ({
     schemaMigrations: new Map(),
@@ -1627,6 +1638,9 @@ function createStatefulPgHarness() {
       state.agentCoinTransfers = [];
       return { rowCount: 0, rows: [] };
     }
+    // The DDL of a migration file, accepted rather than applied (see migrationStatements above).
+    // Every specific branch above still runs first, because the ones that initialise state have to.
+    if (migrationStatements.has(q)) return { rowCount: 0, rows: [] };
     throw new Error(`Unhandled SQL in WP-3 PG harness: ${q}`);
   }
 
