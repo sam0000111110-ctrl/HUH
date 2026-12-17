@@ -11,7 +11,7 @@ import { AGENT_REWARD_REASONS, MAX_REWARD_COINS, MAX_REWARD_GIFTS, MAX_TRANSFER_
 import { assertCanChangeUserStatus, assertCanResolveReport, normalizeModerationResolution, BAN_OR_SUSPEND_ACTIONS, statusForModerationAction } from '../adminAuthority.js';
 import { resolveSubscriptionPlan } from '../subscriptions.js';
 import { MAX_PRIMARY_CUT_PERCENT, COINS_PER_USD, MIN_PAYOUT_COINS, giftIdBelongsToMedia, PAYOUT_HOLD_MS, resolveSettlementHoldMs, resolvePayoutHoldMs, normalizePayoutHoldHours, MAX_BROADCAST_SESSION_SECONDS, MAX_SESSION_JOINS, MAX_GIFT_FEED_LIMIT, MAX_GIFT_FEED_PAGE, TOP_GIFTS_IN_STREAM_TOTALS, GIFT_EVENT_PUBLIC_SQL, BADGE_ADMIN_USERS_LIMIT, DEFAULT_BADGE_LEVELS, validateBadgeLevels, computeBadgeLevel, badgeProgress, sanitizePhoneNumber, DAILY_BONUS_COINS, DAILY_CLAIM_COOLDOWN_MS, AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS, AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW, AGE_CORRECTION_WINDOW_MS, AGE_PROVIDER_MAX_ATTEMPTS_PER_WINDOW, AGE_PROVIDER_ATTEMPT_WINDOW_MS, AGE_PROVIDER_MAX_ATTEMPTS_PER_DAY, AGE_PROVIDER_ATTEMPT_DAY_MS, startOfUtcDay, DAILY_FREE_REWARD_CAP_COINS, FIRST_PURCHASE_BONUS_MAX_COINS, resolveRankGiftDiscountEnabled, resolveAgenciesEnabled, resolveFirstPurchaseBonusPercent, ALLOWED_CLIENT_SPEND_ENTRY_TYPES, SERVER_ONLY_SPEND_ENTRY_TYPES, MAX_PAID_MEDIA_COINS, shapeLeaderboardEntry, shapeLeaderboardResponse, clampLeaderboardLimit, SERVER_MISSION_CATALOG, DEFAULT_ECONOMY_CONFIG, normalizeGiftFeedCursor, generateReferralCode, hashDeviceId, requireDeviceHash, computeExactAgeFromDob, REPORT_THRESHOLD_BAN, VALID_USER_STATUSES, VALID_ADMIN_ROLES, resolveAdminRoleSync, assertAccountActive, assertGiftRecipientEligible, assertAdultVerified, normalizeMinPlatformPercent, validateCommissionPair, computeRevenueSplit, agentRateCeiling, readPrimaryCutPercent, splitAgentShare, sanitizeSpendDescription, SAFETY_CASE_STEPS, isChildSafetyReport, cleanSafetyReference, payoutTerms, resolveIapAmount, assertActionAppliesToReport, assertSamePayoutAttempt, MAX_OPEN_AGENCY_INVITES, resolveAgencyInviteTtlMs, isLegacyMintedUid, normalizeInvitePhone, normalizeInviteEmail, normalizeInviteContact, normalizeInviteRate, publicAgencyInvite } from './ledgerRules.js';
-import { roleAuditSnapshot, sameConfigValue, isSystemReviewer, ageCooldownSentence, ageRateLimitedSentence, ageCorrectionLimitedSentence, coinTransferDebits, mediaRecoveryCharges, groupPaidMediaCharges, isProfileHiddenFrom, PLATFORM_TREASURY_UID, PAID_MEDIA_RECOVERY_LIST_LIMIT } from './sharedLedgerHelpers.js';
+import { roleAuditSnapshot, sameConfigValue, isSystemReviewer, ageCooldownSentence, ageRateLimitedSentence, ageCorrectionLimitedSentence, coinTransferDebits, mediaRecoveryCharges, groupPaidMediaCharges, isProfileHiddenFrom, PLATFORM_TREASURY_UID, PAID_MEDIA_RECOVERY_LIST_LIMIT } from './sharedLedgerHelpers.js'; import { createPlatformRevenueSnapshot } from '../platformRevenueSnapshot.js';
 import { CREATOR_LEADERBOARD_SQL, readLeaderboardSnapshot, resolveLeaderboardSnapshotConfig } from '../leaderboardSnapshot.js';
 
 export class PostgresLedgerStore {
@@ -41,7 +41,7 @@ export class PostgresLedgerStore {
 
   async init() {
     const migrations = await runMigrations(this.pool);
-    return { ok: true, mode: this.mode, migrations };
+    return { ok: true, mode: this.mode, migrations, platformRevenueSnapshot: this._startPlatformRevenueSnapshot() };
   }
 
   async _withTx(fn) {
@@ -2704,12 +2704,12 @@ export class PostgresLedgerStore {
     // CHECK, roll the whole transaction back and leave the user charged for a match that never
     // started. The uncovered part is minted as PLATFORM_ABSORBED_REFUND, which reconcileLedger
     // already counts as a mint, so conservation stays exact.
-    await this._ensureUserTx(c, { uid: PLATFORM_TREASURY_UID });
-    const treRes = await c.query(
-      `SELECT platform_revenue_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`,
-      [PLATFORM_TREASURY_UID]
-    );
-    const reversable = Math.min(safeAmount, Math.max(0, Number(treRes.rows[0]?.platform_revenue_coins || 0)));
+    // What the treasury holds, for the clamp: the wallet column the charge still moves, or, with the
+    // snapshot flag on, the sum of the ledger, because the charge no longer maintains that column and
+    // a stale zero would absorb a refund the treasury could have covered.
+    // The uncovered part is minted as PLATFORM_ABSORBED_REFUND, which reconcileLedger counts as a mint.
+    const held = await this._reversablePlatformRevenueTx(c);
+    const reversable = Math.min(safeAmount, Math.max(0, held));
     const absorbed = safeAmount - reversable;
     if (reversable > 0) {
       await this._creditPlatformRevenueTx(c, {
@@ -7147,6 +7147,52 @@ export class PostgresLedgerStore {
       throw new CallEngineError('WALLET_NOT_FOUND', 'لا توجد محفظة لهذا الحساب، والقراءة لا تنشئ محفظة.', 409);
     }
     return { user: this._mapUser(userRes.rows[0]), wallet: this._mapWallet(walletRes.rows[0]) };
+  }
+
+  /**
+   * What the treasury actually holds, for a reversal to clamp against.
+   *
+   * Flag off: the wallet column, read under the row lock the charge still takes. Flag on: the sum of
+   * the ledger, because the charge no longer maintains that column.
+   */
+  async _reversablePlatformRevenueTx(client) {
+    const flag = String(this.env?.PLATFORM_REVENUE_SNAPSHOT_ENABLED ?? '').trim().toLowerCase();
+    if (flag === 'true' || flag === '1') {
+      const { rows } = await client.query(
+        `SELECT COALESCE(SUM(delta), 0)::bigint AS held FROM ledger_entries WHERE entry_type = 'PLATFORM_REVENUE'`
+      );
+      return Number(rows[0].held);
+    }
+    await this._ensureUserTx(client, { uid: PLATFORM_TREASURY_UID });
+    const { rows } = await client.query(
+      `SELECT platform_revenue_coins FROM wallet_accounts WHERE uid = $1 FOR UPDATE`,
+      [PLATFORM_TREASURY_UID]
+    );
+    return Number(rows[0]?.platform_revenue_coins || 0);
+  }
+
+  /**
+   * The reconcile inputs for the treasury total: nothing while the snapshot flag is off, so the pass
+   * is the pass it always was; with it on, the materialised total, so the pass compares the cache
+   * against the ledger sum it computes for itself rather than folding a stale column in as fact.
+   */
+  async reconcilePlatformRevenueOptions() {
+    const flag = String(this.env?.PLATFORM_REVENUE_SNAPSHOT_ENABLED ?? '').trim().toLowerCase();
+    if (!(flag === 'true' || flag === '1')) return {};
+    const { rows } = await this.pool.query(`SELECT total_coins FROM platform_revenue_totals WHERE id = 'treasury'`);
+    return { platformRevenueFromLedger: true, materialisedPlatformRevenue: rows[0] ? Number(rows[0].total_coins) : null };
+  }
+
+  /**
+   * Starts the treasury-total pass when PLATFORM_REVENUE_SNAPSHOT_ENABLED is on, and does nothing at
+   * all when it is off, so the boot of an unflagged server is the boot it always was.
+   */
+  _startPlatformRevenueSnapshot() {
+    if (this._platformRevenueSnapshot) return true;
+    const flag = String(this.env?.PLATFORM_REVENUE_SNAPSHOT_ENABLED ?? '').trim().toLowerCase();
+    if (!(flag === 'true' || flag === '1')) return false;
+    this._platformRevenueSnapshot = createPlatformRevenueSnapshot({ pool: this.pool, env: this.env });
+    return this._platformRevenueSnapshot.start();
   }
 }
 

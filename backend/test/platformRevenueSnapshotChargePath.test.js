@@ -153,3 +153,32 @@ test('flag on: the snapshot rebuilds the total from what the charge wrote', { sk
     assert.equal(ticked.total, 12);
   });
 });
+
+test('a reversal clamps against the ledger when the flag is on, not the column it no longer moves', { skip }, async () => {
+  await withDatabase('prs_reversal', async ({ pool }) => {
+    const on = { PLATFORM_REVENUE_SNAPSHOT_ENABLED: 'true' };
+    await charge({ pool, env: on, key: 'rev-on', amount: 5 });
+    const walletOn = await pool.query(`SELECT platform_revenue_coins FROM wallet_accounts WHERE uid = $1`, [TREASURY]);
+    assert.equal(Number(walletOn.rows[0]?.platform_revenue_coins ?? 0), 0, 'the flagged charge moved no column');
+
+    const storeOn = new PostgresLedgerStore({ pool, env: on });
+    const clientOn = await pool.connect();
+    try {
+      assert.equal(await storeOn._reversablePlatformRevenueTx(clientOn), 5, 'the ledger says the treasury holds 5');
+    } finally {
+      clientOn.release();
+    }
+
+    // The same helper on the old path reads the column the charge still moves.
+    await withDatabase('prs_reversal_off', async ({ pool: pool2 }) => {
+      await charge({ pool: pool2, env: {}, key: 'rev-off', amount: 5 });
+      const storeOff = new PostgresLedgerStore({ pool: pool2, env: {} });
+      const clientOff = await pool2.connect();
+      try {
+        assert.equal(await storeOff._reversablePlatformRevenueTx(clientOff), 5, 'off, the column holds the same 5');
+      } finally {
+        clientOff.release();
+      }
+    });
+  });
+});

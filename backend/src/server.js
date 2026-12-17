@@ -2080,7 +2080,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         // caught and logged while the drift metric stayed flat, so "no drift" and "the check did not
         // finish" looked identical from outside.
         const report = await reconcileLedgerFrom(ledgerForReconcile, {
-          batchSize: Number(env.LEDGER_RECONCILE_BATCH_SIZE || 500)
+          batchSize: Number(env.LEDGER_RECONCILE_BATCH_SIZE || 500), ...(await ledgerForReconcile.reconcilePlatformRevenueOptions?.() ?? {})
         });
         if (!report.complete) {
           metrics.inc('ledger_reconciliation_incomplete_total');
