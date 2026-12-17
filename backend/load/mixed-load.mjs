@@ -95,6 +95,44 @@ export const MODES = Object.freeze({
 export const MODE = String(process.env.MODE || 'mixed').trim().toLowerCase();
 
 /**
+ * The server flags that change what this run measures.
+ *
+ * A table of numbers without the configuration behind it is a rumour: the same mix on the same box
+ * gave 584 rps with the money flags off and a different answer with them on. These are read from the
+ * client's own environment, which is the environment `run.sh` starts the server with; if you start
+ * the server by hand, export the same values here or the result file will name a configuration that
+ * was not the one measured.
+ */
+export const TRACKED_FLAGS = Object.freeze([
+  'LEADERBOARD_SNAPSHOT_ENABLED',
+  'LEADERBOARD_SNAPSHOT_INTERVAL_MS',
+  'MONEY_ACCOUNT_READONLY',
+  'MONEY_BATCHED_GIFT_READS',
+  'PG_POOL_MAX',
+  'PG_STATEMENT_TIMEOUT_MS',
+  'PG_LOCK_TIMEOUT_MS',
+  'GATE_CACHE_TTL_MS',
+  'RATE_LIMIT_PER_IP_AUTH_PER_MINUTE'
+]);
+
+/** The tracked flags as they stand in `env`, with anything unset named as unset rather than dropped. */
+export function readFlagConfig(env = process.env) {
+  const out = {};
+  for (const name of TRACKED_FLAGS) {
+    const raw = env?.[name];
+    out[name] = raw === undefined || String(raw).trim() === '' ? null : String(raw).trim();
+  }
+  if (env?.LOAD_FLAG_CONFIG) out.NOTE = String(env.LOAD_FLAG_CONFIG);
+  return out;
+}
+
+/** One line, so every table printed in this run sits under the configuration it was measured with. */
+export function formatFlagConfig(config) {
+  const parts = Object.entries(config || {}).map(([k, v]) => `${k}=${v === null ? '(unset)' : v}`);
+  return `configuration: ${parts.join(' ')}`;
+}
+
+/**
  * The mix.
  *
  * Weights are shares of requests, derived from how often the app makes each call:
@@ -534,6 +572,8 @@ async function main() {
     process.exitCode = 2;
     return;
   }
+  const flagConfig = readFlagConfig();
+  console.log(formatFlagConfig(flagConfig));
   console.log(`${streams.length} broadcast rooms open for the heartbeat path`);
 
   const levelsOut = [];
@@ -561,6 +601,9 @@ async function main() {
 
   const result = {
     baseUrl,
+    // The configuration the numbers belong to. Read from this process's environment, which run.sh
+    // sets for the server as well; see TRACKED_FLAGS.
+    serverFlags: flagConfig,
     passLine: ACTIVE_PASS_LINE,
     mode: ACTIVE_MODE,
     mix: ACTIVE_MIX.map((m) => ({ id: m.id, weight: m.weight, method: m.method, path: m.path({ otherUid: () => ':uid', streamId: () => ':streamId' }) })),
