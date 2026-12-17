@@ -1,3 +1,14 @@
+# Load scripts
+
+## Mixed HTTP load against a real database: `backend/load/`
+
+The harness for the API's ordinary traffic lives at `backend/load/` and runs with one command
+(`backend/load/run.sh`). It seeds a real database at production size, drives the endpoints the app
+actually calls including the money writes, and reports correctness separately from throughput. The
+pass line, the mix and the first run's findings are in `docs/LOAD_TEST_HARNESS.md`.
+
+The scripts below are for the call path specifically, and are separate from it.
+
 # Call load scripts (staging only)
 
 Status: written, syntax and helper functions unit-tested, **never run against a real server**. Every number they produce is a measurement of your staging setup. Mark results "measured on staging, date, setup" and never quote them as production capacity.
