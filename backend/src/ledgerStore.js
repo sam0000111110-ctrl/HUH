@@ -541,7 +541,7 @@ export class MemoryLedgerStore {
     return this._withLock(() => ({
       ...this.economyConfig,
       // The number an operator reads is the hold the money path applies, not a constant beside it.
-      payoutHoldHours: Math.round(this._payoutHoldMs() / 3600000)
+      payoutHoldHours: Math.round(this._payoutHoldMs() / 3600000), payoutHoldHoursOverride: this.payoutHoldHoursOverride
     }));
   }
   // ---------------------------------------------------------------------------
@@ -1033,7 +1033,7 @@ export class MemoryLedgerStore {
           ? { ...split, coinTransferCoinsPerUsd: rate }
           : { ...split, payoutHoldHours: holdHours, coinTransferCoinsPerUsd: rate }
       });
-      return { ...this.economyConfig };
+      return { ...this.economyConfig, payoutHoldHours: Math.round(this._payoutHoldMs() / 3600000), payoutHoldHoursOverride: this.payoutHoldHoursOverride };
     });
   }
 

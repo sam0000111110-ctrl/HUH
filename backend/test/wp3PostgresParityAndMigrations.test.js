@@ -1064,6 +1064,11 @@ function createStatefulPgHarness() {
       const found = state.ledger.filter((e) => e.idempotency_key === params[0] || e.idempotency_key === params[1]);
       return { rowCount: found.length, rows: found };
     }
+    if (q.startsWith('SELECT * FROM ledger_entries WHERE uid = $1 ORDER BY created_at DESC, id DESC LIMIT $2')) {
+      const [uid, limit] = params;
+      const rows = state.ledger.filter((e) => e.uid === uid).slice().reverse().slice(0, limit);
+      return { rowCount: rows.length, rows };
+    }
     if (q.startsWith('SELECT * FROM ledger_entries WHERE uid = $1 ORDER BY created_at DESC LIMIT $2')) {
       const [uid, limit] = params;
       const rows = state.ledger.filter((e) => e.uid === uid).slice().reverse().slice(0, limit);

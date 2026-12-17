@@ -1052,7 +1052,7 @@ export class PostgresLedgerStore {
         [reviewerUid, JSON.stringify(split)]
       );
 
-      return { ...current, ...split };
+      return this._getEconomyConfigTx(c);
     });
   }
 
@@ -1438,7 +1438,7 @@ export class PostgresLedgerStore {
       // replayed under a different order id would insert a second row and credit the coins twice.
       const samePeriod = await c.query(
         `SELECT coins_credited FROM subscription_grants
-          WHERE purchase_token = $1 AND grant_key <> $2 AND period_end >= to_timestamp(($3 - 60000) / 1000.0)
+          WHERE purchase_token = $1 AND grant_key <> $2 AND period_end >= to_timestamp(($3::bigint - 60000) / 1000.0)
           LIMIT 1`,
         [purchaseToken, grantKey, until]
       );
@@ -1454,7 +1454,7 @@ export class PostgresLedgerStore {
       }
       const insGrant = await c.query(
         `INSERT INTO subscription_grants (grant_key, uid, plan_id, purchase_token, order_id, coins_credited, period_end)
-         VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7 / 1000.0))
+         VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7::bigint / 1000.0))
          ON CONFLICT (grant_key) DO NOTHING
          RETURNING *`,
         [grantKey, uid, plan.planId, purchaseToken, orderId, Number(plan.coinsPerPeriod) || 0, until]
@@ -1503,7 +1503,7 @@ export class PostgresLedgerStore {
       );
       await c.query(
         `INSERT INTO subscriptions (uid, plan_id, product_id, active_until, auto_renewing, last_order_id, last_purchase_token, price_usd, verification_source, updated_at)
-         VALUES ($1,$2,$3,to_timestamp($4 / 1000.0),$5,$6,$7,$8,$9,NOW())
+         VALUES ($1,$2,$3,to_timestamp($4::bigint / 1000.0),$5,$6,$7,$8,$9,NOW())
          ON CONFLICT (uid) DO UPDATE SET
            plan_id = EXCLUDED.plan_id,
            product_id = EXCLUDED.product_id,
@@ -2234,7 +2234,7 @@ export class PostgresLedgerStore {
     return this._withTx(async (c) => {
       const { user, wallet } = await this._ensureUserTx(c, { uid });
       const txRes = await c.query(
-        `SELECT * FROM ledger_entries WHERE uid = $1 ORDER BY created_at DESC LIMIT $2`,
+        `SELECT * FROM ledger_entries WHERE uid = $1 ORDER BY created_at DESC, id DESC LIMIT $2`,
         [uid, Math.max(1, Math.min(200, Number(limit) || 50))]
       );
       const availability = await this._earningsAvailabilityTx(c, uid, wallet);
