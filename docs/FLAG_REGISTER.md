@@ -28,26 +28,37 @@ does and what the evidence is; the decision is Sam's.
 
 The set to turn on for the first deploy, in this order. Each line says what it buys.
 
+**This list is measured, and a recommendation in it is only as good as the last measurement of it.**
+Every line was argued from a mechanism and then checked against a run. One did not survive the check:
+`PG_INSTRUMENTATION_ENABLED` was on this list because the argument for it was sound, and the measurement
+found it costs 10-19% of throughput, so it has moved to section 3. What this page claims to know is the
+mechanism and the number behind each line, not that either stays true as the code changes.
+
 | Order | Flag | What it buys |
 |---|---|---|
 | 1 | `LEADERBOARD_SNAPSHOT_ENABLED` | the leaderboard stops taking the database down with it: p95 4,014 ms → 47 ms at 10 concurrent, and 0 server errors at 50 where the live query produced 31 |
 | 2 | `MONEY_ACCOUNT_READONLY` | the gift stops rewriting the rows it only reads: that upsert was 628 ms of a 640 ms gift at 50 concurrent |
 | 3 | `MONEY_BATCHED_GIFT_READS` | five fewer round trips per gift: p50 179 ms → 152 ms at 5 ms of added latency. Turn it on **after** `MONEY_ACCOUNT_READONLY`, which it was built on top of |
-| 4 | `LEDGER_RETRY_LOCK_TIMEOUT` | a lock timeout becomes a bounded retry instead of a 500: 14 × 500 in 6,757 gift requests at 60 concurrent → 0 in 6,399, with 18 absorbed |
-| 5 | `MONEY_READ_NO_LOCK` | two GET routes stop taking a write lock on the user row, so a wallet summary cannot 500 because a charge holds the row: 1 × 500 in 290 requests → 0 in 330, p95 1,254 ms → 909 ms |
-| 6 | `PG_INSTRUMENTATION_ENABLED` | you cannot diagnose the first incident without it: it is what produced the 628-of-640 attribution above, and it records pool wait separately from query time, which decides whether the fix is the pool or the database |
-| 7 | `OBSERVABILITY_EXTRAS_ENABLED` | the request id on every log line a request touches, and a counter for money operations that failed rather than were refused. The slow-statement line from 6 carries the id only when this is also on |
+| 4 | `TREASURY_CREDIT_LAST` | the treasury credit becomes the last statement before COMMIT, so the one row every gift serialises on is not held while the activity counters and the gift event are written: 897 → 1,145 tx/s and p95 210 → 157 ms in the isolated gift benchmark, and in the full mix 78% of sampled active sessions at 200 concurrent are waiting on that row |
+| 5 | `LEDGER_RETRY_LOCK_TIMEOUT` | a lock timeout becomes a bounded retry instead of a 500: 14 × 500 in 6,757 gift requests at 60 concurrent → 0 in 6,399, with 18 absorbed |
+| 6 | `MONEY_READ_NO_LOCK` | two GET routes stop taking a write lock on the user row, so a wallet summary cannot 500 because a charge holds the row: 1 × 500 in 290 requests → 0 in 330, p95 1,254 ms → 909 ms |
+| 7 | `OBSERVABILITY_EXTRAS_ENABLED` | the request id on every log line a request touches, and a counter for money operations that failed rather than were refused. It measured free: 669.4 rps at 100 concurrent, inside the 650.0-712.3 band the same configuration produced without it. The slow-statement line from `PG_INSTRUMENTATION_ENABLED` carries the id only when this is also on |
 | 8 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot restarts the container instead of leaving a process that answers 200 on `/live` and 500 on everything that matters |
 
-**Turn 1-5 on together, in one deploy, before real traffic.** They change how the money path and the
+**Turn 1-6 on together, in one deploy, before real traffic.** They change how the money path and the
 busiest read path behave under load, and the only honest way to know they hold is a load run at the
-level you intend to serve (`backend/load/run.sh`). Order 3 depends on 2; the other four are
+level you intend to serve (`backend/load/run.sh`). Order 3 depends on 2; the other five are
 independent of each other.
 
-**6 and 7 can go on at the same time as 1-5 or before them.** They change no behaviour a user can see;
-they change what you can see. There is no reason to deploy without them.
+**7 can go on at the same time as 1-6 or before them.** It changes no behaviour a user can see and no
+throughput we can measure; it changes what you can see. There is no reason to deploy without it.
 
 **8 is independent of all of them** and should be on from the first deploy.
+
+**`PG_INSTRUMENTATION_ENABLED` is deliberately not on this list any more.** The argument for it was that
+you cannot diagnose the first incident without it, and that argument still holds. What changed is that it
+costs 10-19% of throughput, so it belongs off until there is something to diagnose: section 3 has the
+measurement and the way to turn it on and off around an incident.
 
 The flags that should stay **off** at launch, and why, are in section 3. The two that are already on and
 matter for compliance are in section 5: `RETENTION_PURGE_ENABLED` is **off**, which means the retention
@@ -62,19 +73,21 @@ windows in `docs/RETENTION.md` are not enforced yet.
 | `MONEY_BATCHED_GIFT_READS` | `false` | the sender's and recipient's locks and the rank reads are batched into fewer statements. The treasury is deliberately **not** batched, because its lock would then be held for the whole charge | gift p50 179 ms → 152 ms at 5 ms of added round-trip latency, five round trips removed (`#1084`) | same rows, same lock order (users then wallets); the treasury stays out so gifts do not serialise against each other. Needs `MONEY_ACCOUNT_READONLY` first: it edits the same function and was developed on top of it | `MONEY_ACCOUNT_READONLY` |
 | `LEDGER_RETRY_LOCK_TIMEOUT` | `false` | a transaction that hits the 2 s lock timeout (`55P03`) is retried, bounded, on the same idempotency key instead of surfacing a 500 | at 60 concurrent senders: flag off, 14 × 500 in 6,757 gift requests (0.21%), each after 2.01-2.03 s which is `PG_LOCK_TIMEOUT_MS` giving up; flag on, 0 × 500 in 6,399 with 18 absorbed by a retry that then succeeded (`#1085`) | it does not raise the ceiling, it turns a failure into a wait: in the retry case the user waits up to four seconds instead of two. Safe only because the retry re-runs the same idempotency key and takes the advisory lock, so an attempt that did commit cannot charge twice | independent; proven end to end by a Postgres test that holds the sender's row and asserts the gift succeeds and charges exactly once |
 | `MONEY_READ_NO_LOCK` | `false` | `GET /api/wallet/summary` and `GET /api/badges/me` read the user and wallet rows without the ensure-upsert and without `FOR UPDATE`, so a read cannot queue behind a charge holding the same account's rows | 50 concurrent, full mix: flag off, 290 wallet-summary requests, 1 × 500 (`55P03` at 2,067 ms), p50 851 ms, p95 1,254 ms; flag on, 330 requests, 0 × 500, p50 656 ms, p95 909 ms (`#1088`). The PR calls the count a rare event rather than a clean before/after: across four runs the flag-off summaries produced 1, 0 and 1 lock-timeout 500s and the flag-on run none | **a summary read taken while a charge is in flight can show the balance from before that charge commits**, where the locking read would have waited for it. A deliberate change to what a read means: a wallet summary is a snapshot. The read still never creates or modifies a row | independent |
-| `PG_INSTRUMENTATION_ENABLED` | `false` | wraps the pool so statement wait time, statement time, idle and queued connections, and a give-up counter are recorded, and every statement slower than `PG_SLOW_QUERY_MS` is logged with the request id it belongs to | no before/after of its own: it is the instrument, not the fix. What it produced is the attribution in `MONEY_ACCOUNT_READONLY`'s row (`#1077`) | one counter and one log line per slow statement. `PG_SLOW_QUERY_MS=1` logs every statement, which is a lot of volume: use it to diagnose, not as a setting | the id on the slow-statement line needs `OBSERVABILITY_EXTRAS_ENABLED` |
-| `OBSERVABILITY_EXTRAS_ENABLED` | `false` | the request id reaches every log line a request causes, and a counter counts money operations that failed rather than being refused | no measurement of its own; it is what makes the slow-statement line from `PG_INSTRUMENTATION_ENABLED` traceable to a request | a small cost on every log line. Off is the old path, not a new one that behaves the same: no context is entered and no field is added | independent, but pairs with `PG_INSTRUMENTATION_ENABLED` |
+| `OBSERVABILITY_EXTRAS_ENABLED` | `false` | the request id reaches every log line a request causes, and a counter counts money operations that failed rather than being refused | measured free, not assumed free: alone with the three money flags on in every row, 669.4 rps at 100 concurrent, inside the 650.0-712.3 band the same configuration produced in two clean samples without it. It is also what makes the slow-statement line from `PG_INSTRUMENTATION_ENABLED` traceable to a request | a small cost on every log line, below what this box can resolve. Off is the old path, not a new one that behaves the same: no context is entered and no field is added | independent, but pairs with `PG_INSTRUMENTATION_ENABLED` |
 | `BOOT_EXIT_ON_STORE_FAILURE` | `false` | a store that cannot initialise at boot logs one `store_init_failed` line and exits non-zero, so the container's restart policy retries, instead of serving 500s behind a 200 on `/live` | the defect is reproducible: with the flag off the process keeps answering `/live` 200 with the database unreachable, with it on it exits 1 (`backend/test/bootStoreFailure.test.js`, `#1079`) | a database that is briefly unavailable at boot restarts the container rather than running degraded, which is the intent. It does not retry inside the process; the supervisor does | independent |
 | `TREASURY_CREDIT_LAST` | `false` | the platform revenue credit is the last statement before COMMIT in the gift transaction, so the single treasury row is not locked while the two activity counters and the gift event are written | isolated gift benchmark, 200 distinct senders, 6 s per cell: 897 tx/s at p95 210 ms with the credit where it is today, 1,145 tx/s at p95 157 ms with it last. With the treasury row removed entirely the same transaction does 2,351 tx/s at p95 39 ms, which is what the derived-treasury design is aiming at (`#1090`) | same statements, same transaction, same ledger rows; only the order changes, and nothing between the credit and the return writes. This is the safe half: the row is still the one serialisation point, and in the full mix 78% of sampled active sessions at 200 concurrent are waiting on it | independent |
 
 ## 3. The flags to leave off at launch
 
-Each of these opens a product surface. None has a performance measurement, because none of them is a
-performance change: the reason to leave one off is that the thing it opens is not ready, and the reason
-to turn one on is a decision about the product.
+Most of these open a product surface. None of those has a performance measurement, because none of them
+is a performance change: the reason to leave one off is that the thing it opens is not ready, and the
+reason to turn one on is a decision about the product. The first row is the exception and is here for the
+opposite reason: it is a diagnostic that works, and it has a measured cost we do not want to pay before
+there is something to diagnose.
 
 | Flag | Default | What turning it on changes | Evidence | Risk when on | Needs |
 |---|---|---|---|---|---|
+| `PG_INSTRUMENTATION_ENABLED` | `false` | wraps the pool so statement wait time, statement time, idle and queued connections, and a give-up counter are recorded, and every statement slower than `PG_SLOW_QUERY_MS` is logged with the request id it belongs to. It is what produced the 628-of-640 attribution in `MONEY_ACCOUNT_READONLY`'s row (`#1077`) | measured on 17 December, each diagnostic flag alone with `MONEY_ACCOUNT_READONLY`, `MONEY_BATCHED_GIFT_READS` and `LEDGER_RETRY_LOCK_TIMEOUT` on in every row, 100 concurrent: 576.5 and 570.9 rps against 650.0 and 712.3 for the same configuration without it, reproduced twice, which is 10-19% of throughput for the per-query wrapper. At 200 concurrent it gave 583.9 and 543.4, and those cells are not comparable to anything, so no 200-concurrent figure is claimed. Read it as a direction with a range, not a precise cost: the same configuration measured 9.5% apart at 100 concurrent across the evening as the seed grew from about 940k to 962k ledger rows | two. The throughput above, and volume: one counter and one log line per slow statement, and `PG_SLOW_QUERY_MS=1` logs every statement. **Turn it on when there is something to diagnose and off again after**, which is a restart, not a setting to leave in place | `OBSERVABILITY_EXTRAS_ENABLED` for the request id on the slow-statement line |
 | `PAYOUTS_ENABLED` | `false` | hosts and agencies can request a payout, and admins can review, approve and mark it paid | no measurement; a product gate | every payout needs two identities: the two-person rule refuses an approver who is also the payer, so with one admin every request waits for a second admin that does not exist | a second admin account (`docs/DEPLOY_RUNBOOK.md` section 1f) |
 | `PAID_MEDIA_ENABLED` | `false` | buyers can unlock a paid image in a chat | no measurement | money moves on a content path whose moderation is off by default; the unlock gate and the refund lever are separate decisions | a moderation decision, and `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED` decided either way |
 | `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED` | `false` | removing a paid image refunds the buyers automatically | no measurement | money leaves without a person looking at it. Off, a takedown removes the content and refunds nobody, and a buyer waits for a human | a policy decision; `PAID_MEDIA_ENABLED` |
@@ -152,7 +165,18 @@ feature writes when it starts, or ask the endpoint the flag changes:
   `MONEY_READ_NO_LOCK` was measured the other way round: with `MONEY_ACCOUNT_READONLY`,
   `MONEY_BATCHED_GIFT_READS` and `LEDGER_RETRY_LOCK_TIMEOUT` all on and the full mix, leaderboard
   included. So one combination has been measured and the others have not, and the launch order says
-  "turn 1-5 on together" on the strength of five separate runs rather than one.
+  "turn 1-6 on together" on the strength of six separate runs rather than one. `TREASURY_CREDIT_LAST` is
+  the weakest of the six in that sense: it was measured on an isolated gift benchmark, 200 distinct
+  senders, 6 s per cell, and the full-mix number in its row is a waiting-session share rather than a
+  before-and-after of the same run.
+- **The diagnostic cost was measured on 17 December, after this page was written**, on the same two-core
+  box with the database on the same machine, each diagnostic flag alone with the three money flags on in
+  every row, at 100 and 200 concurrent. Two things make the answer a range rather than a figure: the same
+  configuration measured 650.0 and 712.3 rps at 100 concurrent in two clean samples, 9.5% apart, because
+  the seed grew from about 940k to 962k ledger rows over the evening; and at 200 concurrent the cells are
+  not comparable to each other at all. The only claims taken from it are that the pool instrumentation
+  costs between a tenth and a fifth of throughput and that the request-id flag costs nothing this box can
+  resolve. There is no pull request behind these numbers yet; when there is, this line should point at it.
 - **`PUSH_ENABLED` and `TRUST_PROXY` differ between the code default and the compose.** Both are stated
   above rather than reconciled: reconciling them is a change, and this document does not change
   defaults.

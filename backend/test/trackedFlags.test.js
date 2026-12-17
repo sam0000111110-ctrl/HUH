@@ -17,8 +17,10 @@ import { TRACKED_FLAGS, readFlagConfig } from '../load/mixed-load.mjs';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
-// The seven flags on when the launch configuration was measured (17 December): the five the register
-// says to turn on for the launch, plus the two diagnostic ones.
+// The exact seven-flag configuration measured on 17 December. The register's launch list is six of these
+// plus the free diagnostic, with PG_INSTRUMENTATION_ENABLED off it because it measured at a cost; this
+// constant pins that measurement, so it changes when the measurement does, not when the register is
+// edited.
 const LAUNCH_FLAGS = Object.freeze([
   'LEADERBOARD_SNAPSHOT_ENABLED',
   'MONEY_ACCOUNT_READONLY',
