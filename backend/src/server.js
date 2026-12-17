@@ -588,6 +588,48 @@ export function createCallServer({
     return poolPromise;
   };
 
+  // How long /ready waits for the database before it calls the stack not ready. Short on purpose:
+  // the probe is polled by the image healthcheck and by scripts/deploy.sh, and a socket that never
+  // answers has to become a 503 rather than a probe that never returns.
+  const configuredReadyProbeMs = Number(env.READY_PROBE_TIMEOUT_MS);
+  const readyProbeTimeoutMs = Number.isFinite(configuredReadyProbeMs)
+    ? Math.min(10_000, Math.max(500, Math.trunc(configuredReadyProbeMs)))
+    : 3_000;
+
+  /**
+   * Ask the database a question, and fail the probe when it cannot answer.
+   *
+   * /ready used to await getLedger() and getCallStoreAndHydrate() and nothing else. Both memoise
+   * their store on the first success, so after boot neither touches PostgreSQL again: a container
+   * whose database had died kept answering 200 {"status":"ready"} while every money route answered
+   * 500. That left the image HEALTHCHECK, the deploy script's success condition and the incident
+   * runbook's first diagnostic blind to the one failure they exist to catch, so the probe now runs a
+   * query of its own. Both stores share this pool, so one statement covers both.
+   *
+   * The in-memory deployment has no pool, and there the stores answering is the whole check.
+   */
+  const probeDatabase = async () => {
+    const pgPool = await getPool();
+    if (!pgPool) return;
+    const query = pgPool.query('SELECT 1');
+    // The race below can settle on the timeout while the query is still pending, and its later
+    // rejection would then reach the process as an unhandled rejection. Attaching a handler here
+    // does not stop the race from seeing the same rejection.
+    query.catch(() => {});
+    let timer = null;
+    try {
+      await Promise.race([
+        query,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('ready probe timed out')), readyProbeTimeoutMs);
+          timer.unref?.();
+        })
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
   const immediateLedger = ledger || (!env.DATABASE_URL && !pool ? new MemoryLedgerStore({ env, ageVerificationProvider }) : null);
   let resolvedLedger = immediateLedger;
   let ledgerPromise = immediateLedger ? Promise.resolve(immediateLedger) : null;
@@ -1008,6 +1050,9 @@ export function createCallServer({
       if (method === 'GET' && pathname === '/ready') {
         try {
           await Promise.all([getLedger(), getCallStoreAndHydrate()]);
+          // The stores answering is not the same as the database answering: they are resolved once
+          // and cached, so this query is the only part of the probe that still sees an outage.
+          await probeDatabase();
           return sendJson(res, 200, { status: 'ready' });
         } catch {
           return sendJson(res, 503, { status: 'not_ready' });

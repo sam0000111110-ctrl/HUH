@@ -27,7 +27,15 @@ OFFBOX_CMD="${HUH_BACKUP_OFFBOX_CMD:-}"
 
 compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
 
-list_dumps() { ls -1t "$BACKUP_DIR"/huh-*.sql.gz 2>/dev/null || true; }
+list_dumps() {
+  ls -1t "$BACKUP_DIR"/huh-*.sql.gz 2>/dev/null || true
+  # A list of dumps that says nothing about where they are invites exactly the wrong conclusion.
+  if [ -n "$OFFBOX_CMD" ]; then
+    echo "off-box copy: enabled ($OFFBOX_CMD)"
+  else
+    echo "off-box copy: DISABLED (HUH_BACKUP_OFFBOX_CMD is empty: every dump is on this machine only)"
+  fi
+}
 
 drill() {
   local file="$1"
@@ -88,7 +96,15 @@ if [ -n "$OFFBOX_CMD" ]; then
   $OFFBOX_CMD "$target"
   echo "copied off-box with: $OFFBOX_CMD"
 else
-  echo "warning: HUH_BACKUP_OFFBOX_CMD is not set, the dump only exists on this machine" >&2
+  # Not an error - the dump above is good - but it must not read like success. A backup on the same
+  # disk as the database is lost with the disk, which is the failure this line exists to name.
+  {
+    echo "WARNING: no off-box copy. HUH_BACKUP_OFFBOX_CMD is not set, so the only copy of this dump"
+    echo "         is on the same machine as the database. Set it in deploy/.env to a command that"
+    echo "         receives the dump path as its first argument, for example:"
+    echo "           HUH_BACKUP_OFFBOX_CMD='rclone copy --bwlimit 8M'"
+    echo "           HUH_BACKUP_OFFBOX_CMD='aws s3 cp --storage-class STANDARD_IA s3://huh-backups/'"
+  } >&2
 fi
 
 find "$BACKUP_DIR" -name 'huh-*.sql.gz' -type f -mtime "+$KEEP_DAYS" -print -delete

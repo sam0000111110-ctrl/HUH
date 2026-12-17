@@ -26,6 +26,13 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+    # Docker's default json-file driver grows without limit, and a full disk stops PostgreSQL writing.
+    # 20m x 5 keeps a week of ordinary traffic and caps the worst case at 100 MB per container.
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     restart: unless-stopped
 
   migrate:
@@ -39,7 +46,16 @@ services:
       DATABASE_URL: postgres://huh:${HUH_DB_PASSWORD}@db:5432/huh
       PG_SSL: "false"
     command: ["node", "scripts/migrate.mjs"]
-    restart: "no"
+    # A failed migration must be retried rather than left to stop the whole stack: the backend is
+    # gated on this service succeeding, so a lost race with the database's own startup would
+    # otherwise mean no backend at all until someone runs the deploy again.
+    restart: on-failure
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 
   backend:
     build: ../backend
@@ -49,6 +65,18 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    # Every variable in deploy/.env reaches this container. This file used to be an allowlist of 22
+    # names against the 160 the backend reads, so 138 were dropped at the container boundary and a
+    # deployment that set one in .env changed nothing while looking correct: among them
+    # PAID_MEDIA_ENABLED, PAID_MEDIA_TAKEDOWN_REFUND_ENABLED, the PLAY_RTDN_* set, APP_CHECK_MODE,
+    # APP_CHECK_MONEY_MODE, MIN_SUPPORTED_VERSION_CODE, PUBLIC_SHARE_BASE_URL, AUTH_REVOKE_ON_LOGOUT,
+    # ALERT_WEBHOOK_URL, ADMIN_ROLE_MAP and METRICS_TOKEN.
+    #
+    # `environment:` below still wins over `env_file:`, so the values this deployment forces - the
+    # production gate, the proxy hop count, the database URL and PORT - are unaffected by anything
+    # written in .env.
+    env_file:
+      - .env
     environment:
       NODE_ENV: production
       PORT: "8080"
@@ -87,6 +115,11 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     expose:
       - "8080"
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     restart: unless-stopped
 
   caddy:
@@ -103,6 +136,11 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     restart: unless-stopped
 
 volumes:
