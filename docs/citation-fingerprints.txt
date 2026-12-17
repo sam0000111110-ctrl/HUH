@@ -181,7 +181,7 @@ docs/DESIGN_SCALE_OUT.md|722ec82a53e25167|callEngine.js:183|3c03694e6258bf4d|thi
 docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|backend/src/server.js:1941|e298ed27387c8719|if (String(process.env.REDIS_URL || '').trim()) {
 docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|pushService.js:88-89|196efde6fc565d63|this.env = env;
 docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:1942|33755dd26fb18785|console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits,
-docs/KNOWN-ISSUES.md|c8acf515036d2e3c|firestore.rules:681-695|d0fb25e789ee5ca5|(!('senderVip' in request.resource.data) || (
+docs/KNOWN-ISSUES.md|c8acf515036d2e3c|firestore.rules:714-728|d0fb25e789ee5ca5|(!('senderVip' in request.resource.data) || (
 docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|backend/src/server.js:194|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/calls.js:276|4464508a6e503b02|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
@@ -271,8 +271,8 @@ docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/paidMediaRetention.js:
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/routes/account.js:19|ce00fffc7df04d7c|if (method === 'DELETE' && pathname === '/api/account') {
 docs/legal/evidence-notes.md|5972866b15422bd5|backend/migrations/001_initial_schema.sql:118|bd0b9384149bb379|CREATE TABLE IF NOT EXISTS age_verifications (
 docs/legal/evidence-notes.md|5972866b15422bd5|backend/src/routes/ageVerification.js:16|1f2b3f7dc0401cc1|sub = await activeLedger.submitAgeVerification({
-docs/legal/evidence-notes.md|5972866b15422bd5|firestore.rules:730|1bad76d4665fb9fa|request.resource.data.ageYears is int &&
-docs/legal/evidence-notes.md|5972866b15422bd5|firestore.rules:730-731|edec47efb451a0c2|request.resource.data.ageYears is int &&
+docs/legal/evidence-notes.md|5972866b15422bd5|firestore.rules:763|1bad76d4665fb9fa|request.resource.data.ageYears is int &&
+docs/legal/evidence-notes.md|5972866b15422bd5|firestore.rules:763-764|edec47efb451a0c2|request.resource.data.ageYears is int &&
 docs/legal/evidence-notes.md|6710d552bedf7599|app/src/main/java/com/example/util/ModerationDisclosure.kt:28|26c61d8dea374fd8|fun hasAccepted(context: Context, uid: String): Boolean =
 docs/legal/evidence-notes.md|6710d552bedf7599|app/src/main/res/values-en/strings.xml:1674|a4ff02ad83c11907|<string name="tx_load_failed">Couldn\'t load your transaction history. Check your connection and try
 docs/legal/evidence-notes.md|679975743b840077|backend/src/ledger/postgresLedgerStore.js:5942|0e28f1657fb991c9|`UPDATE agency_invites SET state = 'CANCELLED', decided_at = NOW()
@@ -309,7 +309,7 @@ docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/firebaseAdminBridge.js
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/routes/account.js:39|16e808b746c6e644|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(()
 docs/legal/evidence-notes.md|7840d0aac10a12ba|backend/src/server.js:176|4a7d9afe542f7dbb|export function resolveFeatureFlags(env = process.env) {
 docs/legal/evidence-notes.md|8346a18922c5e0fb|backend/migrations/001_initial_schema.sql:172|3f555a7a7f5d4a7d|CREATE TABLE IF NOT EXISTS user_blocks (
-docs/legal/evidence-notes.md|8346a18922c5e0fb|firestore.rules:704-713|ebac94860a85f3e5|match /reports/{reportId} {
+docs/legal/evidence-notes.md|8346a18922c5e0fb|firestore.rules:737-746|ebac94860a85f3e5|match /reports/{reportId} {
 docs/legal/evidence-notes.md|83fcd81ad82ea250|backend/migrations/001_initial_schema.sql:118|bd0b9384149bb379|CREATE TABLE IF NOT EXISTS age_verifications (
 docs/legal/evidence-notes.md|83fcd81ad82ea250|backend/migrations/001_initial_schema.sql:28-29|0d60bd0c66d5cf93|accepted_terms_at BIGINT,
 docs/legal/evidence-notes.md|873c2271702ea597|backend/src/routes/wallet.js:657|658658ab218da148|error: 'PRICE_CHANGED',
@@ -347,7 +347,7 @@ docs/legal/evidence-notes.md|90aa0c8270ef659f|FirestoreChatService.kt:651|4ead30
 docs/legal/evidence-notes.md|90aa0c8270ef659f|UserProfileScreen.kt:1302|cb5911a072abfcec|if (featureFlags.genderFieldEnabled) {
 docs/legal/evidence-notes.md|92a41fda3f7a9b74|backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25|df14fe25c81f8395|CREATE TABLE IF NOT EXISTS moderation_samples (
 docs/legal/evidence-notes.md|9393d0b3ad6d5593|backend/src/routes/moderation.js:54|fedb7f3e7d909051|if (method === 'POST' && pathname === '/api/reports') {
-docs/legal/evidence-notes.md|9393d0b3ad6d5593|firestore.rules:660-669|daf27bf452faa0d4|allow read: if isAuthenticated();
+docs/legal/evidence-notes.md|9393d0b3ad6d5593|firestore.rules:738-745|6cab5b2eb5999324|allow read: if isAuthenticated() && (resource.data.reporterId == request.auth.uid || isStaff());
 docs/legal/evidence-notes.md|9a7d7f221159c9ca|backend/src/routes/billing.js:19|635d6a95ffe979c4|if (method === 'POST' && pathname === '/api/billing/verify-play-purchase') {
 docs/legal/evidence-notes.md|9b937c6b340885f9|app/build.gradle.kts:348|f52334d976a724e8|implementation(libs.firebase.crashlytics)
 docs/legal/evidence-notes.md|9b937c6b340885f9|app/src/debug/AndroidManifest.xml:7|9a5e2ebc39ac4a11|android:name="firebase_crashlytics_collection_enabled"
@@ -389,7 +389,7 @@ docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/routes/agency.js:77|e8
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:883|3d069f426a10d856|const deliverAgencyInvite = async ({ ledger, invite, inviterName = '' } = {}) => {
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:916|bd3af02d2aca508e|const inviteDeliveryOutcome = (result) => (result?.sent === true
 docs/legal/evidence-notes.md|e166c407e3ee618d|backend/migrations/008_gift_catalog_and_ranks.sql:26|023080fac5ed3f81|CREATE TABLE IF NOT EXISTS gift_events (
-docs/legal/evidence-notes.md|e166c407e3ee618d|firestore.rules:645-701|3d1af06959ce98a8|match /streams/{streamId} {
+docs/legal/evidence-notes.md|e166c407e3ee618d|firestore.rules:664-734|026f818dbc6ab57f|match /streams/{streamId} {
 docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/routes/transfers.js:16|26c5c84290934b8b|assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'سحب الأرباح');
 docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:178|22aed71dd04e7e49|payoutsEnabled: parseBoolFlag(env.PAYOUTS_ENABLED, false),
 docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:185|f73153fcae274d99|agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
@@ -490,6 +490,6 @@ probe-client-table.md|7843bf1b2c8ee6af|FirestoreChatService.kt:1042-1068|f565a47
 probe-client-table.md|8823abd6c43099d2|FirestoreChatService.kt:206-214|492a6a5ca7ce998e|val userSafeUpdate = hashMapOf<String, Any>(
 probe-client-table.md|a48cf20f88ae3afd|FirestoreChatService.kt:1035-1042|fd5a416743089076|message.text?.let { payload["text"] = it }
 probe-client-table.md|c0e93abcce84cfd8|FirestoreChatService.kt:142-149|cdbcd79aada73e6b|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
-probe-client-table.md|c9de9c53670f953f|firestore.rules:654-656|ddd323acbe9b669f|allow update: if isAuthenticated() &&
+probe-client-table.md|c9de9c53670f953f|firestore.rules:687-689|ed36cdda9fd92352|allow update: if isAuthenticated() &&
 probe-client-table.md|e39218352fea4d15|FirestoreChatService.kt:708-715|19ea23d3fa7c0a75|fs.collection("users").document(uid).set(
 probe-client-table.md|f7a8b59be7da442c|FirestoreCallSignalingService.kt:91-104|105a9b578d2a0d45|fun updateCallSignalState(callId: String, state: CallLifecycleState, actorId: String) {
