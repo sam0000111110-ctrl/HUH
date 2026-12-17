@@ -7,7 +7,7 @@
 // the requests answered 500.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PASS_LINE, MIX, summarize, verdictFor, classify, percentile } from '../load/mixed-load.mjs';
+import { PASS_LINE, MIX, MODES, GIFT_RAMP_MIX, ACTIVE_MIX, ACTIVE_MODE, summarize, verdictFor, classify, percentile } from '../load/mixed-load.mjs';
 
 function sample(endpoint, kind, ms = 10, extra = {}) {
   return { endpoint, kind, ms, status: extra.status ?? (kind === 'ok' ? 200 : 500), code: extra.code ?? null, body: extra.body ?? null };
@@ -88,4 +88,39 @@ test('percentiles take the nearest rank, so a small sample still has a p99', () 
   assert.equal(percentile([1, 2, 3, 4], 50), 2);
   assert.equal(percentile([1, 2, 3, 4], 95), 4);
   assert.equal(percentile([], 95), null);
+});
+
+test('the gift ramp is a mode with its own mix and its own pass line', () => {
+  assert.ok(MODES['gift-ramp'], 'the mode exists');
+  assert.equal(MODES.mixed.passLine, PASS_LINE, 'the mixed mode keeps the capacity pass line');
+  const ramp = MODES['gift-ramp'].passLine;
+  assert.notEqual(ramp.minRps, PASS_LINE.minRps, 'a one-endpoint ramp is not judged on whole-app throughput');
+  assert.equal(ramp.minRps, 0, 'the ceiling is read off the table, not asserted as a pass');
+  assert.equal(ramp.maxServerErrors, 0, 'a failed gift is still a failed run');
+  assert.equal(GIFT_RAMP_MIX.some((m) => m.id === 'gift-send' && m.money), true, 'it drives the money write');
+  assert.equal(GIFT_RAMP_MIX.some((m) => m.id === 'stream-heartbeat'), true, 'and keeps a stream live so the gift is not refused');
+  assert.equal(GIFT_RAMP_MIX.length, 2, 'and nothing else');
+});
+
+test('the default mode is the mixed one, and it drives the app mix', () => {
+  assert.equal(ACTIVE_MODE, 'mixed');
+  assert.equal(ACTIVE_MIX, MIX);
+});
+
+test('the gift ramp pass line passes a run the capacity line would fail', () => {
+  // 237 rps of gift send with a 176 ms p95 is a good gift ramp and a failed app capacity run.
+  const summary = summarize([
+    sample('gift-send', 'ok', 80), sample('gift-send', 'ok', 120), sample('gift-send', 'ok', 176)
+  ]);
+  const asCapacity = verdictFor({ summary, rps: 237, passLine: PASS_LINE });
+  const asRamp = verdictFor({ summary, rps: 237, passLine: MODES['gift-ramp'].passLine });
+  assert.equal(asCapacity.pass, false, 'the capacity line is not calibrated for one endpoint');
+  assert.equal(asRamp.pass, true, 'the ramp line is');
+});
+
+test('a failed gift fails the ramp too: correctness is not a rate', () => {
+  const summary = summarize([sample('gift-send', 'ok', 80), sample('gift-send', 'serverError', 2000, { code: 'INTERNAL_ERROR' })]);
+  const verdict = verdictFor({ summary, rps: 237, passLine: MODES['gift-ramp'].passLine });
+  assert.equal(verdict.pass, false);
+  assert.equal(verdict.class, 'correctness');
 });

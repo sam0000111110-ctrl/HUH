@@ -12,7 +12,7 @@
 #   5. runs the mixed load (load/mixed-load.mjs), then the ledger invariants (load/verify.mjs)
 #   6. stops the server it started and leaves the database in place
 #
-# Env overrides: LEVELS (default 50), DURATION_S (10), WARMUP_S (3), LOAD_ACCOUNTS (2000),
+# Env overrides: MODE (mixed), LEVELS (default 50), DURATION_S (10), WARMUP_S (3), LOAD_ACCOUNTS (2000),
 #                PORT (8480), DATABASE_URL, LOAD_SKIP_SEED=1, LOAD_RESET_DB=1.
 #
 # Exit code is the load client's: 0 pass, 1 fail, 2 setup problem.
@@ -128,7 +128,7 @@ echo "server up"
 echo "load"
 set +e
 (cd "$backend" && BASE_URL="$BASE_URL" LEVELS="$LEVELS" DURATION_S="$DURATION_S" WARMUP_S="$WARMUP_S" \
-  LOAD_ACCOUNTS="$LOAD_ACCOUNTS" node load/mixed-load.mjs --out "$RESULT_FILE")
+  LOAD_ACCOUNTS="$LOAD_ACCOUNTS" MODE="${MODE:-mixed}" node load/mixed-load.mjs --out "$RESULT_FILE")
 load_status=$?
 set -e
 
