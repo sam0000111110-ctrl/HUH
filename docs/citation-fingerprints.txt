@@ -11,8 +11,8 @@ docs/account-deletion.md|02072b8b59487490|AyerRepositoryAuthSession.kt:800|8d13a
 docs/account-deletion.md|05b46f3c80d456c4|backend/src/contentPurge.js:136-145|31e4a98d2fe1e1af|// A row that keeps failing would otherwise retry for ever. At this many attempts it stops
 docs/account-deletion.md|05b46f3c80d456c4|backend/src/contentPurge.js:243-248|77908aee51e9b55d|if (summary.needsHuman > 0) {
 docs/account-deletion.md|05b46f3c80d456c4|backend/src/contentPurge.js:277|24d7e02b9c1cdb33|async function markNeedsHuman({ adminBridge, path, attempts, lastError = '' }) {
-docs/account-deletion.md|05b46f3c80d456c4|backend/src/server.js:2066|6e8700b3f7ec269d|const purgeIntervalMs = Math.max(60_000, Number(env.CONTENT_PURGE_INTERVAL_MS || 10 * 60 * 1000));
-docs/account-deletion.md|05b46f3c80d456c4|backend/src/server.js:2069|9c7f12dc731701e0|const summary = await runContentPurgeNow({ limit: 50 });
+docs/account-deletion.md|05b46f3c80d456c4|backend/src/server.js:2089|6e8700b3f7ec269d|const purgeIntervalMs = Math.max(60_000, Number(env.CONTENT_PURGE_INTERVAL_MS || 10 * 60 * 1000));
+docs/account-deletion.md|05b46f3c80d456c4|backend/src/server.js:2092|9c7f12dc731701e0|const summary = await runContentPurgeNow({ limit: 50 });
 docs/account-deletion.md|090d56c5eb7436f1|backend/src/routes/account.js:33|0f3029dd5f286d57|accountGate.invalidate(user.uid);
 docs/account-deletion.md|231438a491c607b7|backend/src/routes/account.js:19|ce00fffc7df04d7c|if (method === 'DELETE' && pathname === '/api/account') {
 docs/account-deletion.md|294444bdf576b587|AyerRepositoryAuthSession.kt:744-748|f72f5a1f48ee5c53|internal suspend fun AyerRepository.deleteAccountPermanentlyImpl(): Result<Unit> {
@@ -176,7 +176,7 @@ docs/DESIGN_SCALE_OUT.md|395aa839059f4d27|realtimeEngine.js:103-105|9421aaec68a1
 docs/DESIGN_SCALE_OUT.md|48a90c4c72376953|realtimeEngine.js:106|71de4aad94468ff5|this.streams = new Map(); // streamId -> stream object
 docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|backend/src/server.js:847-870|dfdf00dfb49a8561|const rateLimiter = createRateLimiter(env);
 docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|hardening.js:47-78|f473273f61d76446|this.now = now;
-docs/DESIGN_SCALE_OUT.md|55a9e40d44a06400|backend/src/server.js:1958|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
+docs/DESIGN_SCALE_OUT.md|55a9e40d44a06400|backend/src/server.js:1981|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
 docs/DESIGN_SCALE_OUT.md|722ec82a53e25167|callEngine.js:183|3c03694e6258bf4d|this.reconnectWindows = {
 docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|backend/src/server.js:1926|e298ed27387c8719|if (String(process.env.REDIS_URL || '').trim()) {
 docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|pushService.js:88-89|196efde6fc565d63|this.env = env;
