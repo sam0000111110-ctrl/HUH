@@ -146,7 +146,7 @@ docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledgerStore.js:3815|8259e90b
 docs/DEPLOY_RUNBOOK.md|68896f5a2fcdb2e9|backend/src/ledger/ledgerRules.js:28|36b40d7f34ee7335|export const PAYOUT_HOLD_HOURS = 24;
 docs/DEPLOY_RUNBOOK.md|68896f5a2fcdb2e9|backend/src/ledgerStore.js:3624|4c040573fb3b7a0c|_payoutHoldMs() {
 docs/DEPLOY_RUNBOOK.md|68896f5a2fcdb2e9|backend/src/ledgerStore.js:3827|8cf447ee0456cd90|throw new CallEngineError('PAYOUT_HOLD_ACTIVE', 'طلب السحب لا يزال ضمن فترة الحجز الأمني (24 ساعة) ق
-docs/DEPLOY_RUNBOOK.md|68896f5a2fcdb2e9|backend/src/ledgerStore.js:544|f3181dc4910932f9|payoutHoldHours: Math.round(this._payoutHoldMs() / 3600000)
+docs/DEPLOY_RUNBOOK.md|68896f5a2fcdb2e9|backend/src/ledgerStore.js:544|defbcf3e970b1d03|payoutHoldHours: Math.round(this._payoutHoldMs() / 3600000), payoutHoldHoursOverride: this.payoutHol
 docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|app/build.gradle.kts:152|421931d02885b93d|buildConfigField("String", "CALL_BACKEND_URL", "\"$callBackendUrl\"")
 docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|app/build.gradle.kts:59-65|95c6a042738f0af6|val dotEnvFile = layout.projectDirectory.file(".env")
 docs/DEPLOY_RUNBOOK.md|6bc2ce6877be4fa3|backend/src/hardening.js:149-150|ecf2c78002bade71|if (!hasModerationKey && moderationProvider !== 'heuristic_local') {

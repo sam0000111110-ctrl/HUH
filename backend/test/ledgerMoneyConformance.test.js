@@ -123,7 +123,7 @@ async function runScenario(store, clock, scenario) {
   const steps = [];
   const ledgerSizes = [];
 
-  const step = async (id, fn, { compareReturn = true } = {}) => {
+  const step = async (id, fn) => {
     clock.tick();
     let outcome;
     try {
@@ -136,7 +136,7 @@ async function runScenario(store, clock, scenario) {
     }
     const wallets = {};
     for (const uid of scenario.accounts) wallets[uid] = walletOf(await store.getWalletSummary(uid));
-    steps.push({ id, outcome, wallets, compareReturn });
+    steps.push({ id, outcome, wallets });
     const snap = await store.exportReconciliationSnapshot();
     ledgerSizes.push(snap.ledgerEntries.length);
     return outcome;
@@ -201,16 +201,15 @@ async function runScenario(store, clock, scenario) {
     hostCommissionPercent: 50,
     agentCommissionPercent: 20
   }));
-  // The configuration echo is compared by its own test below, which records two known defects in
-  // it; what matters here is that the call succeeded on both stores and the money that follows is
-  // priced the same, which the transfer step proves.
+  // The configuration save is money-adjacent: the rate it sets is what the next transfer is priced
+  // at, and both stores now return what they wrote, so its response is compared like any other.
   await step('economy:transferRate', () => store.updateEconomyConfig({
     reviewerUid: 'admin',
     hostCommissionPercent: 50,
     agentCommissionPercent: 20,
     payoutHoldHours: 0,
     coinTransferCoinsPerUsd: TRANSFER_RATE
-  }), { compareReturn: false });
+  }));
   await step('transfer:enableSeller', () => store.setCoinTransferSwitch({
     actorUid: 'admin',
     uid: 'seller',
@@ -422,7 +421,7 @@ function compare(memoryRun, postgresRun, pgLedgerRows, { checkReplays = true } =
       if (ea.code !== eb.code || ea.status !== eb.status || ea.message !== eb.message) {
         problems.push(`${a.id}: error differs - memory ${ea.code}/${ea.status}/${ea.message} vs postgres ${eb.code}/${eb.status}/${eb.message}`);
       }
-    } else if (a.compareReturn !== false) {
+    } else {
       const valueDiffs = [];
       diff(project(a.outcome.value), project(b.outcome.value), `${a.id}.return`, valueDiffs, shapes);
       problems.push(...valueDiffs);
@@ -531,18 +530,16 @@ test('the two ledger implementations agree on the money paths', { skip: pgSkipRe
   });
 });
 
-// KNOWN DEFECT, found by the test above on its first run: grantSubscriptionPeriod throws on
-// Postgres with SQLSTATE 22003, `value "1762592000000" is out of range for type integer`, at
-// src/ledger/postgresLedgerStore.js:1439, where the same-period lookup passes activeUntilMs as a
-// query parameter next to an integer literal (`$3 - 60000`), so Postgres infers integer for $3 and
-// the millisecond timestamp overflows before the division. The memory store grants the period and
-// credits the plan's coins, so every memory-store test of subscriptions passes while the operation
-// fails on the store production runs. Marked `todo` so the rest of the money paths stay strict;
-// the fix is a `$3::bigint` cast (or `(($3::bigint) - 60000) / 1000.0`), and this marker comes off
-// with it.
+// The subscription grant, kept in its own case because it is the operation that used to fail
+// outright on Postgres: grantSubscriptionPeriod threw SQLSTATE 22003, `value "1762592000000" is out
+// of range for type integer`, where the same-period lookup passed activeUntilMs as a query parameter
+// beside the integer literal `60000`, so Postgres inferred integer for it and the millisecond
+// timestamp overflowed before the division. The memory store granted the period and credited the
+// plan's coins, so every memory-store subscription test passed while the operation failed on the
+// store production runs. The fix is the `$3::bigint` cast in src/ledger/postgresLedgerStore.js; this
+// case is what would catch it coming back.
 test('the two ledger implementations agree on the subscription grant', {
   skip: pgSkipReason(),
-  todo: 'SUBSCRIPTION_GRANT_22003: grantSubscriptionPeriod throws 22003 on Postgres (integer bound for the millisecond period end) while the memory store credits the period',
   timeout: 600_000
 }, async () => {
   await withDatabase(async (pool) => {
@@ -550,28 +547,27 @@ test('the two ledger implementations agree on the subscription grant', {
       accounts: ['sub_buyer'],
       subscriptionOnly: true
     });
-    const { problems } = compare(memoryRun, postgresRun, pgRows, { checkReplays: false });
+    const { problems, shapeKinds } = compare(memoryRun, postgresRun, pgRows, { checkReplays: false });
 
-    // Only the money is asserted here, not the shape list: on Postgres the grant never gets far
-    // enough to produce a response to compare, so the shape of the two responses is the least of
-    // what this scenario shows.
     assert.deepEqual(
       problems,
       [],
       `${problems.length} divergence(s) between the memory and Postgres ledgers:\n${problems.join('\n')}`
     );
+    assert.deepEqual(shapeKinds, KNOWN_SHAPE_DIVERGENCES_SUBSCRIPTION, 'response-shape differences changed');
   });
 });
 
-// KNOWN DEFECTS, found by the same harness: the two stores report a different economy configuration.
-// On Postgres `updateEconomyConfig` returns `{ ...current, ...split }`, where `current` was read
-// before the write, so the rate the call was just given comes back null; and `_getEconomyConfigTx`
-// reports `payoutHoldHours` from the 48h settlement hold while the memory store reports the 24h
-// payout hold, two different numbers under one name. Marked `todo` for the same reason as the
-// subscription scenario: the defects are named and visible, and every money path above stays strict.
+// The economy configuration, kept in its own case because both stores used to answer it differently.
+// On Postgres `updateEconomyConfig` returned `{ ...current, ...split }` where `current` was read before
+// the write, so the rate the call had just been given came back null. And `payoutHoldHours` carried two
+// meanings: the memory store's save returned the static 24h constant while its own getEconomyConfig
+// returned the effective hold, and Postgres returned the effective hold in both places. The effective
+// hold is the right one - the field is read by the payout path, so the number an operator sees has to
+// be the number the money path applies - and the memory store now builds both answers from one
+// function. This case pins that the save response and the read after it agree across the two stores.
 test('the two ledger implementations agree on the economy configuration they report', {
   skip: pgSkipReason(),
-  todo: 'ECONOMY_CONFIG_ECHO: on Postgres updateEconomyConfig echoes the configuration read before the write (the rate it was just set to comes back null), and payoutHoldHours reports the 48h settlement hold against the memory store\'s 24h payout hold',
   timeout: 600_000
 }, async () => {
   await withDatabase(async (pool) => {
@@ -655,4 +651,13 @@ const KNOWN_SHAPE_DIVERGENCES = [
   'wallet:seller.return.user.adminPermissions postgres-only',
   'wallet:seller.return.user.coinTransferEnabledAtMs memory-only',
   'wallet:seller.return.user.coinTransferEnabledBy memory-only',
+];
+
+const KNOWN_SHAPE_DIVERGENCES_SUBSCRIPTION = [
+  'ensureUser:sub_buyer.return.user.adminPermissions postgres-only',
+  'ensureUser:sub_buyer.return.user.coinTransferEnabled postgres-only',
+  'ledger[].metadata.paidCoins postgres-only',
+  'wallet:sub_buyer.return.transactions[].metadata.paidCoins postgres-only',
+  'wallet:sub_buyer.return.user.adminPermissions postgres-only',
+  'wallet:sub_buyer.return.user.coinTransferEnabled postgres-only',
 ];
