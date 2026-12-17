@@ -31,6 +31,29 @@ Other knobs: `LEVELS=10,50,100` (comma-separated concurrency), `DURATION_S=30`, 
 
 Exit code is the verdict: `0` pass, `1` fail, `2` setup problem.
 
+## Modes
+
+`MODE` picks what the harness drives and which pass line judges it.
+
+`mixed` (the default) is the app's own traffic and the capacity target. `gift-ramp` drives one money write
+and nothing else, to find where that write stops:
+
+```bash
+MODE=gift-ramp LEVELS=20 DURATION_S=15 backend/load/run.sh
+MODE=gift-ramp LEVELS=40 DURATION_S=15 backend/load/run.sh
+```
+
+It sends gift sends with a stream heartbeat beside them, because a gift needs a live stream to be
+attributed to and without it every gift is refused as `STREAM_NOT_LIVE`. Its pass line is not the capacity
+one: `minRps` is 0, because the ceiling is a number you read off the table rather than assert, and the
+judgement is failures first (any 5xx fails the run) and latency second (p95 1500 ms, p99 3000 ms). Run the
+levels in ascending order: the gift path carries about 230-270 a second on a 2-core box, and the first
+lock timeouts appear around 40 concurrent senders.
+
+That ramp is what produced the ceiling recorded in `docs/DEPLOY_RUNBOOK.md` under "What the money path
+carries, and where it stops", including the `55P03` lock timeouts at 60 concurrent and the retry that
+absorbs them (`LEDGER_RETRY_LOCK_TIMEOUT`).
+
 ## The three pieces, if you want them separately
 
 ```

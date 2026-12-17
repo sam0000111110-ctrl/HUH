@@ -64,6 +64,37 @@ export const PASS_LINE = Object.freeze({
 });
 
 /**
+ * The mode: which mix to drive, and the pass line that belongs to it.
+ *
+ * `mixed` is the app's own traffic and the capacity target, and its pass line is the one above.
+ *
+ * `gift-ramp` drives one money write and nothing else, to find where that write stops: its throughput
+ * ceiling and the rate at which it starts failing. The full mix's pass line does not apply to it - 600
+ * rps is a whole-app number - so it has its own, and the number that matters in this mode is failures
+ * first and latency second. The ceiling itself is a measurement to read off the table, not a pass or
+ * fail: a ramp that fails at 40 concurrent has told you something useful.
+ */
+export const MODES = Object.freeze({
+  mixed: {
+    mix: null, // the MIX below
+    passLine: PASS_LINE
+  },
+  'gift-ramp': {
+    mix: null, // set below, once GIFT_RAMP_MIX exists
+    passLine: Object.freeze({
+      minRps: 0,
+      maxP95Ms: 1500,
+      maxP99Ms: 3000,
+      maxServerErrors: 0,
+      maxUnexpectedClientErrors: 0,
+      targetConcurrentUsers: 0
+    })
+  }
+});
+
+export const MODE = String(process.env.MODE || 'mixed').trim().toLowerCase();
+
+/**
  * The mix.
  *
  * Weights are shares of requests, derived from how often the app makes each call:
@@ -100,6 +131,26 @@ export const MIX = Object.freeze([
   { id: 'boost-purchase', weight: 2, method: 'POST', auth: 'user', money: true, path: () => '/api/wallet/spend' },
   { id: 'stream-heartbeat', weight: 5, method: 'POST', auth: 'host', path: (ctx) => `/api/streams/${ctx.streamId()}/heartbeat` }
 ]);
+
+/**
+ * One money write, to find its ceiling.
+ *
+ * Gift send is the heaviest charge the app makes: it takes the sender's and the recipient's wallets, the
+ * platform treasury row and a ledger entry. The heartbeat stays in because a gift needs a live stream to
+ * be attributed to, and without it every gift would be refused as STREAM_NOT_LIVE.
+ */
+export const GIFT_RAMP_MIX = Object.freeze([
+  { id: 'gift-send', weight: 100, method: 'POST', auth: 'user', money: true, path: () => '/api/wallet/gift' },
+  { id: 'stream-heartbeat', weight: 10, method: 'POST', auth: 'host', path: (ctx) => `/api/streams/${ctx.streamId()}/heartbeat` }
+]);
+
+/**
+ * What this run actually drives. Resolved once, after both mixes exist, so `MODE=gift-ramp` selects the
+ * gift mix and the gift pass line together and there is no way to get one without the other.
+ */
+export const ACTIVE_MODE = MODES[MODE] ? MODE : 'mixed';
+export const ACTIVE_MIX = ACTIVE_MODE === 'gift-ramp' ? GIFT_RAMP_MIX : MIX;
+export const ACTIVE_PASS_LINE = MODES[ACTIVE_MODE].passLine;
 
 /** The two money writes, by their ledger entry type, so the verifier can count what was charged. */
 export const MONEY_ENTRY_TYPES = Object.freeze({
@@ -341,7 +392,7 @@ async function runLevel({ baseUrl, level, durationMs, accounts, streams, timeout
     const rand = seededRandom(0x5eed + workerIndex * 7919);
     let boostKeys = 0;
     while (Date.now() < endsAt) {
-      const spec = pickWeighted(MIX, rand());
+      const spec = pickWeighted(ACTIVE_MIX, rand());
       const uid = nextAccount();
       let path;
       let body;
@@ -502,16 +553,17 @@ async function main() {
     // Every request that came back counts, including the ones that came back wrong: rps is a measure
     // of what the server did, and hiding failures from it would make a broken endpoint look fast.
     const rps = (summary.ok + summary.expectedRefusals + summary.serverErrors + summary.unexpectedClientErrors) / elapsedS;
-    const verdict = verdictFor({ summary, rps });
-    printLevel({ level, durationS, summary, rps, verdict, passLine: PASS_LINE });
+    const verdict = verdictFor({ summary, rps, passLine: ACTIVE_PASS_LINE });
+    printLevel({ level, durationS, summary, rps, verdict, passLine: ACTIVE_PASS_LINE });
     levelsOut.push({ level, durationS: elapsedS, rps, summary, verdict });
   }
   const runEndedAtMs = Date.now();
 
   const result = {
     baseUrl,
-    passLine: PASS_LINE,
-    mix: MIX.map((m) => ({ id: m.id, weight: m.weight, method: m.method, path: m.path({ otherUid: () => ':uid', streamId: () => ':streamId' }) })),
+    passLine: ACTIVE_PASS_LINE,
+    mode: ACTIVE_MODE,
+    mix: ACTIVE_MIX.map((m) => ({ id: m.id, weight: m.weight, method: m.method, path: m.path({ otherUid: () => ':uid', streamId: () => ':streamId' }) })),
     accounts: accountCount,
     streams: streams.length,
     runStartedAtMs,
