@@ -62,12 +62,17 @@ test('every ledger insert is found, so the checks below cannot pass on an empty 
   // The count is the guard: a new INSERT INTO ledger_entries makes this fail, which is the point -
   // the author has to stamp the row rather than inherit the database clock. Update the number only
   // after the new statement names created_at and passes this.now().
+  //
+  // 38, not 37, since the treasury charge grew a second INSERT: with PLATFORM_REVENUE_SNAPSHOT_ENABLED
+  // on it writes the PLATFORM_REVENUE row without the balance it used to read (balance_after NULL) and
+  // without the wallet update, and it is a separate statement rather than a conditional column so the
+  // flag-off path keeps the statement it always had. It passes this.now() like the other 37.
   assert.equal(memoryInserts.length, 0, 'the Memory implementation has no SQL ledger_entries inserts');
-  assert.equal(postgresInserts.length, 37, 'the Postgres implementation owns all 37 INSERT INTO ledger_entries statements');
+  assert.equal(postgresInserts.length, 38, 'the Postgres implementation owns all 38 INSERT INTO ledger_entries statements');
   assert.equal(
     inserts.length,
-    37,
-    `expected 37 ledger inserts across ledgerStore.js (${memoryInserts.length} Memory) and postgresLedgerStore.js (${postgresInserts.length} Postgres), found ${inserts.length}; if an INSERT was added, stamp it with created_at = this.now() and raise the count`
+    38,
+    `expected 38 ledger inserts across ledgerStore.js (${memoryInserts.length} Memory) and postgresLedgerStore.js (${postgresInserts.length} Postgres), found ${inserts.length}; if an INSERT was added, stamp it with created_at = this.now() and raise the count`
   );
 });
 

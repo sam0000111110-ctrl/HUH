@@ -50,7 +50,7 @@ export const CLAWBACK_ENTRY_TYPES = Object.freeze(new Set(['REFUND_CLAWBACK', 'S
  * must come last, because the wallet check compares each balance against the replay of the ledger.
  * Feeding a wallet first throws instead of reporting drift that is not there.
  */
-export function createLedgerReconciler() {
+export function createLedgerReconciler({ platformRevenueFromLedger = false, materialisedPlatformRevenue = null } = {}) {
   const discrepancies = [];
 
   const nonNegFields = [
@@ -132,6 +132,7 @@ export function createLedgerReconciler() {
     for (const entry of rows) {
       const delta = Number(entry.delta || 0);
       const meta = metaOf(entry);
+      if (entry.entryType === 'PLATFORM_REVENUE') ledgerPlatformRevenue += delta;
       if (entry.bucket === 'POINTS') {
         pointsReplayByUid.set(entry.uid, (pointsReplayByUid.get(entry.uid) || 0) + delta);
       }
@@ -200,6 +201,9 @@ export function createLedgerReconciler() {
   let totalAgentEarnings = 0;
   let totalReservedPayouts = 0;
   let totalPlatformRevenue = 0;
+  // Summed from the ledger itself, so the conservation check does not depend on a wallet column that
+  // the charge stops maintaining when PLATFORM_REVENUE_SNAPSHOT_ENABLED is on.
+  let ledgerPlatformRevenue = 0;
 
   const addWallets = (rows = []) => {
     // Order is part of the contract, and a wrong order must fail loudly rather than report drift
@@ -258,13 +262,23 @@ export function createLedgerReconciler() {
 
   /** The verdict, once every batch has been fed in. */
   const report = () => {
+    // The ledger is the authority for what the treasury holds. With the flag on the wallet column is a
+    // materialised mirror, so it is compared rather than trusted: a disagreement is reported as drift
+    // and the conservation sum still uses the ledger, which is the number the money actually moved.
+    const platformRevenueForSupply = platformRevenueFromLedger && entriesFed ? ledgerPlatformRevenue : totalPlatformRevenue;
+    if (platformRevenueFromLedger && entriesFed && materialisedPlatformRevenue !== null
+      && Number(materialisedPlatformRevenue) !== ledgerPlatformRevenue) {
+      discrepancies.push(
+        `Platform revenue materialised total=${Number(materialisedPlatformRevenue)} != ledger sum=${ledgerPlatformRevenue}`
+      );
+    }
     const totalAccountedSupply =
       totalPointsBalance +
       totalHeldCoins +
       totalHostEarnings +
       totalAgentEarnings +
       totalReservedPayouts +
-      totalPlatformRevenue +
+      platformRevenueForSupply +
       paidOutCoins;
 
     const expectedNetMinted = totalMintedCoins - totalClawbackDeducted;
@@ -291,6 +305,8 @@ export function createLedgerReconciler() {
         totalAgentEarnings,
         totalReservedPayouts,
         totalPlatformRevenue,
+        ledgerPlatformRevenue,
+        platformRevenueForSupply,
         paidOutCoins,
         totalAccountedSupply,
         totalMintedCoins,
@@ -307,8 +323,8 @@ export function createLedgerReconciler() {
  * One snapshot, verified in one go. Kept because the tests, the memory store and the admin route
  * call it, and because it is the reference the streaming path is checked against.
  */
-export function reconcileLedgerSnapshot({ wallets = [], ledgerEntries = [], holds = [], payoutRequests = [] }) {
-  const reconciler = createLedgerReconciler();
+export function reconcileLedgerSnapshot({ wallets = [], ledgerEntries = [], holds = [], payoutRequests = [], platformRevenueFromLedger = false, materialisedPlatformRevenue = null }) {
+  const reconciler = createLedgerReconciler({ platformRevenueFromLedger, materialisedPlatformRevenue });
   reconciler.addHolds(holds);
   reconciler.addPayoutRequests(payoutRequests);
   reconciler.addLedgerEntries(ledgerEntries);
@@ -325,8 +341,8 @@ export function reconcileLedgerSnapshot({ wallets = [], ledgerEntries = [], hold
  * dashboard reading "no drift" could not tell the two apart. `ok: false` with `complete: false` is
  * not drift; it is a check that did not run, and callers must say so rather than report a pass.
  */
-export async function reconcileLedgerFrom(ledger, { batchSize = 500 } = {}) {
-  const reconciler = createLedgerReconciler();
+export async function reconcileLedgerFrom(ledger, { batchSize = 500, platformRevenueFromLedger = false, materialisedPlatformRevenue = null } = {}) {
+  const reconciler = createLedgerReconciler({ platformRevenueFromLedger, materialisedPlatformRevenue });
   const failed = (err) => ({
     ok: false,
     complete: false,

@@ -106,7 +106,7 @@ test('flag on: the upsert stops rewriting a row whose values did not change', as
   assert.match(c.queries[0], /users\.phone_verified IS DISTINCT FROM EXCLUDED\.phone_verified/);
 });
 
-test('the gift and the boost use the read path, and the treasury with them', () => {
+test('flag off: the gift and the boost use the read path, and the treasury with them', () => {
   const source = readFileSync(new URL('../src/ledger/postgresLedgerStore.js', import.meta.url), 'utf8');
   const gift = source.slice(source.indexOf('async sendGiftAtomic('), source.indexOf('\n  async ', source.indexOf('async sendGiftAtomic(')));
   assert.ok(!gift.includes('this._ensureUserTx('), 'no write-path ensure left inside the gift transaction');
@@ -114,6 +114,16 @@ test('the gift and the boost use the read path, and the treasury with them', () 
   assert.ok(gift.includes('this._moneyEnsure(c, { uid: recipientUid })'));
   const spend = source.slice(source.indexOf('async spendCoins('), source.indexOf('\n  async ', source.indexOf('async spendCoins(')));
   assert.ok(!spend.includes('this._ensureUserTx('), 'nor inside the spend transaction');
-  const treasury = source.slice(source.indexOf('async _creditPlatformRevenueTx('), source.indexOf('async _creditPlatformRevenueTx(') + 900);
-  assert.ok(treasury.includes('this._moneyEnsure(client, { uid: PLATFORM_TREASURY_UID })'), 'the shared treasury row is read, not rewritten');
+  const credit = source.slice(source.indexOf('async _creditPlatformRevenueTx('), source.indexOf('async _creditPlatformRevenueTx(') + 1600);
+  const flagOff = credit.slice(credit.indexOf("if (flag === 'true' || flag === '1') {"));
+  assert.ok(flagOff.includes('this._moneyEnsure(client, { uid: PLATFORM_TREASURY_UID })'), 'the shared treasury row is read, not rewritten');
+});
+
+test('flag on: the charge neither reads nor rewrites the treasury row', () => {
+  const source = readFileSync(new URL('../src/ledger/postgresLedgerStore.js', import.meta.url), 'utf8');
+  const credit = source.slice(source.indexOf('async _creditPlatformRevenueTx('), source.indexOf('async _creditPlatformRevenueTx(') + 1600);
+  const flagged = credit.slice(credit.indexOf("if (flag === 'true' || flag === '1') {"), credit.indexOf('// The treasury is a single row every charge touches'));
+  assert.ok(!flagged.includes('_moneyEnsure'), 'no account ensure, so no treasury row read');
+  assert.ok(!flagged.includes('wallet_accounts'), 'and no wallet row read or rewritten');
+  assert.ok(flagged.includes('ledger_entries'), 'the ledger row is the whole record of the move');
 });
