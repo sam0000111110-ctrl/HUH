@@ -470,6 +470,13 @@ jobs:
       # `...Impl` has a body, and nothing follows a forwarder but a declaration.
       - name: Repository split shape
         run: node scripts/check-split-shape.mjs
+      # Most of what shipped on 17 December is behind a flag that is off by default, so `main` is not
+      # the configuration anybody measured. docs/FLAG_REGISTER.md is the page that decides what to turn
+      # on, and a register that can go stale reads as complete: it would list twenty flags while the
+      # code reads twenty-one. This fails when a flag in the code has no row, and when a row names a
+      # flag the code no longer reads.
+      - name: Every flag in the code is in the flag register
+        run: node scripts/check-flag-register.mjs
       # #1071 moved fifty-odd routes out of backend/src/server.js and proved it by building a route
       # table before and after and diffing it. The proof was real and it lived in a scratch directory,
       # so nobody could re-run it: the merge queue verified dispatch order by monotonic line positions
