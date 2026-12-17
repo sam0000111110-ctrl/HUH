@@ -1,0 +1,149 @@
+# The flag register
+
+Every switch in the backend that changes what the running product does, with its default, what turning
+it on buys, the measurement we have, and what could go wrong. `node scripts/check-flag-register.mjs`
+fails when a flag exists in the code and not on this page, so the page cannot quietly go stale.
+
+Why it exists: most of what we improved on 17 December ships **dark**. The leaderboard snapshot, the
+read-only money ensure, the batched gift reads, the pool instrumentation, the request tracing and the
+boot-exit behaviour are all off by default, which is the right default and Sam's rule. But it means
+`main` is not the configuration anybody measured, and turning them on is a decision that has to be
+made from one page rather than from a scatter of pull requests.
+
+**Nothing here is turned on by this document.** No default changes. The table says what each switch
+does and what the evidence is; the decision is Sam's.
+
+## How to read a row
+
+- **Default** is what the code does with the variable unset, and it is the value the code uses, not the
+  value a template suggests. Where the compose file passes its own default, both are given, because
+  they differ for one flag.
+- **Evidence** is the measurement that produced the change, with the number before and after, and the
+  pull request or document it comes from. Where we have no measurement the row says `no measurement`
+  and does not dress a design argument up as one.
+- **Risk** is what goes wrong when it is on, not what goes wrong when it is off.
+- **Needs** is the other flag or migration it has to be turned on with, or `independent`.
+
+## 1. The launch page
+
+The set to turn on for the first deploy, in this order. Each line says what it buys.
+
+| Order | Flag | What it buys |
+|---|---|---|
+| 1 | `LEADERBOARD_SNAPSHOT_ENABLED` | the leaderboard stops taking the database down with it: p95 4,014 ms → 47 ms at 10 concurrent, and 0 server errors at 50 where the live query produced 31 |
+| 2 | `MONEY_ACCOUNT_READONLY` | the gift stops rewriting the rows it only reads: that upsert was 628 ms of a 640 ms gift at 50 concurrent |
+| 3 | `MONEY_BATCHED_GIFT_READS` | five fewer round trips per gift: p50 179 ms → 152 ms at 5 ms of added latency. Turn it on **after** `MONEY_ACCOUNT_READONLY`, which it was built on top of |
+| 4 | `PG_INSTRUMENTATION_ENABLED` | you cannot diagnose the first incident without it: it is what produced the 628-of-640 attribution above, and it records pool wait separately from query time, which decides whether the fix is the pool or the database |
+| 5 | `OBSERVABILITY_EXTRAS_ENABLED` | the request id on every log line a request touches, and a counter for money operations that failed rather than were refused. The slow-statement line from 4 carries the id only when this is also on |
+| 6 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot restarts the container instead of leaving a process that answers 200 on `/live` and 500 on everything that matters |
+
+**Turn 1-3 on together, in one deploy, before real traffic.** They are the three that change how the
+money path and the busiest read path behave under load, and the only honest way to know they hold is a
+load run at the level you intend to serve (`backend/load/run.sh`).
+
+**4 and 5 can go on at the same time as 1-3 or before them.** They change no behaviour a user can see;
+they change what you can see. There is no reason to deploy without them.
+
+**6 is independent of all of them** and should be on from the first deploy.
+
+The flags that should stay **off** at launch, and why, are in section 3. The two that are already on and
+matter for compliance are in section 5: `RETENTION_PURGE_ENABLED` is **off**, which means the retention
+windows in `docs/RETENTION.md` are not enforced yet.
+
+## 2. The flags to turn on
+
+| Flag | Default | What turning it on changes | Evidence | Risk when on | Needs |
+|---|---|---|---|---|---|
+| `LEADERBOARD_SNAPSHOT_ENABLED` | `false` (`LEADERBOARD_SNAPSHOT_DEFAULTS.enabled`) | the creator leaderboard is served from a table a background pass fills, instead of aggregating every account and 1.8M activity rows per request | before: p95 4,014 ms at 10 concurrent, 31 server errors at 50, 36.3 rps. after: p95 47 ms at 10, 0 server errors at 50, 632 rps (`#1078`, `docs/LOAD_TEST_HARNESS.md`) | a snapshot older than `LEADERBOARD_SNAPSHOT_MAX_AGE_MS` is not served: the read falls back to the live query and logs it, so a dead recompute is slow rather than stale. Losing the table costs a recompute, not a coin: it is derived data and no money path writes it | migration 057 (runs in the deploy) and one recompute pass |
+| `MONEY_ACCOUNT_READONLY` | `false` | a money transaction's account ensure becomes a read instead of an upsert that set `updated_at` and took the row lock | at 50 concurrent the upsert was 628 ms of a 640 ms gift, 160.3 ms mean over 3.92 calls; the load mix passes at 10 and 50 with the flag on and fails at 50 with it off (`#1080`) | a money route no longer creates an account row, so a caller with no account row gets an error instead of a silent creation. That is the decided policy: a money route never creates accounts | independent |
+| `MONEY_BATCHED_GIFT_READS` | `false` | the sender's and recipient's locks and the rank reads are batched into fewer statements. The treasury is deliberately **not** batched, because its lock would then be held for the whole charge | gift p50 179 ms → 152 ms at 5 ms of added round-trip latency, five round trips removed (`#1084`) | same rows, same lock order (users then wallets); the treasury stays out so gifts do not serialise against each other. Needs `MONEY_ACCOUNT_READONLY` first: it edits the same function and was developed on top of it | `MONEY_ACCOUNT_READONLY` |
+| `PG_INSTRUMENTATION_ENABLED` | `false` | wraps the pool so statement wait time, statement time, idle and queued connections, and a give-up counter are recorded, and every statement slower than `PG_SLOW_QUERY_MS` is logged with the request id it belongs to | no before/after of its own: it is the instrument, not the fix. What it produced is the attribution in `MONEY_ACCOUNT_READONLY`'s row (`#1077`) | one counter and one log line per slow statement. `PG_SLOW_QUERY_MS=1` logs every statement, which is a lot of volume: use it to diagnose, not as a setting | the id on the slow-statement line needs `OBSERVABILITY_EXTRAS_ENABLED` |
+| `OBSERVABILITY_EXTRAS_ENABLED` | `false` | the request id reaches every log line a request causes, and a counter counts money operations that failed rather than being refused | no measurement of its own; it is what makes the slow-statement line from `PG_INSTRUMENTATION_ENABLED` traceable to a request | a small cost on every log line. Off is the old path, not a new one that behaves the same: no context is entered and no field is added | independent, but pairs with `PG_INSTRUMENTATION_ENABLED` |
+| `BOOT_EXIT_ON_STORE_FAILURE` | `false` | a store that cannot initialise at boot logs one `store_init_failed` line and exits non-zero, so the container's restart policy retries, instead of serving 500s behind a 200 on `/live` | the defect is reproducible: with the flag off the process keeps answering `/live` 200 with the database unreachable, with it on it exits 1 (`backend/test/bootStoreFailure.test.js`, `#1079`) | a database that is briefly unavailable at boot restarts the container rather than running degraded, which is the intent. It does not retry inside the process; the supervisor does | independent |
+
+## 3. The flags to leave off at launch
+
+Each of these opens a product surface. None has a performance measurement, because none of them is a
+performance change: the reason to leave one off is that the thing it opens is not ready, and the reason
+to turn one on is a decision about the product.
+
+| Flag | Default | What turning it on changes | Evidence | Risk when on | Needs |
+|---|---|---|---|---|---|
+| `PAYOUTS_ENABLED` | `false` | hosts and agencies can request a payout, and admins can review, approve and mark it paid | no measurement; a product gate | every payout needs two identities: the two-person rule refuses an approver who is also the payer, so with one admin every request waits for a second admin that does not exist | a second admin account (`docs/DEPLOY_RUNBOOK.md` section 1f) |
+| `PAID_MEDIA_ENABLED` | `false` | buyers can unlock a paid image in a chat | no measurement | money moves on a content path whose moderation is off by default; the unlock gate and the refund lever are separate decisions | a moderation decision, and `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED` decided either way |
+| `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED` | `false` | removing a paid image refunds the buyers automatically | no measurement | money leaves without a person looking at it. Off, a takedown removes the content and refunds nobody, and a buyer waits for a human | a policy decision; `PAID_MEDIA_ENABLED` |
+| `PAID_VIDEO_ENABLED` | `false` | paid in-chat video | no measurement | closed even when on until `PAID_VIDEO_MIN_PRICE_COINS` is set. With `CHAT_MEDIA_MODERATION_ENABLED` on it stops entirely: nothing scores a video, so the unlock refuses one before the charge | `PAID_VIDEO_MIN_PRICE_COINS` |
+| `AGENCIES_ENABLED` | `false` | agency invites, agency roles and the agency commission | no measurement | commission is real money on every gift through an agency; the invite path stores a contact somebody typed about another person | a commission decision (global floor and ceiling are already enforced) |
+| `AGENT_REWARDS_ENABLED` | `false` | the agent badge, platform-funded rewards, and the agent-only transfer | no measurement | mints coins for an account, which is a stronger power than reviewing a withdrawal; the routes answer 503 when off rather than half-working | a rewards budget decision |
+| `MISSION_REWARDS_ENABLED` | `false` | missions pay out coins | no measurement | mints coins on a schedule the product sets | a budget decision |
+| `SUBSCRIPTIONS_ENABLED` | `false` | the VIP subscription card appears and the subscription can be bought | no measurement | the app hides the card when off, so the flag is the difference between a working purchase and a Play sheet that fails | the Play Console SKU |
+| `CHAT_MEDIA_MODERATION_ENABLED` | `false` | every chat image is scored by the moderation provider before its URL is minted | no measurement; it is a cost, not a speed | **every scored image is a paid provider call.** It also stops paid video: nothing scores a video, so the unlock refuses one before the charge. Images already on sale need `backend/scripts/backfillPaidMediaClearance.mjs` first | a provider key and a budget; the boot refuses the flag without a key |
+| `GENDER_FIELD_ENABLED` | `false` | the gender field appears on profiles | no measurement | a product and localisation decision, and a data-safety answer that has to match | nothing |
+| `ADMIN_LIVE_HOST_PICKER_ENABLED` | `false` | the admin live-host picker lists hosts who are live now with their viewer counts | no measurement | admin surface only; the route answers 503 when off | nothing |
+| `OFFLINE_WRITE_QUEUE_ENABLED` | `false` | the app keeps a failed write on disk and replays it later | no measurement | a replayed write is a second attempt at something the server already refused once; the queue is bounded but it is still a retry path on the client | nothing |
+
+## 4. The flags that must stay off
+
+| Flag | Default | What turning it on changes | Evidence | Risk when on | Needs |
+|---|---|---|---|---|---|
+| `ALLOW_DEV_AUTH` | `false` | accepts `dev:` tokens with no Firebase verification | no measurement | **production refuses to start with it true** (`validateProductionEnv`). It needs both the flag and a non-production `NODE_ENV`, because an unset `NODE_ENV` used to count as "not production" | nothing: never on |
+| `ALLOW_ADMIN_API_KEY_IN_PROD` | `false` | enables the shared `x-admin-key` console credential in production | no measurement | a shared secret plus an IP allowlist is not a session; it also requires the named actor uid to already hold a role in the ledger | nothing: only with an allowlist and a role, and not at launch |
+| `ALLOW_MISSING_OBFUSCATED_ACCOUNT_ID` | `false` | lets a purchase token be credited to an account without the obfuscated id | no measurement | **it lets a purchase token be credited to any account**; production refuses to start with it true | nothing: never on |
+| `ALLOW_UNAUTHENTICATED_RTDN` | `false` | accepts a Play developer notification with no signature | no measurement | an unsigned notification can void a purchase and create seller debt. Production refuses an unsigned RTDN whether or not this is set | nothing: never on. Use `PLAY_RTDN_AUTH=oidc` instead |
+
+## 5. The flags that are already on, and one that is not
+
+These default to **on**. They are in the register because turning one off is also a decision, and
+because two of them are the difference between a compliance promise and a promise.
+
+| Flag | Default | What turning it on changes | Evidence | Risk when on | Needs |
+|---|---|---|---|---|---|
+| `CONTENT_PURGE_ENABLED` | `true` | the timer that drains the deleted-account content queue runs | no measurement | the queue grows instead of draining when off; a row that fails repeatedly parks for a human and shows on `/health` as `contentPurgeNeedsHuman` | nothing |
+| `LEDGER_RECONCILE_ENABLED` | `true` | the hourly pass that compares the ledger against the balance snapshot runs | no measurement | drift goes unnoticed when off; the pass is also a cron line, so it runs twice if both are on, which is harmless | nothing |
+| `MEDIA_QUOTA_ENABLED` | `true` | the storage-quota sweep runs. It flags accounts over quota and, only with `MEDIA_QUOTA_DELETE=true`, deletes | no measurement | paid media is never deleted by the sweep whatever the flag says, because removing bytes a buyer paid for is a refund decision | nothing |
+| `PLAY_RECONCILE_ENABLED` | `true` | asks Google directly for purchases voided in the last few days and applies the clawback | no measurement | without it a refund depends on an RTDN arriving; with it a refund lands within the reconcile interval | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` |
+| `UNLOCK_REVOKE_SWEEP_ENABLED` | `true` | finishes the delivered-copy revocations a refund could not delete | no measurement | a growing `stillPending` is a Storage problem, not a queue to clear by hand | nothing |
+| `RANK_GIFT_DISCOUNT_ENABLED` | `true` | the rank gift discount applies to gift pricing | no measurement | turning it **off** changes what a gift costs for ranked accounts, so the money-path tests that pin exact splits run with it off | nothing |
+| `RETENTION_PURGE_ENABLED` | **`false`** | the pass that actually deletes records past their retention window | no measurement | **off, the windows in `docs/RETENTION.md` are not enforced.** It also ships with `RETENTION_PURGE_DRY_RUN=true`, so turning the flag on still deletes nothing until the dry run is turned off as well. This is a compliance decision, not a performance one | a decision about the dry run; `docs/RETENTION.md` |
+| `PUSH_ENABLED` | `true` in code, **`false` in `deploy/docker-compose.prod.yml`** | push notifications are sent | no measurement | the code default is on and the compose passes `false` unless `.env` sets it, so a deployed stack has push **off** until someone sets it. That difference is deliberate and is the kind of thing this register exists to make visible | `FIREBASE_SERVICE_ACCOUNT_JSON` |
+| `TRUST_PROXY` | `false` in code, **`true` in the compose** | reads the client address from `X-Forwarded-For`, skipping `TRUST_PROXY_HOPS` proxies | not a feature flag: a deployment switch | unset behind a proxy, every request carries the proxy's address and the whole platform shares one rate-limit bucket. Set without a proxy in front, a caller can forge its own address | the compose sets it because Caddy is the only thing in front |
+
+## 6. Turning one on
+
+The flags are environment variables in `deploy/.env` on the server, and the backend container loads
+that file whole (`env_file` in `deploy/docker-compose.prod.yml`), so setting one there is enough.
+
+```
+ssh root@<SERVER_IP> 'cd /opt/huh && nano deploy/.env'
+ssh root@<SERVER_IP> 'cd /opt/huh/deploy && docker compose --env-file .env -f docker-compose.prod.yml up -d'
+```
+
+`up -d` recreates the backend container; there is no restart-free path, and no migration is involved
+except where a row above names one (the deploy runs migrations before the backend starts).
+
+**Check it took.** `/health` returns the feature flags object for the flags in `resolveFeatureFlags`.
+The performance and observability flags are not in that object, so check them in the log line the
+feature writes when it starts, or ask the endpoint the flag changes:
+
+- `LEADERBOARD_SNAPSHOT_ENABLED`: `GET /api/ranks/leaderboard` should answer from the snapshot; a
+  fallback to the live query logs a line naming the reason.
+- `PG_INSTRUMENTATION_ENABLED` and `OBSERVABILITY_EXTRAS_ENABLED`: `/metrics` gains the pool counters,
+  and a slow statement logs with a request id.
+- `BOOT_EXIT_ON_STORE_FAILURE`: `docker compose stop db` then watch the backend exit and restart;
+  `docker compose start db` and it comes back. This is also the check that proves the flag works on the
+  real host, and it has not been run there yet.
+- `MONEY_ACCOUNT_READONLY` and `MONEY_BATCHED_GIFT_READS`: no visible difference in a healthy system.
+  The way to know is a load run at the level you mean to serve, which is what produced the numbers in
+  section 2.
+
+## 7. What this register does not know
+
+- **No flag here has been turned on in production**, because there is no production yet. Every number
+  in section 2 was measured on a two-core box with the server, the client and PostgreSQL on the same
+  machine, which is a floor and not a statement about the VPS.
+- **The three money and leaderboard flags were measured with the others off**, one change at a time, on
+  a mix that removed the leaderboard for the money runs because its timeouts contaminated every other
+  endpoint. Turning 1-3 on together has not been measured as a combination.
+- **`PUSH_ENABLED` and `TRUST_PROXY` differ between the code default and the compose.** Both are stated
+  above rather than reconciled: reconciling them is a change, and this document does not change
+  defaults.
