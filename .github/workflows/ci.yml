@@ -770,6 +770,63 @@ jobs:
             grep -n "no Postgres configured" /tmp/pg-suite.log
             exit 1
           fi
+  # The two ledger implementations are supposed to be one ledger: MemoryLedgerStore (maps, what every
+  # test that does not set DATABASE_URL uses) and PostgresLedgerStore (SQL, what createLedgerStore
+  # builds in production). Every money rule is written once in each, by hand. This job runs one
+  # sequence of money operations - buy coins, spend points, send a gift, unlock paid media, refund it,
+  # send coins out, reserve and cancel a payout, and the balance reads that follow each - against both
+  # stores, and compares the outcome, the balances and the ledger row by row.
+  #
+  # Its own job rather than another file inside postgres-money: a divergence gets a check name of its
+  # own, and the whole comparison is one log. The test itself is strict; two known defects are marked
+  # `todo` inside it (a subscription grant that throws on Postgres, and the economy configuration a
+  # save echoes back), which node prints without failing the run. Anything new fails here.
+  ledger-conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - name: One money sequence, both ledger implementations, compared row by row
+        run: |
+          set -o pipefail
+          node --test test/ledgerMoneyConformance.test.js | tee /tmp/ledger-conformance.log
+        working-directory: backend
+        env:
+          AUDIT_PG_URL: postgresql://postgres@127.0.0.1:5432/postgres
+          DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+          NODE_ENV: test
+      # The file skips itself when no database is configured, and a skipped run reports success. That
+      # is the one way this job could go green having compared nothing, so it is checked rather than
+      # assumed. The second check is that the case actually ran: a file that crashed before its test
+      # would also exit without a failure line.
+      - name: The conformance run compared something
+        run: |
+          if grep -q "no Postgres configured" /tmp/ledger-conformance.log; then
+            echo "::error::the conformance test skipped: it could not see a Postgres"
+            grep -n "no Postgres configured" /tmp/ledger-conformance.log
+            exit 1
+          fi
+          if ! grep -q "the two ledger implementations agree on the money paths" /tmp/ledger-conformance.log; then
+            echo "::error::the money-paths case did not run"
+            exit 1
+          fi
+
   # Play requires native libraries to be 16 KB page-size aligned. That is a fact about the bytes in
   # the APK, not about the dependency graph: a library can look fine in Gradle and still ship a
   # 4 KB-aligned .so. So this job builds the release APK the way a developer would (no signing
@@ -1074,7 +1131,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [changes, backend, backend-lint, firestore-rules, android, android-static, release-apk, release-config-cache, secret-scan, hygiene, postgres-money, dependency-review]
+    needs: [changes, backend, backend-lint, firestore-rules, android, android-static, release-apk, release-config-cache, secret-scan, hygiene, postgres-money, ledger-conformance, dependency-review]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
