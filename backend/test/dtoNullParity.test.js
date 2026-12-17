@@ -157,6 +157,10 @@ const ALLOWED = new Map([
     'the error details at :513 and :519 are not ModerationReportDto responses; host-application audit details at ledgerStore.js:4152 and postgresLedgerStore.js:4354 are separately allowlisted'
   ],
   [
+    'ModerationReportDto.reason @ backend/src/server.js',
+    'the fallbacks at :1473 and :1518 are the reason field of a stream-end audit details blob, not a report; dtoNullParity matches by field name alone and cannot see that these live inside `details`'
+  ],
+  [
     'ModerationReportDto.reason @ backend/src/routes/calls.js',
     'the fallbacks at :349 and :354 are the `reason` of a call-end request body (POST /api/calls/:id/end) and a failure reason on the result, not the report payload; the first was server.js:3469 before the call routes moved out'
   ],

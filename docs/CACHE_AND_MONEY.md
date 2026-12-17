@@ -26,9 +26,9 @@ transaction, with the wallet row locked, at the moment of the decision.
 
 It is the one cache a money route could plausibly have used, so it is the one that matters:
 
-- `server.js:894`: `freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest`.
+- `server.js:1146`: `freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest`.
   Money POSTs and every admin request skip the cache and call `getUserGateState` directly.
-- `MONEY_ROUTES` (`backend/src/server.js:223`): wallet spend, gift, daily bonus, mission reward, Play purchase,
+- `MONEY_ROUTES` (`backend/src/server.js:220`): wallet spend, gift, daily bonus, mission reward, Play purchase,
   Play subscription, payout request, paid-media unlock, paid-media refund, match join.
 - Below that, `spendCoins` (`ledgerStore.js`) opens a transaction, locks the idempotency key, then reads
   the user and wallet rows `FOR UPDATE` and checks status, age, debt and balance from those rows. A

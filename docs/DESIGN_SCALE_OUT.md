@@ -95,7 +95,7 @@ say what a degraded instance looks like.
 - Boot guard: if `STATE_STORE=redis` and the client cannot connect, the process refuses to start in
   production (fail fast, like the existing `validateProductionEnv`), and in development it starts
   with the memory store and a loud warning.
-- The "Run a single instance" warning at `server.js:2543` becomes: with `STATE_STORE=redis` the
+- The "Run a single instance" warning at `server.js:1879` becomes: with `STATE_STORE=redis` the
   warning is replaced by a positive line naming the store; with `memory` it stays.
 - `docs/RUNBOOK.md` gains: what multi-instance mode changes, how to verify the store is connected
   (`/ready` reports the state store), what a fallback looks like in metrics, and the order of
