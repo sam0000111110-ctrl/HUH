@@ -13,7 +13,15 @@
 #   6. stops the server it started and leaves the database in place
 #
 # Env overrides: MODE (mixed), LEVELS (default 50), DURATION_S (10), WARMUP_S (3), LOAD_ACCOUNTS (2000),
-#                PORT (8480), DATABASE_URL, LOAD_SKIP_SEED=1, LOAD_RESET_DB=1.
+#                PORT (8480), DATABASE_URL, LOAD_SKIP_SEED=1, LOAD_RESET_DB=1,
+#                BASE_URLS (a comma-separated list of server processes to spread the client across; this
+#                script starts one, so the others are yours to start, and with it unset every request
+#                goes to the one server here).
+#
+# The server flags this script sets, and that every result file records: the four feature flags
+# LEADERBOARD_SNAPSHOT_ENABLED, LEADERBOARD_SNAPSHOT_INTERVAL_MS, MONEY_ACCOUNT_READONLY,
+# MONEY_BATCHED_GIFT_READS, and the three sizing values PG_POOL_MAX, GATE_CACHE_TTL_MS,
+# RATE_LIMIT_PER_IP_AUTH_PER_MINUTE.
 #
 # Exit code is the load client's: 0 pass, 1 fail, 2 setup problem.
 set -euo pipefail

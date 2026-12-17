@@ -390,6 +390,25 @@ export function classify(result, spec) {
   return { kind: 'unexpected_client_error', code };
 }
 
+/**
+ * Where the requests go. `BASE_URLS` is a comma-separated list of server processes; `BASE_URL` is the
+ * single-process form, and it is what every run before this one used. With `BASE_URLS` unset there is
+ * exactly one URL in the list, so a run without it dispatches every request to one server, which is
+ * what it has always done.
+ */
+export function resolveBaseUrls(env = process.env) {
+  return String(env?.BASE_URLS || env?.BASE_URL || 'http://127.0.0.1:8480')
+    .split(',')
+    .map((u) => u.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+}
+
+/**
+ * How many requests each base URL answered. A multi-process run is only a multi-process run if both
+ * processes served something, so the number is recorded rather than assumed.
+ */
+const baseHits = new Map();
+
 async function openStreams({ baseUrls, count, accounts }) {
   const streams = [];
   for (let i = 0; i < count; i += 1) {
@@ -404,7 +423,11 @@ async function openStreams({ baseUrls, count, accounts }) {
     });
     const streamId = res.json?.stream?.id || res.json?.id || null;
     if (res.status === 201 && streamId) {
-      streams.push({ streamId, hostUid });
+      // The room lives in the process that created it: the realtime engine keeps it in memory, so a
+      // beat sent to another process answers STREAM_NOT_FOUND. Pin each room to its own process, and
+      // say so plainly - a deployment with more than one process needs shared room state, and this
+      // pinning is the harness working around that rather than hiding it.
+      streams.push({ streamId, hostUid, baseUrl: baseUrls[i % baseUrls.length] });
     } else {
       console.error(
         `could not open a broadcast for ${hostUid}: ${res.status} ${String(res.text).slice(0, 200)}`
@@ -441,11 +464,13 @@ async function runLevel({ baseUrls, level, durationMs, accounts, streams, timeou
       let path;
       let body;
       let token = `dev:${uid}`;
+      let pinned = null;
       if (spec.auth === 'host') {
         if (streams.length === 0) continue;
         const room = streams[Math.floor(rand() * streams.length)];
         path = `/api/streams/${room.streamId}/heartbeat`;
         token = `dev:${room.hostUid}`;
+        pinned = room.baseUrl; // the room's own process, not round-robin; see openStreams
       } else {
         path = spec.path({ otherUid, streamId: () => streams[0]?.streamId || '' });
       }
@@ -466,7 +491,9 @@ async function runLevel({ baseUrls, level, durationMs, accounts, streams, timeou
           idempotencyKey: `load-boost-${workerIndex}-${boostKeys++}-${Date.now().toString(36)}`
         };
       }
-      const result = await apiRequest({ baseUrl: nextBase(), spec, path, token, body, timeoutMs });
+      const target = pinned || nextBase();
+      baseHits.set(target, (baseHits.get(target) || 0) + 1);
+      const result = await apiRequest({ baseUrl: target, spec, path, token, body, timeoutMs });
       const { kind, code } = classify(result, spec);
       // A charge is counted from the response that said it happened, and the ledger is checked
       // against this number afterwards. Counting here rather than in the level summary means the
@@ -554,10 +581,7 @@ async function main() {
   // server processes, which is the only way to ask whether a second process adds throughput: the
   // client stays one process, so its own CPU is the same as in the single-process run it is
   // compared against.
-  const baseUrls = (process.env.BASE_URLS || process.env.BASE_URL || 'http://127.0.0.1:8480')
-    .split(',')
-    .map((u) => u.trim().replace(/\/$/, ''))
-    .filter(Boolean);
+  const baseUrls = resolveBaseUrls();
   const baseUrl = baseUrls.join(',');
   const levels = (process.env.LEVELS || '50')
     .split(',')
@@ -615,9 +639,19 @@ async function main() {
   }
   const runEndedAtMs = Date.now();
 
+  // A multi-process run is only multi-process if every process served something. Printed rather than
+  // left in the result file, because the reader of the table is the person who needs to see it.
+  if (baseUrls.length > 1) {
+    const served = baseUrls.map((u) => `${u}=${baseHits.get(u) || 0}`).join('  ');
+    console.log(`requests per process: ${served}`);
+    const cold = baseUrls.filter((u) => !baseHits.get(u));
+    if (cold.length) console.log(`WARNING: these processes answered nothing: ${cold.join(', ')}`);
+  }
+
   const result = {
     baseUrl,
     baseUrls,
+    baseRequests: Object.fromEntries(baseHits),
     // The configuration the numbers belong to. Read from this process's environment, which run.sh
     // sets for the server as well; see TRACKED_FLAGS.
     serverFlags: flagConfig,
