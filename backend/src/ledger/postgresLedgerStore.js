@@ -49,7 +49,7 @@ export class PostgresLedgerStore {
     // body can run again. Without this, a busy ledger surfaces 40P01 straight to the app.
     return withPgRetry(() => this._withTxOnce(fn), {
       retries: 2,
-      delayMs: 20,
+      delayMs: 20, retryLockTimeouts: String(this.env?.LEDGER_RETRY_LOCK_TIMEOUT ?? '').trim().toLowerCase() === 'true', // off by default; see LOCK_TIMEOUT_PG_CODE in pgResilience.js for what a retry does and does not buy
       onRetry: (err, attempt) => {
         if (this.env?.NODE_ENV !== 'test') {
           console.warn(`[ledger] retrying transaction after ${err?.code || 'error'} (attempt ${attempt})`);
@@ -3317,7 +3317,7 @@ export class PostgresLedgerStore {
       const cost = giftPriceForUser({ listCoinsCost: listCost, discountPercent: giftDiscountPercent });
       const authoritativeGiftName = catalogGift.name;
 
-      const key = String(idempotencyKey || `gift_${senderUid}_${crypto.randomUUID()}`);
+      const key = String(idempotencyKey || `gift_${senderUid}_${crypto.randomUUID()}`); // a caller with no key gets a fresh one per call and therefore per retry: the duplicate protection only holds when the key comes from outside, which the HTTP route enforces (MISSING_IDEMPOTENCY_KEY) and a direct store caller may not
       await this._lockIdempotencyKeyTx(c, key);
       const existing = await c.query(`SELECT * FROM ledger_entries WHERE idempotency_key = $1`, [key]);
       if (existing.rowCount > 0) {

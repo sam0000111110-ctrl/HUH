@@ -148,6 +148,38 @@ Fresh database: every file runs, in order, once. Existing database: only the ver
 
 The server itself does not run or check migrations at boot: on this deployment the `migrate` service does, and the backend cannot start until it succeeded. A backend started by hand against an unmigrated database starts, answers `/health`, and then fails on the first query that needs a table. There is no down migration and no rollback: a migration is applied forward and stays applied, which is what the rollback section of `docs/RUNBOOK.md` means by "rollback does not restore the schema".
 
+
+### What the money path carries, and where it stops
+
+Measured, not estimated, on a 2-core box with PostgreSQL 14 on the same machine, 2.2M seeded rows, gift
+send ramped on its own (`backend/load/run.sh` with the mix reduced to gift send plus a stream heartbeat):
+
+| concurrent senders | gifts per second | failures |
+| --- | --- | --- |
+| 5 | 267.6 | 0 |
+| 10 | 264.3 | 0 |
+| 20 | 236.7 | 0 |
+| 40 | 230.2 | 4 of 3163 (0.13%) |
+| 60 | 206.6 | 14 of 6757 (0.21%) |
+
+The first lock timeouts appear at about 40 concurrent senders, around 230 gifts a second, and they climb
+from there. They surface as `55P03` on the `INSERT INTO ledger_entries` that every charge writes, and the
+user sees a 500 after the 2 s `PG_LOCK_TIMEOUT_MS` gives up. The bottleneck is not the query and not the
+pool: it is the single platform treasury row every charge takes, so gift throughput is capped by one hot
+row rather than by the work a gift does.
+
+At the launch target of 1,000 concurrent users, heavy gifting is single digits to low tens of gifts a
+second, so this is roughly ten times the headroom needed and the ceiling is not a launch problem. If it
+ever becomes one, the fix is treasury accounting (an append-only revenue row or a batched credit summed
+periodically), not a query change: the same statement can move a lock's lifetime and make things worse,
+which is what happened when the treasury row was batched into the account locks during #1084 and gift p50
+went from 401 ms to 953 ms.
+
+`LEDGER_RETRY_LOCK_TIMEOUT=true` retries a whole charge transaction on `55P03`, reusing the caller's
+idempotency key, which turns a transient lock timeout into a slower success. It does not raise the
+ceiling: the contention that caused the timeout is still there, the retry adds work to a database that was
+already too busy, and the user waits up to four seconds instead of two.
+
 ## 3. The command sequence
 
 The deployment is three containers on one host: PostgreSQL, the backend, and Caddy for TLS.

@@ -12,9 +12,27 @@ const RETRYABLE_PG_CODES = new Set([
   '57P01', // admin_shutdown (the server is restarting; the next attempt lands on a live one)
 ]);
 
-export function isRetryablePgError(err) {
+/**
+ * A lock timeout, retried only when a caller asks for it.
+ *
+ * `55P03` is `lock_not_available`: the statement waited `lock_timeout` (2 s) for a row another
+ * transaction held and gave up. The transaction has rolled back cleanly at that point, so the whole
+ * body can run again, and with the caller's idempotency key a second attempt either charges once or is
+ * answered as a duplicate of one that already committed.
+ *
+ * It is not in the default set because a retry does not remove the contention that caused it: under
+ * sustained load each failed attempt has already held locks for two seconds, so retrying adds work to a
+ * database that was already too busy and the user waits four seconds instead of two. As a shock
+ * absorber for a rare lock timeout it turns a visible failure into a slower success; as a way to raise
+ * the ceiling it does nothing. `57014` (statement timeout) is deliberately never in this set: the
+ * statement was too slow, and a retry doubles the load to be told the same thing again.
+ */
+const LOCK_TIMEOUT_PG_CODE = '55P03';
+
+export function isRetryablePgError(err, { retryLockTimeouts = false } = {}) {
   const code = String(err?.code || '');
-  return RETRYABLE_PG_CODES.has(code);
+  if (RETRYABLE_PG_CODES.has(code)) return true;
+  return retryLockTimeouts && code === LOCK_TIMEOUT_PG_CODE;
 }
 
 /**
@@ -73,13 +91,13 @@ export function buildMigratePoolConfig(env = process.env) {
   };
 }
 
-export async function withPgRetry(fn, { retries = 2, delayMs = 25, onRetry = null } = {}) {
+export async function withPgRetry(fn, { retries = 2, delayMs = 25, onRetry = null, retryLockTimeouts = false } = {}) {
   let attempt = 0;
   for (;;) {
     try {
       return await fn();
     } catch (err) {
-      if (attempt >= retries || !isRetryablePgError(err)) throw err;
+      if (attempt >= retries || !isRetryablePgError(err, { retryLockTimeouts })) throw err;
       attempt += 1;
       if (onRetry) {
         try {
