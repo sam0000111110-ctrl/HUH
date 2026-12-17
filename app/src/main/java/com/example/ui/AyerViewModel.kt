@@ -2095,7 +2095,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
-            if (!giftInFlight.tryEnter()) return@launch
+            if (!giftInFlight.tryEnter()) {
+                // A tap while the previous gift is still in flight used to return here with
+                // nothing said: the person tapped again and no gift, no coin and no message
+                // happened. The first request is still running, so the honest answer is to say so
+                // rather than to start a second one.
+                _uiNotice.value = msg(R.string.vm_action_in_progress_wait)
+                return@launch
+            }
             // The gift line this posts is refused by the rules unless its sender name is the
             // displayName on the buyer's own profile document. Read it before the spend: a gift
             // whose line can never appear must not take the coins.

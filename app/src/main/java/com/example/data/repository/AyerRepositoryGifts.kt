@@ -1,10 +1,11 @@
 package com.example.data.repository
 
+import android.util.Log
 import com.example.R
 import com.example.data.model.GiftItem
 import com.example.data.remote.SendGiftRequestDto
-import java.util.UUID
 import com.example.data.repository.AyerRepository.GiftSendResult
+import kotlinx.coroutines.CancellationException
 
 
 /**
@@ -46,7 +47,13 @@ internal suspend fun AyerRepository.sendGiftImpl(
     val api = platformApi ?: return GiftSendResult(sent = false)
     val bearer = getBearerHeader() ?: return GiftSendResult(sent = false)
     if (recipientUid.isBlank() && streamId.isNullOrBlank()) return GiftSendResult(sent = false)
-    val res = runCatching {
+    // The key belongs to the attempt, not to this call: a retry after a request that never came
+    // back must carry the same key, or the server sees a second gift and charges twice (see
+    // GiftAttemptKeys). The scope is what makes two taps of the same gift, in the same room, to the
+    // same person, the same attempt until one of them is answered.
+    val scope = GiftAttemptKeys.scopeOf(recipientUid, streamId, gift.id)
+    val idempotencyKey = giftAttemptKeys.keyFor(scope)
+    val res = try {
         api.sendGift(
             bearer,
             SendGiftRequestDto(
@@ -54,16 +61,30 @@ internal suspend fun AyerRepository.sendGiftImpl(
                 giftId = gift.id,
                 giftName = "${gift.name} ${gift.emoji}",
                 coinsCost = gift.pointsCost,
-                idempotencyKey = "gift_${UUID.randomUUID()}",
+                idempotencyKey = idempotencyKey,
                 streamId = streamId,
                 lineText = lineText,
                 giftEmoji = giftEmoji
             )
         )
-    }.getOrNull() ?: return GiftSendResult(sent = false)
+    } catch (cancelled: CancellationException) {
+        // The coroutine went away, not the request: the coins may have moved. The key stays.
+        throw cancelled
+    } catch (transport: Throwable) {
+        // No answer at all. This is the case the key exists for: the charge may have committed
+        // and the person will tap again, and that tap has to be the same gift to the server. The
+        // caller still gets a clean not-sent result, and the attempt keeps its key.
+        Log.w("AyerRepository", "gift send got no answer; the attempt keeps its key", transport)
+        return GiftSendResult(sent = false)
+    }
+    // An answer arrived, of any kind: this attempt is decided, so a later tap is a new gift.
+    giftAttemptKeys.resolve(scope)
     val body = res.body()
     if (res.isSuccessful && body != null) {
-        refreshWalletFromBackend()
+        // The answer already carries the buyer's wallet, so the balance is applied from it instead
+        // of a second GET /api/wallet/summary before the gift can play. The ledger rows and the
+        // feature flags that call also refreshes are read when the wallet screen opens.
+        applyAuthoritativeSummary(wallet = body.senderWallet)
         return GiftSendResult(sent = true, duplicate = body.duplicate, linePosted = body.linePosted)
     }
     return GiftSendResult(sent = false)
