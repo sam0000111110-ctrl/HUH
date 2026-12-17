@@ -9,11 +9,10 @@ Placeholders used below: `<DOMAIN>`, `<SERVER_IP>`, `<DB_PASSWORD>`, `<ADMIN_UID
 ## 0. What has to exist before the first command
 
 - A domain you control. The DNS record is the only step that happens at the registrar, not on the server.
-- An Ubuntu 24.04 LTS VPS, 2 vCPU and 4 GB is enough. One process only: rate limits, the match queue and live call state live in process memory, and the server refuses a multi-instance configuration on purpose (`backend/src/hardening.js:158-163`).
-- A Postgres database. It can be on the same VPS or managed.
+- An Ubuntu 24.04 LTS VPS with Docker and the compose plugin, 2 vCPU and 4 GB. One backend process only: rate limits, the match queue and live call state live in process memory, and the server refuses a multi-instance configuration on purpose (`backend/src/hardening.js:158-163`).
+- PostgreSQL. `deploy/docker-compose.prod.yml` runs PostgreSQL 16 in a container on the same host with a named volume; a managed database is the other option and `docs/PROVIDER_SETUP.md` §3 has the choice.
 - A Firebase project, a LiveKit project, a Google Play service account with the `androidpublisher` scope, and either a moderation provider key or a deliberate decision to run keyword-only moderation.
-- The Android release build reads its API address from a file in the repo, so plan to set it before the build you install (`callBackendUrl` at `app/build.gradle.kts:61`, see step 5).
-
+- The Android release build reads its API address from a file in the repo, so plan to set it before the build you install (`callBackendUrl` at `app/build.gradle.kts:61`, see step 3f).
 ## 1. What the server reads from the environment
 
 The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (`backend/src/hardening.js:125-165`), called at startup with `process.env` (`backend/src/server.js:1934`) and aborting the process when anything in the first group is missing (`:1935-1939`). The full commented list with defaults is `backend/.env.example`; the groups here say what the code does with each one.
@@ -40,7 +39,7 @@ One more is required in effect: a moderation provider. The server refuses produc
 
 ### 1c. Optional, with a default (all from `backend/.env.example`)
 
-- Server: `PORT` (8080), `DATA_FILE`, `TRUST_PROXY` (false; set true only behind this nginx), `RATE_LIMIT_PER_MINUTE` (120), `MONEY_RATE_LIMIT_PER_MINUTE` (30), `LOG_LEVEL` (info), `METRICS_TOKEN` and `METRICS_PUBLIC` (false).
+- Server: `PORT` (8080), `DATA_FILE`, `TRUST_PROXY` (false; `deploy/docker-compose.prod.yml` sets it true because Caddy is the only thing in front of the backend, with `TRUST_PROXY_HOPS` 1), `RATE_LIMIT_PER_MINUTE` (120), `MONEY_RATE_LIMIT_PER_MINUTE` (30), `LOG_LEVEL` (info), `METRICS_TOKEN` and `METRICS_PUBLIC` (false).
 - HTTP timeouts: `HTTP_HEADERS_TIMEOUT_MS` and `HTTP_KEEPALIVE_TIMEOUT_MS`, clamped to 5-60s and 1-60s so a bad value cannot widen them (`backend/src/hardening.js:252-261`).
 - Postgres: `PG_SSL`, `PG_SSL_CA`, `PG_SSL_REJECT_UNAUTHORIZED` (true), `PG_SSL_ALLOW_INSECURE` (false; refused in production), `PG_POOL_MAX` (20), `PG_IDLE_TIMEOUT_MS`, `PG_CONNECT_TIMEOUT_MS`, `PG_STATEMENT_TIMEOUT_MS`, `PG_LOCK_TIMEOUT_MS`, `PG_IDLE_IN_TX_TIMEOUT_MS`, `PG_APP_NAME` (`backend/src/pgResilience.js`).
 - Firebase admin, needed for custom claims and push: `FIREBASE_SERVICE_ACCOUNT_JSON`, or `FIREBASE_SERVICE_ACCOUNT_FILE` / `GOOGLE_APPLICATION_CREDENTIALS` with a mounted file.
@@ -137,161 +136,99 @@ SELECT id, report_type, target_user_id, reporter_uid, created_at, reviewed_at, d
 
 It is a review list, not a restore. Anything in it that is not a `MEDIA_QUOTA` row was dismissed by mistake and should be reopened by hand, and the `MEDIA_QUOTA` rows in it are worth a look against the sweep's own numbers before either is trusted.
 
-Migrations, applied in filename order, each `NNN_description.sql`:
+Migrations, applied in filename order, each `NNN_description.sql`. The list is `backend/migrations/` itself and it is now 56 files long, so it is not repeated here: a copy of it in a document goes stale the first time a migration lands, which is what happened to the 21-file list this paragraph used to carry.
 
-```
-001_initial_schema.sql
-002_wp2_wp1_economy_and_holds.sql
-003_wp3_pg_parity_ledger_immutability_and_calls.sql
-004_wp4_identity_status_rbac_moderation.sql
-005_broadcast_badges.sql
-006_app_copy.sql
-007_hot_path_indexes.sql
-008_gift_catalog_and_ranks.sql
-009_vip_subscription.sql
-010_paid_media_reports.sql
-011_child_safety_cases.sql
-012_retention_purge.sql
-013_record_retention_windows.sql
-014_media_refund_requests.sql
-015_call_sessions_updated_at_index.sql
-016_users_sub_agent_attribution.sql
-017_daily_free_cap_parity.sql
-018_payout_hold_override.sql
-019_min_platform_percent_floor.sql
-020_payout_payment_reference_unique.sql
-021_coin_provenance.sql
-```
-
-How they are applied: `npm run migrate` in `backend/`, which is `node scripts/migrate.mjs` and drives `backend/src/migrator.js`. It needs `DATABASE_URL` and uses the same TLS rules as the server (`backend/src/postgresSsl.js`).
+How they are applied: on a deploy, the `migrate` service in `deploy/docker-compose.prod.yml` runs `node scripts/migrate.mjs` and the backend is gated on it exiting 0. By hand, from `backend/`, `npm run migrate` runs the same script, which drives `backend/src/migrator.js`. It needs `DATABASE_URL` and uses the same TLS rules as the server (`backend/src/postgresSsl.js`).
 
 - `npm run migrate -- --plan` prints the ordered list with checksums and touches nothing. Useful before the first real run.
 - `npm run migrate -- --status` prints what is applied and what is pending.
 - `npm run migrate` applies the pending ones in order and exits non-zero on failure.
 
-Fresh database: all 21 run, in order, once. Existing database: only the versions not yet recorded run. A duplicate version number is a hard error (`migrator.js`), and a file edited after it was applied is caught by its checksum.
+Fresh database: every file runs, in order, once. Existing database: only the versions not yet recorded run. A duplicate version number is a hard error (`migrator.js`), and a file edited after it was applied is caught by its checksum, so editing a migration that has shipped blocks the next deploy instead of silently diverging. Each file runs inside its own transaction, so a migration that fails half way rolls back and the ones before it stay applied.
 
-The server does not run or check migrations at boot. A server started against an unmigrated database starts, answers `/health`, and then fails on the first query that needs a table. Migrate first.
+The server itself does not run or check migrations at boot: on this deployment the `migrate` service does, and the backend cannot start until it succeeded. A backend started by hand against an unmigrated database starts, answers `/health`, and then fails on the first query that needs a table. There is no down migration and no rollback: a migration is applied forward and stays applied, which is what the rollback section of `docs/RUNBOOK.md` means by "rollback does not restore the schema".
 
 ## 3. The command sequence
 
-### 3a. PowerShell on Windows, once
+The deployment is three containers on one host: PostgreSQL, the backend, and Caddy for TLS.
+`deploy/docker-compose.prod.yml` is the stack and `scripts/deploy.sh` is the whole deploy. There is no
+host-installed Node, no nginx and no certbot on this path. An earlier version of this runbook
+described those, and a box that followed it ran a second backend and a second database beside the
+containers; this section replaces it.
 
-Generate a key so you never type a password again, then copy it up. Replace `<SERVER_IP>`.
+### 3a. Before the first run
 
-```powershell
-ssh-keygen -t ed25519 -C huh-vps
-type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh root@<SERVER_IP> "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+1. **DNS.** An `A` record for `<DOMAIN>` pointing at `<SERVER_IP>`. Caddy fetches the certificate
+   itself once this resolves. Before it does, the deploy waits on `https://<DOMAIN>/ready` and fails
+   after 150 seconds. Check from anywhere with `nslookup <DOMAIN>`.
+2. **Ports.** 22, 80 and 443 open. 80 has to stay open: the certificate challenge uses it.
+3. **Docker with the compose plugin on the server.** `scripts/deploy.sh` checks for it and stops with
+   the install link if it is missing.
+4. **The six values only you can supply** (section 1a) and a moderation provider. `./deploy/check-env.sh`
+   prints every one still missing in a single pass, and the deploy stops before it builds anything.
+
+### 3b. The deploy
+
+```
+./scripts/deploy.sh root@<SERVER_IP> <DOMAIN>
 ```
 
-Check DNS before anything else. The record is created at your registrar: an `A` record for `<DOMAIN>` pointing at `<SERVER_IP>`. Wait for this to answer with the right IP; certbot cannot issue a certificate before it does.
+Run it from a checkout of the commit you mean to run: it copies the working tree, so the commit you
+have checked out is the commit that runs. In order it rsyncs `backend/` and `deploy/` to `/opt/huh`,
+creates `/opt/huh/deploy/.env` on the first run (generated database password, admin key and metrics
+token), checks the environment, validates the compose file, builds, starts PostgreSQL, runs the
+migrations, starts the backend behind Caddy, installs `/etc/cron.d/huh`, and waits for
+`https://<DOMAIN>/ready`.
 
-```powershell
-nslookup <DOMAIN>
+On a fresh box the first run **stops** at the environment check, by design: `.env` has blanks only you
+can fill. Fill them (3c) and run the command it prints, or run the deploy again.
+
+### 3c. Filling `deploy/.env`
+
+```
+ssh root@<SERVER_IP> 'cd /opt/huh && ./deploy/check-env.sh deploy/.env deploy'
+ssh root@<SERVER_IP> 'nano /opt/huh/deploy/.env'
 ```
 
-### 3b. On the server, as root, once
+Every key in that file reaches the backend container: the compose loads it with `env_file`, and the
+only values the compose overrides are `NODE_ENV`, `PORT`, `DATABASE_URL`, `PG_SSL`, `TRUST_PROXY`,
+`TRUST_PROXY_HOPS` and `ALLOW_DEV_AUTH`. Two keys are not values you type:
 
-```bash
-adduser --disabled-password --gecos "" huh
-usermod -aG sudo huh
-apt update && apt upgrade -y
-apt install -y curl git nginx postgresql-client certbot python3-certbot-nginx ufw
-curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-apt install -y nodejs
-node -v    # must be 20 or newer; backend/package.json engines
-ufw allow OpenSSH && ufw allow 'Nginx Full' && ufw --force enable
+- `METRICS_TOKEN` is generated on the first run. In production `/metrics` answers 403 to everyone
+  without it, including the alert rules in `deploy/alerts`.
+- `HUH_BACKUP_OFFBOX_CMD` is empty. Until it is set, every nightly dump stays on this machine's disk.
+  The deploy says so at the end and `deploy/backup.sh --list` says so too.
+
+### 3d. What runs, and where
+
+```
+cd /opt/huh && docker compose -f deploy/docker-compose.prod.yml ps
 ```
 
-### 3c. On the server: the code and the environment file
+Four services: `db` (PostgreSQL 16 on the named volume `huh-pgdata`), `migrate` (runs
+`scripts/migrate.mjs` once and exits 0), `backend` (the API on 8080, on the internal network only) and
+`caddy` (80 and 443, the only published ports). The backend does not start unless `migrate` exited 0,
+so a failed migration leaves the previous backend running rather than half a schema.
 
-```bash
-su - huh
-git clone https://github.com/sam0000111110-ctrl/HUH.git
-cd HUH/backend
-npm ci --omit=dev
-sudo mkdir -p /etc/huh
-sudo cp .env.example /etc/huh/backend.env
-sudo chmod 600 /etc/huh/backend.env
-sudo nano /etc/huh/backend.env
+Logs, which the incident runbook assumes:
+
+```
+docker compose -f deploy/docker-compose.prod.yml logs --tail=200 backend caddy
 ```
 
-In that file, at minimum: `NODE_ENV=production`, `PORT=8080`, the six required variables from 1a, a moderation provider or `MODERATION_PROVIDER=heuristic_local`, `DATABASE_URL` pointing at your database, and `PG_SSL=true` when the provider requires TLS. Leave every feature flag `false`.
+### 3e. The database, if you need it directly
 
-### 3d. On the server: the database
+`deploy/backup.sh` is the model for this: it runs `pg_dump` and `psql` inside the database container, so
+the host needs no PostgreSQL client of its own.
 
-```bash
-cd ~/HUH/backend
-set -a; . /etc/huh/backend.env; set +a
-npm run migrate -- --plan
-npm run migrate -- --status
-npm run migrate
+```
+cd /opt/huh && docker compose -f deploy/docker-compose.prod.yml exec -T db psql -U huh -d huh -c '\dt'
 ```
 
-If Postgres is on this same VPS and you have not created the role yet:
-
-```bash
-sudo -u postgres psql -c "CREATE ROLE ayer LOGIN PASSWORD '<DB_PASSWORD>';"
-sudo -u postgres psql -c "CREATE DATABASE ayer_prod OWNER ayer;"
-```
-
-### 3e. On the server: the service
-
-```bash
-sudo tee /etc/systemd/system/huh-backend.service > /dev/null <<'EOF'
-[Unit]
-Description=HUH backend
-After=network.target
-
-[Service]
-Type=simple
-User=huh
-WorkingDirectory=/home/huh/HUH/backend
-EnvironmentFile=/etc/huh/backend.env
-ExecStart=/usr/bin/node src/server.js
-Restart=always
-RestartSec=3
-NoNewPrivileges=true
-PrivateTmp=true
-
-[Install]
-WantedBy=multi-user.target
-EOF
-sudo systemctl daemon-reload
-sudo systemctl enable --now huh-backend
-sudo systemctl status huh-backend --no-pager
-```
-
-### 3f. On the server: TLS
-
-```bash
-sudo tee /etc/nginx/sites-available/huh > /dev/null <<'EOF'
-server {
-    listen 80;
-    server_name <DOMAIN>;
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 75s;
-    }
-}
-EOF
-sudo ln -sf /etc/nginx/sites-available/huh /etc/nginx/sites-enabled/huh
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d <DOMAIN>
-```
-
-Because nginx is in front, set `TRUST_PROXY=true` in `/etc/huh/backend.env` so rate limiting reads the real client IP, then restart:
-
-```bash
-sudo systemctl restart huh-backend
-```
-
-### 3g. On the build machine: the address the app calls
+The database is `huh`, the role is `huh`, and `HUH_DB_PASSWORD` in `deploy/.env` is the password. The
+database is not published on the host, which is why every command here goes through
+`docker compose exec`.
+### 3f. On the build machine: the address the app calls
 
 The app does not take a server address at runtime. `app/build.gradle.kts:59-65` (`dotEnvFile`) reads the repo-root `.env` at configure time and `app/build.gradle.kts:152` writes it into `BuildConfig.CALL_BACKEND_URL`, so the address is fixed by the build:
 
@@ -307,35 +244,35 @@ Run these from anywhere; replace `<DOMAIN>`.
 
 | Command | Healthy answer | What it means when it is not |
 |---|---|---|
-| `curl -s https://<DOMAIN>/ready` | `{"status":"ready"}` | 503 means the ledger or the call store did not hydrate; the journal has the driver error |
+| `curl -s https://<DOMAIN>/ready` | `{"status":"ready"}` | 503 means either the stores did not hydrate or `SELECT 1` through the pool did not answer inside `READY_PROBE_TIMEOUT_MS`; the backend log has the driver error |
 | `curl -s https://<DOMAIN>/health` | `status:"ok"`, `storageMode:"postgres"`, `livekitConfigured:true`, `playBillingConfigured:true`, `appCheckMode:"off"`, every flag `false` | `livekitConfigured:false` is a missing LiveKit variable; `playBillingConfigured:false` is a missing service account |
 | `curl -s https://<DOMAIN>/api/config/flags` | the same flags object, `Cache-Control: private, max-age=0, must-revalidate` | 404 means the proxy is pointing at the wrong port or path |
-| `curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/pricing` | `200` | `502` is nginx up, backend down; `429` is the rate limiter answering |
+| `curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/pricing` | `200` | `502` is Caddy up and the backend container down; `429` is the rate limiter answering |
 | `curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/wallet/spend -X POST` | `401` | `500` means the request reached the handler and failed inside it |
 
-The healthy startup log, from `journalctl -u huh-backend -n 50 --no-pager`:
+The healthy startup log, from `docker compose -f deploy/docker-compose.prod.yml logs --tail=50 backend`:
 
 ```
 [ayer-calls-backend] Ready (ledger=postgres, calls=postgres)
 [ayer-calls-backend] Listening on port 8080
 ```
 
-`ledger=` and `calls=` must both say `postgres`. If either says a file mode, the environment file is not being read by the unit.
+`ledger=` and `calls=` must both say `postgres`. If either says a file mode, `DATABASE_URL` is not reaching the container: `./deploy/check-env.sh deploy/.env deploy` and `docker compose config` both show what the container would get.
 
 Last check, on a phone: sign in, open Live, and post one message in a stream chat. That path crosses auth, App Check, the stream rules and the ledger in one action.
 
 ## 5. When it does not start
 
-- **The process exits at once with "... is required in production"** - one of the six in 1a is empty. The message names it.
+- **The process exits at once with "... is required in production"** - one of the six in 1a is empty. The message names it, and `./deploy/check-env.sh deploy/.env deploy` lists all of them at once.
 - **"Placeholder values from .env.example are still set"** - a key still contains `your_`, `example` or `replace_with`.
 - **"DATABASE_URL still uses the example credentials"** - the URL still has `ayer_password@localhost`.
 - **`ECONNREFUSED` or "password authentication failed"** - Postgres is not listening on that address, the password is wrong, or `PG_SSL` does not match what the provider requires. With a provider CA, set `PG_SSL_CA`.
-- **nginx answers 502** - the unit is not running, or it listens on a different `PORT` than `proxy_pass` targets.
-- **`/health` is 200 but `/ready` is 503** - the process is up and the datastore is not; the journal has the error above the readiness failure.
+- **Caddy answers 502** - the backend container is not running, or it is not listening on the port `reverse_proxy` targets (`backend:8080`). `docker compose ps` shows whether `backend` is up, restarting, or exited.
+- **`/health` is 200 but `/ready` is 503** - the process is up and the database is not answering: `/ready` runs `SELECT 1` through the pool and `/health` does not. The backend log has the driver error above the readiness failure.
 - **Every image sample comes back CLEAN** - no moderation key and `MODERATION_PROVIDER` is not `heuristic_local` (`backend/src/hardening.js:149-150`).
 - **The app gets `APP_CHECK_REQUIRED` while curl works** - `APP_CHECK_MODE=enforce` and the installed build carries no App Check token. Leave it `off` until the Play build carries one.
 - **"INSTANCE_COUNT > 1 is not supported"** - one process only. Scale the VPS, not the process count.
-- **A money route answers 500 on a fresh database** - the migrations were not applied. `npm run migrate -- --status` says what is pending.
+- **A money route answers 500 on a fresh database** - the migrations were not applied, which on this deployment means the `migrate` service failed: `docker compose -f deploy/docker-compose.prod.yml logs migrate` names the file, and `npm run migrate -- --status` from `backend/` says what is pending.
 
 ### A deleted account's content is still there: `contentPurgeNeedsHuman` on `/health`
 
@@ -351,7 +288,7 @@ A queued content purge that fails eight times is parked as `NEEDS_HUMAN` and not
 
 The alert repeats when the count changes and otherwise once an hour. The figure is read once per purge pass (`CONTENT_PURGE_INTERVAL_MS`, ten minutes by default), so it can be one pass old. `ageReadRows` is how many rows the age was read from: with more than 50 parked, the count is all of them and the age is the oldest of the 50 read.
 
-Find it with `curl -s https://<DOMAIN>/health | grep -o contentPurgeNeedsHuman` or `journalctl -u huh-backend --no-pager | grep 'ALERT content purge'`. Recovery is by hand: a super admin reads the rows at `GET /api/admin/content-purge/needs-human`, fixes what the row's `lastError` names (a storage object, a report that is still open), then puts the row back with `POST /api/admin/content-purge/needs-human/{id}/requeue`. A second requeue of the same row answers 409 `PURGE_ROW_CHANGED`. Nothing requeues a parked row on its own.
+Find it with `curl -s https://<DOMAIN>/health | grep -o contentPurgeNeedsHuman` or `docker compose -f deploy/docker-compose.prod.yml logs backend | grep 'ALERT content purge'`. Recovery is by hand: a super admin reads the rows at `GET /api/admin/content-purge/needs-human`, fixes what the row's `lastError` names (a storage object, a report that is still open), then puts the row back with `POST /api/admin/content-purge/needs-human/{id}/requeue`. A second requeue of the same row answers 409 `PURGE_ROW_CHANGED`. Nothing requeues a parked row on its own.
 
 ## 6. Before you push a branch
 
