@@ -1214,7 +1214,7 @@ export class PostgresLedgerStore {
 
   async getMyBadgeStatus(uid) {
     return this._withTx(async (c) => {
-      await this._ensureUserTx(c, { uid });
+      if (this._readNoLockEnabled()) await this._readUserTx(c, { uid }); else await this._ensureUserTx(c, { uid }); // a GET must not take a write lock: see _readUserTx
       return this._badgeStatusForTx(c, uid);
     });
   }
@@ -2318,7 +2318,7 @@ export class PostgresLedgerStore {
 
   async getWalletSummary(uid, limit = 50) {
     return this._withTx(async (c) => {
-      const { user, wallet } = await this._ensureUserTx(c, { uid });
+      const { user, wallet } = await (this._readNoLockEnabled() ? this._readUserTx(c, { uid }) : this._ensureUserTx(c, { uid })); // a GET must not take a write lock: see _readUserTx
       const txRes = await c.query(
         `SELECT * FROM ledger_entries WHERE uid = $1 ORDER BY created_at DESC, id DESC LIMIT $2`,
         [uid, Math.max(1, Math.min(200, Number(limit) || 50))]
@@ -7086,6 +7086,44 @@ export class PostgresLedgerStore {
     const cache = client.__requiredUsers || (client.__requiredUsers = new Map());
     for (const [uid, entry] of byUid) cache.set(uid, entry);
     return byUid;
+  }
+  /**
+   * Whether a read route may skip the ensure entirely.
+   *
+   * `MONEY_READ_NO_LOCK`, off by default. `_ensureUserTx` is an upsert that also takes `SELECT ... FOR
+   * UPDATE` on the user row and the wallet row, and read routes were calling it: a GET /api/wallet/summary
+   * queued behind a gift charge holding the same account's row and gave up after `PG_LOCK_TIMEOUT_MS` with
+   * `55P03`, which the user saw as a 500. A read that only needs the numbers must not take a write lock.
+   */
+  _readNoLockEnabled() {
+    const flag = String(this.env?.MONEY_READ_NO_LOCK ?? '').trim().toLowerCase();
+    return flag === 'true' || flag === '1';
+  }
+
+  /**
+   * The user and wallet rows, read without locking and without creating anything.
+   *
+   * What it does not do is the point: no INSERT, and no `FOR UPDATE`. A read route that finds no account
+   * gets `ACCOUNT_NOT_FOUND` (409) rather than minting one; the account gate creates a row on a user's
+   * first authenticated request, before any handler runs.
+   *
+   * What it changes: a read taken while a charge is in flight can see the balance from before that charge
+   * commits, where the locking read would have waited for it. That is the documented behaviour of this
+   * flag rather than a surprise: a wallet summary is a snapshot, and a client that wants the number after
+   * a charge should read it after the charge answers.
+   */
+  async _readUserTx(client, { uid }) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    const userRes = await client.query(`SELECT * FROM users WHERE uid = $1`, [safeUid]);
+    if (userRes.rowCount === 0) {
+      throw new CallEngineError('ACCOUNT_NOT_FOUND', 'لا يوجد حساب لهذا المستخدم، والقراءة لا تنشئ حساباً.', 409);
+    }
+    const walletRes = await client.query(`SELECT * FROM wallet_accounts WHERE uid = $1`, [safeUid]);
+    if (walletRes.rowCount === 0) {
+      throw new CallEngineError('WALLET_NOT_FOUND', 'لا توجد محفظة لهذا الحساب، والقراءة لا تنشئ محفظة.', 409);
+    }
+    return { user: this._mapUser(userRes.rows[0]), wallet: this._mapWallet(walletRes.rows[0]) };
   }
 }
 
