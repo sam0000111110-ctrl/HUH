@@ -591,7 +591,10 @@ export function createCallServer({
   // How long /ready waits for the database before it calls the stack not ready. Short on purpose:
   // the probe is polled by the image healthcheck and by scripts/deploy.sh, and a socket that never
   // answers has to become a 503 rather than a probe that never returns.
-  const configuredReadyProbeMs = Number(env.READY_PROBE_TIMEOUT_MS);
+  // An empty entry is an unset entry, not a zero: Number('') is 0, which would clamp to the 500 ms
+  // floor and quietly make the probe stricter than the default it was supposed to fall back to.
+  const rawReadyProbeMs = String(env.READY_PROBE_TIMEOUT_MS ?? '').trim();
+  const configuredReadyProbeMs = rawReadyProbeMs === '' ? Number.NaN : Number(rawReadyProbeMs);
   const readyProbeTimeoutMs = Number.isFinite(configuredReadyProbeMs)
     ? Math.min(10_000, Math.max(500, Math.trunc(configuredReadyProbeMs)))
     : 3_000;

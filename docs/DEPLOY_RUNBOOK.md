@@ -16,7 +16,7 @@ Placeholders used below: `<DOMAIN>`, `<SERVER_IP>`, `<DB_PASSWORD>`, `<ADMIN_UID
 
 ## 1. What the server reads from the environment
 
-The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (`backend/src/hardening.js:125-165`), called at startup with `process.env` (`backend/src/server.js:1931`) and aborting the process when anything in the first group is missing (`:1887-1891`). The full commented list with defaults is `backend/.env.example`; the groups here say what the code does with each one.
+The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (`backend/src/hardening.js:125-165`), called at startup with `process.env` (`backend/src/server.js:1934`) and aborting the process when anything in the first group is missing (`:1935-1939`). The full commented list with defaults is `backend/.env.example`; the groups here say what the code does with each one.
 
 ### 1a. Required in production (`backend/src/hardening.js:125`)
 

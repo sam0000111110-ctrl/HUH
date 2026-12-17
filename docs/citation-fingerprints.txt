@@ -8,6 +8,11 @@ docs/account-deletion.md|02072b8b59487490|AyerRepositoryAuthSession.kt:747|1e08b
 docs/account-deletion.md|02072b8b59487490|AyerRepositoryAuthSession.kt:751|4836b0febd0c3763|val res = runCatching { api.deleteAccount(bearer) }.getOrNull()
 docs/account-deletion.md|02072b8b59487490|AyerRepositoryAuthSession.kt:760|a19cd16795654083|val currentUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
 docs/account-deletion.md|02072b8b59487490|AyerRepositoryAuthSession.kt:800|8d13ac23d3efffda|clearLocalSessionData()
+docs/account-deletion.md|05b46f3c80d456c4|backend/src/contentPurge.js:136-145|31e4a98d2fe1e1af|// A row that keeps failing would otherwise retry for ever. At this many attempts it stops
+docs/account-deletion.md|05b46f3c80d456c4|backend/src/contentPurge.js:243-248|77908aee51e9b55d|if (summary.needsHuman > 0) {
+docs/account-deletion.md|05b46f3c80d456c4|backend/src/contentPurge.js:277|24d7e02b9c1cdb33|async function markNeedsHuman({ adminBridge, path, attempts, lastError = '' }) {
+docs/account-deletion.md|05b46f3c80d456c4|backend/src/server.js:2066|6e8700b3f7ec269d|const purgeIntervalMs = Math.max(60_000, Number(env.CONTENT_PURGE_INTERVAL_MS || 10 * 60 * 1000));
+docs/account-deletion.md|05b46f3c80d456c4|backend/src/server.js:2069|9c7f12dc731701e0|const summary = await runContentPurgeNow({ limit: 50 });
 docs/account-deletion.md|090d56c5eb7436f1|backend/src/routes/account.js:33|0f3029dd5f286d57|accountGate.invalidate(user.uid);
 docs/account-deletion.md|231438a491c607b7|backend/src/routes/account.js:19|ce00fffc7df04d7c|if (method === 'DELETE' && pathname === '/api/account') {
 docs/account-deletion.md|294444bdf576b587|AyerRepositoryAuthSession.kt:744-748|f72f5a1f48ee5c53|internal suspend fun AyerRepository.deleteAccountPermanentlyImpl(): Result<Unit> {
@@ -28,11 +33,6 @@ docs/account-deletion.md|6fa6e91bbc47fdd8|backend/src/routes/account.js:59|0e10b
 docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AccountDeletionAuth.kt:39-42|b9b636bc84a42b98|fun refusalOf(error: Throwable?): Refusal = when {
 docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AyerRepositoryAuthSession.kt:749|83192a424e149d25|return Result.failure(AyerError(R.string.err_account_delete_reauth))
 docs/account-deletion.md|7115a7dcc6875404|AyerViewModel.kt:2302-2306|82457de7615239b9|if (fresh.isFailure) {
-docs/account-deletion.md|745359bbba865ef3|backend/src/contentPurge.js:136-145|31e4a98d2fe1e1af|// A row that keeps failing would otherwise retry for ever. At this many attempts it stops
-docs/account-deletion.md|745359bbba865ef3|backend/src/contentPurge.js:243-248|77908aee51e9b55d|if (summary.needsHuman > 0) {
-docs/account-deletion.md|745359bbba865ef3|backend/src/contentPurge.js:277|24d7e02b9c1cdb33|async function markNeedsHuman({ adminBridge, path, attempts, lastError = '' }) {
-docs/account-deletion.md|745359bbba865ef3|backend/src/server.js:2018|6e8700b3f7ec269d|const purgeIntervalMs = Math.max(60_000, Number(env.CONTENT_PURGE_INTERVAL_MS || 10 * 60 * 1000));
-docs/account-deletion.md|745359bbba865ef3|backend/src/server.js:2021|9c7f12dc731701e0|const summary = await runContentPurgeNow({ limit: 50 });
 docs/account-deletion.md|79ad117dd2efe6a8|ledgerStore.js:5627|5befc9f23cb1abc9|async deleteUserAccount({ uid }) {
 docs/account-deletion.md|79ad117dd2efe6a8|postgresLedgerStore.js:5842|d9f7aacf5691c12e|async deleteUserAccount({ uid }) {
 docs/account-deletion.md|7fed6266b8df47c7|UserProfileScreen.kt:848-849|26f096f16aec29e2|onDeleteAccount = {
@@ -82,9 +82,9 @@ docs/CACHE_AND_MONEY.md|9cb987209575497b|backend/src/callTelemetry.js:182|c1a0e7
 docs/CACHE_AND_MONEY.md|9cb987209575497b|callStateMachine.js:74-75|5803f5b1cd65f3b3|this.lastHeartbeatMs = new Map();
 docs/CACHE_AND_MONEY.md|9cb987209575497b|realtimeEngine.js:103-106|43eba04aeb1d0f73|this.matchQueue = new Map(); // uid -> queue entry
 docs/CACHE_AND_MONEY.md|c0fdfe1403294251|backend/src/accountGate.js:75-81|d6f6a8c357b72f7e|invalidate(uid) {
-docs/CACHE_AND_MONEY.md|c0fdfe1403294251|backend/src/server.js:612|db64433c443b365d|const accountGate = createAccountGate({
-docs/CACHE_AND_MONEY.md|c0fdfe1403294251|server.js:614|2097147d1349154b|ttlMs: Number(env.GATE_CACHE_TTL_MS ?? 10_000),
-docs/CACHE_AND_MONEY.md|c1d6cf32025ac656|server.js:1146|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
+docs/CACHE_AND_MONEY.md|c0fdfe1403294251|backend/src/server.js:657|db64433c443b365d|const accountGate = createAccountGate({
+docs/CACHE_AND_MONEY.md|c0fdfe1403294251|server.js:659|2097147d1349154b|ttlMs: Number(env.GATE_CACHE_TTL_MS ?? 10_000),
+docs/CACHE_AND_MONEY.md|c1d6cf32025ac656|server.js:1194|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
 docs/CACHE_AND_MONEY.md|c53ec303dcd8ff45|backend/src/hardening.js:107|493c77d7ed8becc6|export function createStrictMoneyRateLimiters(env = process.env) {
 docs/CACHE_AND_MONEY.md|c53ec303dcd8ff45|backend/src/hardening.js:48|d4b29803dea24cc3|this.hits = new Map();
 docs/CACHE_AND_MONEY.md|f831ab3a392c325b|backend/src/server.js:220|fe45e4d37448a94c|const MONEY_ROUTES = new Set([
@@ -111,12 +111,12 @@ docs/call-reliability/FLAG_AUDIT.md|c99128f1f7d4dee7|CallTelemetry.kt:38|dc1415c
 docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|AyerFirebaseMessagingService.kt:84|d24c43de2118f21d|com.example.calls.CallPrewarm.warm(callId)
 docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|AyerViewModel.kt:2688|6d4b0e411d1ed674|val prewarmedToken = com.example.calls.CallPrewarm.cachedTokenFor(callId)
 docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|backend/src/callPrewarm.js:25|077e7bcd1059a34a|return Boolean(this.config?.flags?.startupSpeed);
-docs/call-reliability/FLAG_AUDIT.md|e3360537c0daddab|backend/src/server.js:721|868d62370b61ee4b|enabled: callReliabilityConfig.flags.admissionControl,
-docs/call-reliability/FLAG_AUDIT.md|ecfcf04a557b1c34|backend/src/server.js:766|386a56f370641662|maxAttempts: callReliabilityConfig.flags.incomingCallUi ? callReliabilityConfig.incoming.pushRetryCo
+docs/call-reliability/FLAG_AUDIT.md|e3360537c0daddab|backend/src/server.js:766|868d62370b61ee4b|enabled: callReliabilityConfig.flags.admissionControl,
+docs/call-reliability/FLAG_AUDIT.md|ecfcf04a557b1c34|backend/src/server.js:811|386a56f370641662|maxAttempts: callReliabilityConfig.flags.incomingCallUi ? callReliabilityConfig.incoming.pushRetryCo
 docs/call-reliability/FLAG_AUDIT.md|ecfcf04a557b1c34|CallReliabilityRuntime.kt:39|3a19f76fb800e047|val on = config.flags.incomingCallUi
 docs/CAPACITY_LIMITS.md|4e9419656376d577|backend/src/callEngine.js:335|352af07579fefcbe|setAdmission({ enabled = false, maxConcurrentCalls = 0 } = {}) {
 docs/CAPACITY_LIMITS.md|4e9419656376d577|backend/src/callEngine.js:843|35ea734f390ab976|if (this.admission.enabled && this.admission.maxConcurrentCalls > 0 &&
-docs/CAPACITY_LIMITS.md|4e9419656376d577|backend/src/server.js:727|cbe91fc34eb98497|const envMaxCalls = Number(env.MAX_CONCURRENT_CALLS || 0);
+docs/CAPACITY_LIMITS.md|4e9419656376d577|backend/src/server.js:772|cbe91fc34eb98497|const envMaxCalls = Number(env.MAX_CONCURRENT_CALLS || 0);
 docs/COIN_TRANSFER.md|171d6d17fe9073e7|backend/src/ledgerStore.js:1622-1623|45a2e14699e31afe|*/
 docs/COIN_TRANSFER.md|4a5e0469af6519ae|backend/src/routes/adminRoutes.js:158|e2a4ccffb085b364|const coinTransferSwitchMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/coin-transfer$/);
 docs/COIN_TRANSFER.md|7040e7cf903bf48e|backend/src/ledgerStore.js:1593|08a5434f2114fbea|throw new CallEngineError('COIN_TRANSFER_REASON_REQUIRED', 'تشغيل تحويل العملات يحتاج سبباً مسجلاً',
@@ -155,8 +155,8 @@ docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledgerStore.js:3804|e93b0ee2
 docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledgerStore.js:3986-3991|694e4246e59ba0f5|async cancelPayoutRequest({ uid, requestId }) {
 docs/DEPLOY_RUNBOOK.md|70ea20760e0643d3|ledgerStore.js:3815|8259e90b6af04d0e|throw new CallEngineError('SELF_APPROVAL_FORBIDDEN', 'لا يمكن للمستخدم مراجعة أو اعتماد طلب السحب ال
 docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/hardening.js:125-165|168065f7892911b4|export function validateProductionEnv(env = process.env) {
-docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1886|b0a16b38bfcd5fa4|const envProblems = validateProductionEnv(process.env);
-docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1887-1891|0d3d83db50caadc7|if (envProblems.length > 0) {
+docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1934|b0a16b38bfcd5fa4|const envProblems = validateProductionEnv(process.env);
+docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1935-1939|0d3d83db50caadc7|if (envProblems.length > 0) {
 docs/DEPLOY_RUNBOOK.md|93c295d4b5b17411|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
 docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/data/repository/AyerRepositoryAuthSession.kt:594|33556164134b653d|internal suspend fun AyerRepository.notifyServerSignOutImpl(): Result<Unit> {
 docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/ui/AyerViewModel.kt:3521|21fa5f7c51503e99|repository.notifyServerSignOut().getOrThrow()
@@ -170,17 +170,17 @@ docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/routes/wallet.js:545|ede1281
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/DEPLOY_RUNBOOK.md|c186a9c0eba29bcd|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
 docs/DEPLOY_RUNBOOK.md|f60238622dd56ee6|backend/src/hardening.js:158-163|8fb0fe03f9d63b3d|// Everything that must not be duplicated lives in process memory: rate limits, the
-docs/DESIGN_SCALE_OUT.md|01cddbf3fb36c7e6|backend/src/server.js:1550|1ed14af926c066b3|idempotencyKey: `call_${charge.callId}_m${charge.minuteIndex}`,
-docs/DESIGN_SCALE_OUT.md|1fcb36db83d180e9|backend/src/server.js:1538|a08bb4e0bef3e8a7|const charges = callEngine.tickBilling({ callId, minOverdueMs });
+docs/DESIGN_SCALE_OUT.md|01cddbf3fb36c7e6|backend/src/server.js:1598|1ed14af926c066b3|idempotencyKey: `call_${charge.callId}_m${charge.minuteIndex}`,
+docs/DESIGN_SCALE_OUT.md|1fcb36db83d180e9|backend/src/server.js:1586|a08bb4e0bef3e8a7|const charges = callEngine.tickBilling({ callId, minOverdueMs });
 docs/DESIGN_SCALE_OUT.md|395aa839059f4d27|realtimeEngine.js:103-105|9421aaec68a1a771|this.matchQueue = new Map(); // uid -> queue entry
 docs/DESIGN_SCALE_OUT.md|48a90c4c72376953|realtimeEngine.js:106|71de4aad94468ff5|this.streams = new Map(); // streamId -> stream object
-docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|backend/src/server.js:802-825|dfdf00dfb49a8561|const rateLimiter = createRateLimiter(env);
+docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|backend/src/server.js:847-870|dfdf00dfb49a8561|const rateLimiter = createRateLimiter(env);
 docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|hardening.js:47-78|f473273f61d76446|this.now = now;
-docs/DESIGN_SCALE_OUT.md|55a9e40d44a06400|backend/src/server.js:1910|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
+docs/DESIGN_SCALE_OUT.md|55a9e40d44a06400|backend/src/server.js:1958|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
 docs/DESIGN_SCALE_OUT.md|722ec82a53e25167|callEngine.js:183|3c03694e6258bf4d|this.reconnectWindows = {
-docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|backend/src/server.js:1878|e298ed27387c8719|if (String(process.env.REDIS_URL || '').trim()) {
+docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|backend/src/server.js:1926|e298ed27387c8719|if (String(process.env.REDIS_URL || '').trim()) {
 docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|pushService.js:88-89|196efde6fc565d63|this.env = env;
-docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:1879|33755dd26fb18785|console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits,
+docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:1927|33755dd26fb18785|console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits,
 docs/KNOWN-ISSUES.md|c8acf515036d2e3c|firestore.rules:681-695|d0fb25e789ee5ca5|(!('senderVip' in request.resource.data) || (
 docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|backend/src/server.js:193|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/calls.js:276|4464508a6e503b02|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
@@ -386,8 +386,8 @@ docs/legal/evidence-notes.md|e02a6a7f1f387f7e|app/src/main/res/values-en/strings
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/ledger/postgresLedgerStore.js:4951|72cf105640fa2626|async listMySubAgentInvites({ uid }) {
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/pushService.js:419|ff5b42a44223f05a|async notifyAgencyInvite({ inviteId, recipientUid, inviterName = '', commissionPercent = null } = {}
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/routes/agency.js:77|e89a28af2a7498da|return sendJson(res, 201, { ...created, delivery: inviteDeliveryOutcome(delivery) });
-docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:837|3d069f426a10d856|const deliverAgencyInvite = async ({ ledger, invite, inviterName = '' } = {}) => {
-docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:870|bd3af02d2aca508e|const inviteDeliveryOutcome = (result) => (result?.sent === true
+docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:882|3d069f426a10d856|const deliverAgencyInvite = async ({ ledger, invite, inviterName = '' } = {}) => {
+docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:915|bd3af02d2aca508e|const inviteDeliveryOutcome = (result) => (result?.sent === true
 docs/legal/evidence-notes.md|e166c407e3ee618d|backend/migrations/008_gift_catalog_and_ranks.sql:26|023080fac5ed3f81|CREATE TABLE IF NOT EXISTS gift_events (
 docs/legal/evidence-notes.md|e166c407e3ee618d|firestore.rules:645-701|3d1af06959ce98a8|match /streams/{streamId} {
 docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/routes/transfers.js:16|26c5c84290934b8b|assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'سحب الأرباح');
@@ -444,8 +444,8 @@ docs/PLAY_CONSOLE_FACTS.md|a8d57aaeb7f06215|app/build.gradle.kts:148|a9b14e58e46
 docs/PLAY_CONSOLE_FACTS.md|c66d2c9da64aae26|backend/src/server.js:176-189|b7f5715424d8bce2|return {
 docs/PLAY_CONSOLE_FACTS.md|f2f6185f04084218|app/build.gradle.kts:143|622e744d7f722eca|compileSdk { version = release(36) { minorApiLevel = 1 } }
 docs/play-internal-track.md|54e2c7b602cbe880|app/build.gradle.kts:146|ac4e3b42815b1e77|applicationId = "com.aistudio.ayer.live"
-docs/play-internal-track.md|bd3078312c2b6ce0|backend/src/playReconciliation.js:41|4b10a6417f5dd382|const pkg = packageName || env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live';
-docs/play-internal-track.md|bd3078312c2b6ce0|backend/src/server.js:927|a98a1ef0ff0fc5b1|const requestId = crypto.randomUUID();
+docs/play-internal-track.md|7a7cb6ee6e20d346|backend/src/playBillingVerifier.js:135|662b5611b55c029c|const expectedPkgName = env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live';
+docs/play-internal-track.md|7a7cb6ee6e20d346|backend/src/playReconciliation.js:41|4b10a6417f5dd382|const pkg = packageName || env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live';
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|app/src/main/java/com/example/ui/AyerViewModel.kt:3904|2b33b60148f27b21|repository.verifyPaidChatUpload(
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|app/src/main/java/com/example/ui/AyerViewModel.kt:3987|566b0851a658f157|mediaStoragePath = tierPaths.last(),
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/chatMediaClearance.js:263|923866012daddc28|return { cleared: false, code: 'CHAT_MEDIA_VIDEO_NOT_SCORED', status: 409, ...base, reason: 'VIDEO_N
@@ -475,7 +475,7 @@ docs/RELEASE_DEVICE_CHECKS.md|61288ec1eaac3114|CallForegroundService.kt:221-225|
 docs/RELEASE_GAP_ANALYSIS.md|96ea55a7d9fcd8b1|backend/src/routes/transfers.js:55|73cc8e3d1d2ce983|return sendJson(res, created.duplicate ? 200 : 201, created);
 docs/RESTART_STATE.md|0e19a820f58214ef|realtimeEngine.js:106|71de4aad94468ff5|this.streams = new Map(); // streamId -> stream object
 docs/RESTART_STATE.md|c0e8d64b1041dd6e|realtimeEngine.js:103|9de0ed4b4587f150|this.matchQueue = new Map(); // uid -> queue entry
-docs/RESTART_STATE.md|cd44f2ba47b22c55|backend/src/server.js:621|29135c080fa98da8|const getCallStoreAndHydrate = async () => {
+docs/RESTART_STATE.md|cd44f2ba47b22c55|backend/src/server.js:666|29135c080fa98da8|const getCallStoreAndHydrate = async () => {
 docs/RESTART_STATE.md|d3020b17f58e3d88|realtimeEngine.js:104-105|9bb91e6714257e33|this.activeMatches = new Map(); // matchId -> match object
 probe-client-table.md|031cf374306e5433|FirestoreChatService.kt:538-553|0e2603a3ed3b6c50|val reportData = hashMapOf<String, Any>(
 probe-client-table.md|24de9018d77cb5bf|FirestoreChatService.kt:83-104|9c65b586425fe49f|val createPayload = hashMapOf<String, Any>(

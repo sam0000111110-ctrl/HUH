@@ -124,6 +124,22 @@ test('/ready answers 503 when the database accepts the connection and never answ
   }
 });
 
+// A blank entry in a template must fall back to the default, not clamp to the floor: Number('') is 0,
+// which is finite and would have made the probe 500 ms for anyone who left the line empty.
+test('an empty READY_PROBE_TIMEOUT_MS falls back to the default instead of the 500 ms floor', async () => {
+  const pool = { query: () => new Promise(() => {}) };
+  const { baseUrl, close } = await startServer({ pool, env: { READY_PROBE_TIMEOUT_MS: '' } });
+  try {
+    const startedAt = Date.now();
+    const ready = await getReady(baseUrl);
+    const elapsed = Date.now() - startedAt;
+    assert.equal(ready.status, 503);
+    assert.ok(elapsed >= 1_500, `the probe gave up after ${elapsed}ms, so the blank entry clamped to the floor instead of the 3s default`);
+  } finally {
+    await close();
+  }
+});
+
 test('/ready still answers 200 in the in-memory deployment, which has no database to ask', async () => {
   const { baseUrl, close } = await startServer({ pool: null });
   try {

@@ -162,6 +162,21 @@ test('deploy/check-env.sh requires every variable validateProductionEnv refuses 
   assert.ok(script.includes('heuristic_local'), 'deploy/check-env.sh does not know the keyword-only opt-out');
 });
 
+// The other direction of the agreement. The test above catches a value the app needs and the script
+// forgets; this catches a value the compose refuses to start without and the script forgets, which is
+// how the first deploy used to end: one interpolation error, one variable at a time.
+test('every value the compose refuses to start without is one the preflight asks for', () => {
+  const markers = [...read(composePath).matchAll(/^\s+[A-Za-z_]+: "?\$\{([A-Z][A-Z0-9_]*):\?/gm)].map((match) => match[1]);
+  assert.ok(markers.length >= 7, `expected the compose to mark its required values, found: ${markers.join(', ') || 'none'}`);
+  const script = read(checkEnvPath);
+  for (const key of markers) {
+    assert.ok(
+      script.includes(key),
+      `deploy/docker-compose.prod.yml requires ${key} but deploy/check-env.sh does not check it, so the deploy stops at a compose interpolation error instead of listing every missing value`
+    );
+  }
+});
+
 test('the deploy script checks the environment before it builds, and installs the schedules', () => {
   const script = read(deployScriptPath);
   const checkAt = script.indexOf('check-env.sh');
