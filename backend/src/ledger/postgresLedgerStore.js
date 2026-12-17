@@ -130,7 +130,12 @@ export class PostgresLedgerStore {
            WHEN EXCLUDED.phone_number = '' THEN users.phone_verified
            WHEN EXCLUDED.phone_number <> users.phone_number THEN EXCLUDED.phone_verified
            ELSE (users.phone_verified OR EXCLUDED.phone_verified) END,
-         updated_at = NOW()`,
+         updated_at = NOW()${this._moneyReadOnlyEnsure() ? `
+       WHERE users.display_name IS DISTINCT FROM EXCLUDED.display_name
+          OR users.email IS DISTINCT FROM EXCLUDED.email
+          OR users.email_verified IS DISTINCT FROM EXCLUDED.email_verified
+          OR users.phone_number IS DISTINCT FROM EXCLUDED.phone_number
+          OR users.phone_verified IS DISTINCT FROM EXCLUDED.phone_verified` : ''}`,
       [
         safeUid,
         providedName || 'مستخدم HUH',
@@ -151,6 +156,51 @@ export class PostgresLedgerStore {
     const userRes = await client.query(`SELECT * FROM users WHERE uid = $1 FOR UPDATE`, [safeUid]);
     const walletRes = await client.query(`SELECT * FROM wallet_accounts WHERE uid = $1 FOR UPDATE`, [safeUid]);
     return { user: this._mapUser(userRes.rows[0]), wallet: this._mapWallet(walletRes.rows[0]) };
+  }
+
+  /**
+   * Whether a charge may only read the rows it touches, or may still create them.
+   *
+   * `MONEY_ACCOUNT_READONLY`, off by default. A money route never creates accounts, and any account a
+   * charge touches must already exist: minting a user row while holding money locks was the bug, not a
+   * feature. The account gate (`accountGate.js`) is what creates a row, once, on a user's first request,
+   * and it runs before the money transaction begins; inside the transaction there is nothing left to
+   * create.
+   */
+  _moneyReadOnlyEnsure() {
+    const flag = String(this.env?.MONEY_ACCOUNT_READONLY ?? '').trim().toLowerCase();
+    return flag === 'true' || flag === '1';
+  }
+
+  /**
+   * The rows a charge needs, read and locked, with nothing written.
+   *
+   * The same two locks in the same order as `_ensureUserTx`, so a transaction that uses this cannot
+   * deadlock against one that uses the old path: only the two INSERTs are gone. The result is memoised
+   * on the client, which is one connection inside one transaction, so ensuring the same uid twice in a
+   * transaction costs one read.
+   */
+  async _requireUserTx(client, { uid }) {
+    const safeUid = String(uid || '').trim();
+    if (!safeUid) throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
+    const cache = client.__requiredUsers || (client.__requiredUsers = new Map());
+    if (cache.has(safeUid)) return cache.get(safeUid);
+    const userRes = await client.query(`SELECT * FROM users WHERE uid = $1 FOR UPDATE`, [safeUid]);
+    if (userRes.rowCount === 0) {
+      throw new CallEngineError('ACCOUNT_NOT_FOUND', 'لا يوجد حساب لهذا المستخدم، والعملية المالية لا تنشئ حساباً.', 409);
+    }
+    const walletRes = await client.query(`SELECT * FROM wallet_accounts WHERE uid = $1 FOR UPDATE`, [safeUid]);
+    if (walletRes.rowCount === 0) {
+      throw new CallEngineError('WALLET_NOT_FOUND', 'لا توجد محفظة لهذا الحساب، والعملية المالية لا تنشئ محفظة.', 409);
+    }
+    const out = { user: this._mapUser(userRes.rows[0]), wallet: this._mapWallet(walletRes.rows[0]) };
+    cache.set(safeUid, out);
+    return out;
+  }
+
+  /** The ensure a money transaction uses: a read when the flag is on, the old upsert when it is off. */
+  _moneyEnsure(c, args) {
+    return this._moneyReadOnlyEnsure() ? this._requireUserTx(c, args) : this._ensureUserTx(c, args);
   }
 
   async _getEconomyConfigTx(client) {
@@ -190,7 +240,8 @@ export class PostgresLedgerStore {
   async _creditPlatformRevenueTx(client, { amount, idempotencyKey, referenceId = null, description, metadata = {}, allowNegative = false }) {
     // See _creditPlatformRevenueSync: a reversal has to move the number the other way.
     if (amount === 0 || (amount < 0 && !allowNegative)) return null;
-    const { wallet: platWallet } = await this._ensureUserTx(client, { uid: PLATFORM_TREASURY_UID });
+    // The treasury is a single row every charge touches, so it is the last row to rewrite per gift.
+    const { wallet: platWallet } = await this._moneyEnsure(client, { uid: PLATFORM_TREASURY_UID });
     const nextBalance = Number(platWallet.platformRevenueCoins || 0) + Number(amount);
     // The ledger row is the record of the move, so the balance moves only when a row was actually
     // inserted. Moving first meant a repeated key credited the treasury again while the ledger
@@ -2736,11 +2787,11 @@ export class PostgresLedgerStore {
       await this._lockIdempotencyKeyTx(c, key);
       const existing = await c.query(`SELECT * FROM ledger_entries WHERE idempotency_key = $1`, [key]);
       if (existing.rowCount > 0) {
-        const { wallet } = await this._ensureUserTx(c, { uid });
+        const { wallet } = await this._moneyEnsure(c, { uid });
         return { wallet, duplicate: true };
       }
 
-      const { user, wallet } = await this._ensureUserTx(c, { uid });
+      const { user, wallet } = await this._moneyEnsure(c, { uid });
       assertAdultVerified(user);
       if ((wallet.debtCoins || 0) > 0) {
         throw new CallEngineError('ACCOUNT_HAS_DEBT', 'لا يمكن استخدام النقاط لوجود مديونية مستردات على الحساب. يرجى سداد المديونية أولاً.', 403, {
@@ -3214,7 +3265,7 @@ export class PostgresLedgerStore {
         throw new CallEngineError('INVALID_RECIPIENT', 'لا يمكن إرسال الهدية لهذا المستلم', 400);
       }
 
-      const sender = await this._ensureUserTx(c, { uid: senderUid });
+      const sender = await this._moneyEnsure(c, { uid: senderUid });
       assertAdultVerified(sender.user);
       if ((sender.wallet.debtCoins || 0) > 0) {
         throw new CallEngineError('ACCOUNT_HAS_DEBT', 'لا يمكن إرسال الهدايا لوجود مديونية مستردات على الحساب.', 403, {
@@ -3235,7 +3286,7 @@ export class PostgresLedgerStore {
       await this._lockIdempotencyKeyTx(c, key);
       const existing = await c.query(`SELECT * FROM ledger_entries WHERE idempotency_key = $1`, [key]);
       if (existing.rowCount > 0) {
-        const { wallet } = await this._ensureUserTx(c, { uid: senderUid });
+        const { wallet } = await this._moneyEnsure(c, { uid: senderUid });
         return { senderWallet: wallet, duplicate: true, coinsCost: cost, listCoinsCost: listCost, giftDiscountPercent };
       }
 
@@ -3254,7 +3305,7 @@ export class PostgresLedgerStore {
           throw new CallEngineError('RECIPIENT_NOT_FOUND', 'المستلم غير موجود', 404);
         }
       }
-      const recipient = await this._ensureUserTx(c, { uid: recipientUid });
+      const recipient = await this._moneyEnsure(c, { uid: recipientUid });
       const blockRes = await c.query(
         `SELECT 1 FROM user_blocks
           WHERE (blocker_uid = $1 AND blocked_uid = $2) OR (blocker_uid = $2 AND blocked_uid = $1)
@@ -3275,7 +3326,7 @@ export class PostgresLedgerStore {
       const parentGone = parentUid
         ? (await c.query(`SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NOT NULL`, [parentUid])).rowCount > 0
         : false;
-      const agent = parentUid && !parentGone ? await this._ensureUserTx(c, { uid: parentUid }) : null;
+      const agent = parentUid && !parentGone ? await this._moneyEnsure(c, { uid: parentUid }) : null;
 
       // The rate that pays is read live from the primary above this host's agent, not from the copy
       // taken at attribution. Same walk as the memory store, one query per hop.
@@ -3287,7 +3338,7 @@ export class PostgresLedgerStore {
       const primaryGone = primaryUid
         ? (await c.query(`SELECT 1 FROM users WHERE uid = $1 AND deleted_at IS NOT NULL`, [primaryUid])).rowCount > 0
         : false;
-      const primary = primaryUid && !primaryGone ? await this._ensureUserTx(c, { uid: primaryUid }) : null;
+      const primary = primaryUid && !primaryGone ? await this._moneyEnsure(c, { uid: primaryUid }) : null;
       // Same rule as the memory store: flag off keeps the frozen rate off the host's membership row.
       const liveAgentRate = agent
         ? (agenciesOn
