@@ -121,8 +121,8 @@ const ALLOWED = new Map([
     'the fallback at :21 is roleAuditSnapshot\'s before-state for an admin-role audit record, not a BackendUserDto response'
   ],
   [
-    'BackendUserDto.agencyName @ backend/src/server.js',
-    'the fallback at :1572 is the active-user object handed to a route, not the user payload the app parses'
+    'BackendUserDto.agencyName @ backend/src/routes/streams.js',
+    'the fallback at :37 is the active-user object handed to a route, not the user payload the app parses; it was server.js:1572 before the stream routes moved out of server.js'
   ],
   [
     'BackendUserDto.agencyName @ backend/src/realtimeEngine.js',
@@ -133,12 +133,12 @@ const ALLOWED = new Map([
     'the literal null at :603 is the new-user default object; _mapAgeVerification passes r.dob through and age_verifications.dob is TEXT NOT NULL (migrations/001:122)'
   ],
   [
-    'StreamSessionResponseDto.token @ backend/src/server.js',
-    'the fallback at :1707 is the call-prewarm payload, which this DTO does not parse; the producers are realtimeEngine.js:513-520 and :716-720'
+    'StreamSessionResponseDto.token @ backend/src/routes/calls.js',
+    'the fallback at :52 is the call-prewarm payload, which this DTO does not parse; the producers are realtimeEngine.js:513-520 and :716-720. It was server.js:1707 before the call routes moved out'
   ],
   [
-    'StreamSessionResponseDto.livekitUrl @ backend/src/server.js',
-    'the fallback at :1708 is the call-prewarm payload; realtimeEngine sends the configured livekitUrl, which the engine defaults to \'\''
+    'StreamSessionResponseDto.livekitUrl @ backend/src/routes/calls.js',
+    'the fallback at :53 is the call-prewarm payload; realtimeEngine sends the configured livekitUrl, which the engine defaults to \'\'. It was server.js:1708 before the call routes moved out'
   ],
   [
     'StreamSessionResponseDto.livekitUrl @ backend/src/callPrewarm.js',
@@ -158,7 +158,19 @@ const ALLOWED = new Map([
   ],
   [
     'ModerationReportDto.reason @ backend/src/server.js',
-    'the fallback at :3469 is the `reason` of a call-end request body (POST /api/calls/:id/end), not the report payload; the three that used to sit beside it are now in routes/adminRoutes.js'
+    'the fallbacks at :1473 and :1518 are the reason field of a stream-end audit details blob, not a report; dtoNullParity matches by field name alone and cannot see that these live inside `details`'
+  ],
+  [
+    'ModerationReportDto.reason @ backend/src/routes/calls.js',
+    'the fallbacks at :349 and :354 are the `reason` of a call-end request body (POST /api/calls/:id/end) and a failure reason on the result, not the report payload; the first was server.js:3469 before the call routes moved out'
+  ],
+  [
+    'ModerationReportDto.reason @ backend/src/routes/account.js',
+    'the fallback at :83 is the auth-deletion notice carried on a deletion response, not a report; it moved with DELETE /api/account out of server.js'
+  ],
+  [
+    'ModerationReportDto.reason @ backend/src/routes/push.js',
+    'the fallback at :145 is the reason a chat notification was not sent, not a report; it moved with POST /api/push/chat-notify out of server.js'
   ],
   [
     'ModerationReportDto.reason @ backend/src/routes/adminRoutes.js',
