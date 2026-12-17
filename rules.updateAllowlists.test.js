@@ -1,13 +1,16 @@
-// The two update denylists that became allowlists with the users document: calls and streams.
+// The three update denylists that became allowlists after the users document: calls, streams and
+// matches.
 //
-// A denylist refuses only the fields someone remembered to name. Both of these named two to four
-// fields on a document that other clients read as truth, so everything else on the row was writable
-// by whoever the rule let through. Each list below is derived from what the app writes, and each
-// test comes in the pair that matters: the fields that must now be refused, and the payloads a real
-// caller sends, which must still land.
+// A denylist refuses only the fields someone remembered to name. Calls and streams named two to four
+// fields on documents that other clients read as truth, so everything else on the row was writable by
+// whoever the rule let through. Each list below is derived from what the app writes, and each test
+// comes in the pair that matters: the fields that must now be refused, and the payloads a real caller
+// sends, which must still land.
 //
-// The matches document is the third one and is deliberately not here: see the note at the end of the
-// file, and the pull request.
+// Matches is the third and is refused in full rather than narrowed: nothing in the tree or the
+// history writes a match document from a client and nothing reads a field off it, so there was no
+// list to derive. Sam's decision, logged for a one-word reversal: the match row is server-owned in
+// full.
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require("@firebase/rules-unit-testing");
 const { doc, setDoc, updateDoc, getDoc } = require("firebase/firestore");
 const { test, before, after, beforeEach } = require("node:test");
@@ -209,11 +212,58 @@ test("streams: the live chat under the row still works for a viewer and for the 
 });
 
 // --- matches ----------------------------------------------------------------
-//
-// Not converted here, and this is the note the file's header refers to: the app never writes a
-// matches/{matchId} document (no Kotlin write in the tree or in the history), it reads no field off
-// it, and the backend creates it only so the chat rules under it can resolve participantIds. The one
-// client write the tests pin is a participant writing `note` (firestore.test.js), a placeholder whose
-// point was that fields other than participantIds are writable, not that `note` is a field. There is
-// therefore nothing to derive an allowlist from, and closing it means denying every client update
-// rather than narrowing one. That is a decision, not a derivation, so it is not taken here.
+
+const MATCH = "match_pi";
+
+// The row exactly as the backend creates it (backend/src/routes/match.js): the pairing writes it so
+// the chat rules under it can resolve participantIds.
+const matchRow = (over = {}) => ({
+  matchId: MATCH,
+  participantIds: [ALICE, BOB],
+  chatType: "VIDEO",
+  createdAt: past(),
+  createdBy: "server",
+  ...over,
+});
+
+test("matches: a participant cannot add themselves or anyone else to participantIds", async () => {
+  // The subject this row exists for: the chat rules under it resolve participation from
+  // participantIds, so adding a uid there is a way into a chat somebody was never paired into.
+  await seed(`matches/${MATCH}`, matchRow());
+  await assertFails(updateDoc(doc(db(ALICE), "matches", MATCH), {
+    participantIds: [ALICE, BOB, EVE],
+  }));
+});
+
+test("matches: no client writes any field on the row, staff included", async () => {
+  await seed(`matches/${MATCH}`, matchRow());
+  // A field that is not the lock, a field the server owns, and a field that does not exist yet: all
+  // refused, which is what "server-owned in full" means. The old denylist allowed the first two.
+  for (const [field, value] of [
+    ["note", "ok"],
+    ["status", "ENDED"],
+    ["chatType", "AUDIO"],
+    ["participantIds", [ALICE, BOB, EVE]],
+    ["viewerCount", 10],
+  ]) {
+    await assertFails(updateDoc(doc(db(ALICE), "matches", MATCH), { [field]: value }));
+  }
+  await assertFails(updateDoc(doc(db(EVE), "matches", MATCH), { note: "x" }));
+  // Staff went through the backend before this and still does: the Admin SDK bypasses these rules,
+  // and a staff client writing Firestore directly is not a path that exists.
+  const staff = env.authenticatedContext("admin_001", { adminRole: "MODERATION_ADMIN" }).firestore();
+  await assertFails(updateDoc(doc(staff, "matches", MATCH), { note: "staff" }));
+});
+
+test("matches: the row still does its job, which is being read and carrying the chat", async () => {
+  // Without this half, a rule that refused everything for any reason would pass the two above.
+  await seed(`matches/${MATCH}`, matchRow());
+  await assertSucceeds(getDoc(doc(db(ALICE), "matches", MATCH)));
+  await assertFails(getDoc(doc(db(EVE), "matches", MATCH)));
+  await assertSucceeds(setDoc(doc(db(ALICE), "matches", MATCH, "messages", "mp1"), {
+    senderId: ALICE,
+    senderName: "Alice",
+    text: "hi",
+    timestamp: Date.now(),
+  }));
+});

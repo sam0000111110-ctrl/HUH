@@ -394,11 +394,21 @@ service cloud.firestore {
       // any uid and then read it, and anything filed under it. The Admin SDK bypasses these rules,
       // so the pairing path is unaffected.
       allow create: if false;
-      allow update: if isStaff() || (
-        isAuthenticated() &&
-        request.auth.uid in resource.data.participantIds &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['participantIds', 'createdAt'])
-      );
+      // The row is server-owned in full, and this was the last update denylist in the file. It named
+      // participantIds and createdAt, so a participant could write every other field on a document
+      // that no client writes and no client reads a field off: the app opens matches/{id}/messages
+      // and takes chatType from the backend's DTOs. A rule that permits writes nobody makes is
+      // attack surface with no feature behind it.
+      //
+      // The reason the field was locked is still the reason this is refused: the chat rules under
+      // this document resolve participation from participantIds, so a participant who can add a uid
+      // to it can read and post in a chat they were never paired into. That was true of one field
+      // and is now true of the document.
+      //
+      // Sam's decision, logged here for a one-word reversal: the match row is server-owned in full.
+      // The Admin SDK bypasses these rules, so the pairing path and every server-side repair are
+      // unaffected, and a staff write goes through the backend rather than through this rule.
+      allow update: if false;
       allow delete: if isStaff();
 
       match /messages/{messageId} {
