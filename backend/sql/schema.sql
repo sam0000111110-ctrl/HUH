@@ -876,3 +876,11 @@ CREATE TABLE IF NOT EXISTS leaderboard_snapshot_meta (
     rows_written INT NOT NULL DEFAULT 0 CHECK (rows_written >= 0),
     duration_ms INT NOT NULL DEFAULT 0 CHECK (duration_ms >= 0)
 );
+
+-- The treasury total, materialised from the ledger (migration 059).
+CREATE TABLE IF NOT EXISTS platform_revenue_totals (
+    id TEXT PRIMARY KEY DEFAULT 'treasury' CHECK (id = 'treasury'),
+    total_coins BIGINT NOT NULL DEFAULT 0,
+    last_entry_id BIGINT NOT NULL DEFAULT 0 CHECK (last_entry_id >= 0),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
