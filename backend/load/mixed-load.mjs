@@ -22,6 +22,7 @@
  *
  * Usage:
  *   BASE_URL=http://127.0.0.1:8480 LEVELS=50 DURATION_S=10 node load/mixed-load.mjs
+ *   BASE_URLS=http://127.0.0.1:8480,http://127.0.0.1:8481 LEVELS=50 ...   (several processes)
  *   BASE_URL=... LEVELS=50,100,200 DURATION_S=30 node load/mixed-load.mjs --out /tmp/load.json
  *
  * Env:
@@ -389,12 +390,12 @@ export function classify(result, spec) {
   return { kind: 'unexpected_client_error', code };
 }
 
-async function openStreams({ baseUrl, count, accounts }) {
+async function openStreams({ baseUrls, count, accounts }) {
   const streams = [];
   for (let i = 0; i < count; i += 1) {
     const hostUid = accounts[i % accounts.length];
     const res = await apiRequest({
-      baseUrl,
+      baseUrl: baseUrls[i % baseUrls.length],
       spec: { method: 'POST' },
       path: '/api/streams',
       token: `dev:${hostUid}`,
@@ -413,8 +414,13 @@ async function openStreams({ baseUrl, count, accounts }) {
   return streams;
 }
 
-async function runLevel({ baseUrl, level, durationMs, accounts, streams, timeoutMs, money }) {
+async function runLevel({ baseUrls, level, durationMs, accounts, streams, timeoutMs, money }) {
   const samples = [];
+  // Round-robin per request, not per worker: each worker's requests land on every process, so a
+  // process that stalls shows up as latency on its share of every worker's requests instead of
+  // hiding behind the one worker that happens to own it.
+  let baseCursor = 0;
+  const nextBase = () => baseUrls[baseCursor++ % baseUrls.length];
   const endsAt = Date.now() + durationMs;
   let accountCursor = 0;
   const nextAccount = () => {
@@ -460,7 +466,7 @@ async function runLevel({ baseUrl, level, durationMs, accounts, streams, timeout
           idempotencyKey: `load-boost-${workerIndex}-${boostKeys++}-${Date.now().toString(36)}`
         };
       }
-      const result = await apiRequest({ baseUrl, spec, path, token, body, timeoutMs });
+      const result = await apiRequest({ baseUrl: nextBase(), spec, path, token, body, timeoutMs });
       const { kind, code } = classify(result, spec);
       // A charge is counted from the response that said it happened, and the ledger is checked
       // against this number afterwards. Counting here rather than in the level summary means the
@@ -544,7 +550,15 @@ async function main() {
   const outIndex = args.indexOf('--out');
   const outPath = outIndex >= 0 ? args[outIndex + 1] : null;
 
-  const baseUrl = (process.env.BASE_URL || 'http://127.0.0.1:8480').replace(/\/$/, '');
+  // One URL measures one process. A comma-separated list spreads the same workers across several
+  // server processes, which is the only way to ask whether a second process adds throughput: the
+  // client stays one process, so its own CPU is the same as in the single-process run it is
+  // compared against.
+  const baseUrls = (process.env.BASE_URLS || process.env.BASE_URL || 'http://127.0.0.1:8480')
+    .split(',')
+    .map((u) => u.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+  const baseUrl = baseUrls.join(',');
   const levels = (process.env.LEVELS || '50')
     .split(',')
     .map((n) => Math.max(1, parseInt(n, 10)))
@@ -557,16 +571,18 @@ async function main() {
   // A loopback load test sends every request from one IP, so the per-IP limiter would answer 429 for
   // almost everything and the run would measure the limiter. run.sh raises that one limiter and says
   // so; if it is still low, say it here too rather than reporting a mystery 429 rate.
-  const health = await apiRequest({ baseUrl, spec: { method: 'GET' }, path: '/live', timeoutMs: 5000 });
-  if (health.status !== 200) {
-    console.error(`No server at ${baseUrl}/live (status ${health.status}). Start it first (run.sh does).`);
-    process.exitCode = 2;
-    return;
+  for (const url of baseUrls) {
+    const health = await apiRequest({ baseUrl: url, spec: { method: 'GET' }, path: '/live', timeoutMs: 5000 });
+    if (health.status !== 200) {
+      console.error(`No server at ${url}/live (status ${health.status}). Start it first (run.sh does).`);
+      process.exitCode = 2;
+      return;
+    }
   }
 
   const accounts = Array.from({ length: accountCount }, (_, i) => seedUid(i + 1));
   const streamCount = Math.max(1, Math.min(parseInt(process.env.LOAD_STREAMS || String(Math.min(levels[0], 25)), 10), accounts.length));
-  const streams = await openStreams({ baseUrl, count: streamCount, accounts });
+  const streams = await openStreams({ baseUrls, count: streamCount, accounts });
   if (streams.length === 0) {
     console.error('Could not open any broadcast room, so the heartbeat path would be skipped.');
     process.exitCode = 2;
@@ -584,10 +600,10 @@ async function main() {
   for (const [index, level] of levels.entries()) {
     if (index === 0 && warmupS > 0) {
       console.log(`warmup: ${warmupS}s at ${level} concurrent (not reported)`);
-      await runLevel({ baseUrl, level, durationMs: warmupS * 1000, accounts, streams, timeoutMs, money });
+      await runLevel({ baseUrls, level, durationMs: warmupS * 1000, accounts, streams, timeoutMs, money });
     }
     const started = Date.now();
-    const samples = await runLevel({ baseUrl, level, durationMs: durationS * 1000, accounts, streams, timeoutMs, money });
+    const samples = await runLevel({ baseUrls, level, durationMs: durationS * 1000, accounts, streams, timeoutMs, money });
     const elapsedS = (Date.now() - started) / 1000;
     const summary = summarize(samples);
     // Every request that came back counts, including the ones that came back wrong: rps is a measure
@@ -601,6 +617,7 @@ async function main() {
 
   const result = {
     baseUrl,
+    baseUrls,
     // The configuration the numbers belong to. Read from this process's environment, which run.sh
     // sets for the server as well; see TRACKED_FLAGS.
     serverFlags: flagConfig,
