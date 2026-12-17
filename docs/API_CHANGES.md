@@ -159,7 +159,7 @@
 
 ### نقاط النهاية والعقود المحدثة
 1. **`POST /api/friends/accept`** *(محدث — التكرار آمن)*
-   - **قبول صداقة مقبولة بالفعل:** الاستجابة `200 OK` بالشكل `{ "ok": true, "targetUid": "...", "duplicate": true, "status": "ACCEPTED" }` (`backend/src/server.js:2537-2539`)، ولا يُكتب أي شيء ولا تتغير أي علاقة. هذا ما يراه المستخدم: قبول نجح مرة وضاعت استجابته لم يعد يُقرأ بعدها كفشل.
+   - **قبول صداقة مقبولة بالفعل:** الاستجابة `200 OK` بالشكل `{ "ok": true, "targetUid": "...", "duplicate": true, "status": "ACCEPTED" }` (`backend/src/routes/friends.js:112-114`)، ولا يُكتب أي شيء ولا تتغير أي علاقة. هذا ما يراه المستخدم: قبول نجح مرة وضاعت استجابته لم يعد يُقرأ بعدها كفشل.
    - **طلب لم يُرسَل قط، أو حالة ليست قبولاً في الطريق:** تبقى `409 Conflict` مع `FRIEND_REQUEST_NOT_FOUND`.
 2. **`POST /api/calls/initiate`** *(محدث — التكرار آمن)*
    - **إعادة البدء لنفس المستقبل والمكالمة الأولى ما زالت `DIALING`:** الاستجابة `200 OK` بنفس شكل البدء الأول: `call.callId` نفسه، و`duplicate: true`، و`token` جديد صالح للانضمام، مع `livekitUrl` و`maxDurationSeconds` (`backend/src/callEngine.js:885-906` (the method that answers a repeat), `backend/src/callEngine.js:899-906` (the object it returns, `duplicate: true` at `:905`)). لا رنين ثانٍ ولا إشعار مكرر ولا خصم ولا صف مكالمة جديد.

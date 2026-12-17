@@ -29,7 +29,7 @@ The reward has a reason code, not an amount owed; the transfer has a recipient, 
 
 ## The shape as built
 
-- **One flag, off by default.** `AGENT_REWARDS_ENABLED` (`backend/src/server.js:185`) turns the
+- **One flag, off by default.** `AGENT_REWARDS_ENABLED` (`backend/src/server.js:191`) turns the
   program on. Off is today's behaviour: the routes answer `503 FEATURE_DISABLED` before reading a
   body, the store refuses the same way (so a future caller cannot route around the flag), and no
   payload carries a badge or an `agentRewards` block. Nothing here is visible to a user until Sam
