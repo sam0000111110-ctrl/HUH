@@ -9,7 +9,7 @@ import { CallStateSweeper } from './callStateMachine.js';
 import { createCallBillingScheduler } from './callBillingScheduler.js';
 import { CallPrewarmCache } from './callPrewarm.js';
 import { RingRetryScheduler } from './ringRetry.js';
-import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, isPlatformStaff, parseConfiguredAdminRoleMap } from './authMiddleware.js'; import { createAdminRoutes } from './routes/adminRoutes.js'; // one line: this file is cited by line number in 224 addresses in docs/
+import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, isPlatformStaff, parseConfiguredAdminRoleMap } from './authMiddleware.js'; import { createAdminRoutes } from './routes/adminRoutes.js'; import { acceptRequestId, enterRequestContext, observabilityExtrasEnabled } from './requestContext.js'; import { instrumentPool } from './pgInstrumentation.js'; // one line: this file is cited by line number in 224 addresses in docs/
 import { assertAccountActive, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
 import { RealtimeBroadcastAndMatchEngine } from './realtimeEngine.js';
@@ -582,7 +582,7 @@ export function createCallServer({
           ssl: buildPostgresSsl(env),
           ...buildPoolConfig(env)
         });
-        return sharedPool;
+        return instrumentPool(sharedPool, { metrics, logger, env });
       });
     }
     return poolPromise;
@@ -969,7 +969,7 @@ export function createCallServer({
 
   const server = http.createServer(async (req, res) => {
     const startedAtNs = process.hrtime.bigint();
-    const requestId = crypto.randomUUID();
+    const traceRequest = observabilityExtrasEnabled(env); const requestId = (traceRequest && acceptRequestId(req.headers['x-request-id'])) || crypto.randomUUID(); if (traceRequest) enterRequestContext(requestId);
     // sendJson needs the request for compression and conditional GET; route
     // tables receive only the response.
     res.request = req;
@@ -979,7 +979,7 @@ export function createCallServer({
       const durationMs = Number(process.hrtime.bigint() - startedAtNs) / 1e6;
       const route = routeLabel(requestPath);
       metrics.inc('http_requests_total', { method: req.method || 'GET', route, status: String(res.statusCode) });
-      metrics.observe('http_request_duration_ms', durationMs, { route });
+      metrics.observe('http_request_duration_ms', durationMs, { route }); if (observabilityExtrasEnabled(env) && res.statusCode >= 500 && req.method === 'POST' && MONEY_ROUTES.has(requestPath)) metrics.inc('money_operation_failed_total', { route });
       logger.info('http_request', {
         requestId,
         method: req.method || 'GET',

@@ -1,4 +1,5 @@
 import { buildPostgresSsl } from '../src/postgresSsl.js';
+import { buildMigratePoolConfig } from '../src/pgResilience.js';
 import { loadMigrations, runMigrations, getMigrationStatus } from '../src/migrator.js';
 
 const args = new Set(process.argv.slice(2));
@@ -36,7 +37,10 @@ async function main() {
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
     // Same verification rules as the server: certificate checked unless explicitly opted out.
-    ssl: buildPostgresSsl(process.env)
+    ssl: buildPostgresSsl(process.env),
+    // The job's own cap and timeouts: a migration is not the server and must not size its pool as if
+    // it were, and it must fail rather than wait for ever for a connection.
+    ...buildMigratePoolConfig(process.env)
   });
 
   try {
