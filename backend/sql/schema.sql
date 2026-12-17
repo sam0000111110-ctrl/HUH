@@ -840,3 +840,14 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS idx_call_sessions_ended_billing_retry ON call_sessions (call_id)
   WHERE payload_json @> '{"endedBillingRetry":true}';
+
+-- The commission floor migration 019 enforces. Without it a database built from this file accepts a
+-- published floor below the 15 percent the money path has always applied, which is the one thing the
+-- constraint exists to refuse. Named as the migration names it.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'economy_config_min_platform_percent_check') THEN
+    ALTER TABLE economy_config ADD CONSTRAINT economy_config_min_platform_percent_check
+      CHECK (min_platform_percent >= 15 AND min_platform_percent <= 100);
+  END IF;
+END $$;

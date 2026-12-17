@@ -20,10 +20,12 @@
 //     which is the only way to see DDL a model cannot read (a DO block, a trigger) and the proof
 //     that the model is not blind. It skips without AUDIT_PG_URL, like the other database tests.
 //
-// It found one disagreement the name-based checks could not see, and it is modelled rather than
-// hidden: see KNOWN_GAPS below. schema.sql does not carry the CHECK constraint migration 019 adds
-// to economy_config.min_platform_percent, so a database built from schema.sql can hold a commission
-// floor the migrations' database refuses.
+// It found one disagreement the name-based checks could not see, and this change closes it rather
+// than recording it: schema.sql declared economy_config.min_platform_percent without the CHECK
+// migration 019 adds to it, so a database built from schema.sql could hold a commission floor the
+// migrations' database refuses. The constraint is in schema.sql now, and KNOWN_GAPS below is empty.
+// It stays as the mechanism for a difference somebody decides to live with, guarded so that an
+// entry cannot land in it without saying why.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
@@ -39,19 +41,22 @@ const skip = URL_DB ? false : 'no Postgres configured (set AUDIT_PG_URL)';
 
 /**
  * Differences between the two files that are real and known, one entry per difference, each with
- * the direction it runs in and why it is here. An entry is not an exemption: the test fails if the
- * difference it names is gone (delete the entry, the gap is fixed) and fails on any difference that
- * is not listed, so this list can only shrink deliberately.
+ * the direction it runs in and why it is here. Empty: the one difference this test found was a gap
+ * in schema.sql - the CHECK migration 019 adds to economy_config.min_platform_percent - and it is
+ * fixed in the same change that added this test.
+ *
+ * An entry is not an exemption. The test fails if the difference it names is gone (the gap was
+ * fixed, so remove the entry), fails on any difference that is not listed, and fails on an entry
+ * that does not say why it is there.
  */
-const KNOWN_GAPS = [
-  {
-    kind: 'constraint',
-    table: 'economy_config',
-    name: 'economy_config_min_platform_percent_check',
-    onlyIn: 'migrations',
-    note: 'Migration 019 adds CHECK (min_platform_percent BETWEEN 15 AND 100); schema.sql declares the column and not the check. A real gap in schema.sql, left open here so this change does not edit the schema it is measuring.'
-  }
-];
+const KNOWN_GAPS = [];
+
+/** The entries in KNOWN_GAPS that do not say why the difference is acceptable. */
+export function unexplainedGaps(gaps = KNOWN_GAPS) {
+  return gaps
+    .filter((gap) => typeof gap.note !== 'string' || gap.note.trim() === '')
+    .map((gap) => `${gap.kind}|${gap.table}|${gap.name}`);
+}
 
 const cloneModel = (model) => structuredClone(model);
 
@@ -99,6 +104,21 @@ test('the comparison catches a changed type, a changed length, a nullability and
     mutate(migrations);
     assert.deepEqual(columnDrift(cloneModel(reference), migrations), expected, `not caught: ${what}`);
   }
+});
+
+test('an entry in KNOWN_GAPS has to say why it is there', () => {
+  // The list is empty today. An escape hatch with nothing in it is fine; one that takes an entry
+  // without a reason is how a drift test turns into noise and gets ignored.
+  assert.deepEqual(unexplainedGaps([]), []);
+  assert.deepEqual(
+    unexplainedGaps([{ kind: 'constraint', table: 't', name: 'c', onlyIn: 'migrations' }]),
+    ['constraint|t|c']
+  );
+  assert.deepEqual(unexplainedGaps([{ kind: 'constraint', table: 't', name: 'c', note: '   ' }]), ['constraint|t|c']);
+  assert.deepEqual(
+    unexplainedGaps([{ kind: 'index', table: 't', name: 'i', onlyIn: 'schema', note: 'read by a report no migration owns' }]),
+    []
+  );
 });
 
 test('the migrations and schema.sql build the same schema on a real server', { skip, timeout: 180_000 }, async () => {
@@ -235,8 +255,11 @@ test('the migrations and schema.sql build the same schema on a real server', { s
     }
     assert.deepEqual(modelDrift, [], `the model does not describe the migrations' database:\n  ${modelDrift.join('\n  ')}`);
 
+    assert.deepEqual(unexplainedGaps(), [], 'a KNOWN_GAPS entry has to say why the difference is acceptable');
+
     // 3. Everything else the server builds - indexes, constraints, triggers - is compared the same
-    //    way, with the differences named in KNOWN_GAPS instead of excused.
+    //    way, with the differences named in KNOWN_GAPS instead of excused. The list is empty: the
+    //    two databases carry the same 130 constraints.
     const migrationObjects = await objectsOf(migrationPool);
     const schemaObjects = await objectsOf(schemaClient);
     const differences = [];
