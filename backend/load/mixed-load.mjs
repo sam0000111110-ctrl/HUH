@@ -99,7 +99,10 @@ export const MODE = String(process.env.MODE || 'mixed').trim().toLowerCase();
  * The server flags that change what this run measures.
  *
  * A table of numbers without the configuration behind it is a rumour: the same mix on the same box
- * gave 584 rps with the money flags off and a different answer with them on. These are read from the
+ * gave 584 rps with the money flags off and a different answer with them on, and the two diagnostic
+ * flags differ from each other by more than the money flags gain. Every flag the register lists as
+ * one to turn on is here, including the boot-time one, because a result file that leaves any of them
+ * out cannot be reproduced from itself. These are read from the
  * client's own environment, which is the environment `run.sh` starts the server with; if you start
  * the server by hand, export the same values here or the result file will name a configuration that
  * was not the one measured.
@@ -109,6 +112,11 @@ export const TRACKED_FLAGS = Object.freeze([
   'LEADERBOARD_SNAPSHOT_INTERVAL_MS',
   'MONEY_ACCOUNT_READONLY',
   'MONEY_BATCHED_GIFT_READS',
+  'LEDGER_RETRY_LOCK_TIMEOUT',
+  'MONEY_READ_NO_LOCK',
+  'PG_INSTRUMENTATION_ENABLED',
+  'OBSERVABILITY_EXTRAS_ENABLED',
+  'BOOT_EXIT_ON_STORE_FAILURE',
   'PG_POOL_MAX',
   'PG_STATEMENT_TIMEOUT_MS',
   'PG_LOCK_TIMEOUT_MS',
