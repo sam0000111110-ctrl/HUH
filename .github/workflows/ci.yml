@@ -778,9 +778,11 @@ jobs:
   # stores, and compares the outcome, the balances and the ledger row by row.
   #
   # Its own job rather than another file inside postgres-money: a divergence gets a check name of its
-  # own, and the whole comparison is one log. The test itself is strict; two known defects are marked
-  # `todo` inside it (a subscription grant that throws on Postgres, and the economy configuration a
-  # save echoes back), which node prints without failing the run. Anything new fails here.
+  # own, and the whole comparison is one log. The test is strict - every case fails the job on a
+  # divergence. Three divergences found on the first run were fixed in the commit that added the
+  # harness (a subscription grant that threw SQLSTATE 22003 on Postgres, an economy-configuration save
+  # that echoed the values read before the write, and a transaction list ordered without a tiebreak);
+  # each case is now a regression test for its fix, so anything new fails here.
   ledger-conformance:
     runs-on: ubuntu-latest
     timeout-minutes: 15
