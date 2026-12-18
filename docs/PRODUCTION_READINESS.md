@@ -8,7 +8,7 @@ Legend: DONE (in the repo, CI green), LIVE (done in a real system), PENDING-U (t
 |---|---|---|
 | Android app registered (com.aistudio.ayer.live), google-services.json | LIVE, file stays local at app/google-services.json | owner |
 | Firestore database "(default)", Standard, Native, me-west1 | LIVE | done |
-| firestore.rules deployed to (default) | LIVE (ruleset 015b67d1, from main 945fdc6) | done |
+| firestore.rules deployed to (default) | LIVE (ruleset 015b67d1, from main 945fdc6), and **stale**: the file has moved 44 commits since, so the live ruleset does not carry the private-chat access checks, the staff split, the revocation mark or the paid-media subcollections. The rule-by-rule diff and the deploy verdict for each one is `docs/FIRESTORE_RULES_DIFF.md` | owner (deploy) |
 | firebase.json and the app use "(default)" | DONE (#23) | done |
 | Firebase Auth: sign-in provider enabled | UNVERIFIED. App uses Google Sign-In (needs default_web_client_id from google-services.json, so Google must be enabled in Authentication, Sign-in method) | owner |
 | SHA-1 and SHA-256 of the release keystore added | LIVE (owner added) | done |
