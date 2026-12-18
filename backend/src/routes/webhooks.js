@@ -25,7 +25,7 @@ export function createWebhooksRoutes({ apiSecret, callEngine, callReliabilityCon
       const authJwt = String(req.headers['authorization'] || '').replace(/^Bearer\s+/i, '').trim();
       if (apiSecret) {
         try {
-          verifyLivekitWebhook(authJwt, apiSecret, rawBody);
+          verifyLivekitWebhook(authJwt, apiSecret, rawBody, Math.floor(Date.now() / 1000), env?.LIVEKIT_API_KEY);
         } catch {
           return sendJson(res, 401, { error: 'UNAUTHORIZED_WEBHOOK', message: 'Invalid LiveKit webhook signature' });
         }
