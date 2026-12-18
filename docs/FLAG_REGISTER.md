@@ -183,3 +183,118 @@ feature writes when it starts, or ask the endpoint the flag changes:
 - **`PUSH_ENABLED` and `TRUST_PROXY` differ between the code default and the compose.** Both are stated
   above rather than reconciled: reconciling them is a change, and this document does not change
   defaults.
+
+## 8. The launch set as environment lines
+
+Sections 1 to 5 argue each switch. This is the same decision as something to paste into `deploy/.env` on
+the server, in the order section 1 gives, with one line per flag in plain terms. **Nothing here changes a
+default in the code.** The file is the deployment's own configuration, it is gitignored, and the container
+loads it whole (`env_file` in `deploy/docker-compose.prod.yml`), so a line here is the switch.
+
+After pasting, recreate the container; there is no restart-free path:
+
+```
+ssh root@<SERVER_IP> 'cd /opt/huh && nano deploy/.env'
+ssh root@<SERVER_IP> 'cd /opt/huh/deploy && docker compose --env-file .env -f docker-compose.prod.yml up -d'
+```
+
+### 8a. On at launch, in this order
+
+```
+LEADERBOARD_SNAPSHOT_ENABLED=true
+MONEY_ACCOUNT_READONLY=true
+MONEY_BATCHED_GIFT_READS=true
+TREASURY_CREDIT_LAST=true
+LEDGER_RETRY_LOCK_TIMEOUT=true
+MONEY_READ_NO_LOCK=true
+OBSERVABILITY_EXTRAS_ENABLED=true
+BOOT_EXIT_ON_STORE_FAILURE=true
+```
+
+| Order | Flag | What it does, plainly |
+|---|---|---|---|
+| 1 | `LEADERBOARD_SNAPSHOT_ENABLED` | the leaderboard is read from a table a background pass fills, instead of adding up every account and its activity rows on each request. It was taking four seconds at ten people and now takes 47 ms, and it stops being the thing that takes the database down |
+| 2 | `MONEY_ACCOUNT_READONLY` | sending a gift stops writing the rows it only reads. That one write was almost the whole 640 ms a gift took at 50 people sending at once |
+| 3 | `MONEY_BATCHED_GIFT_READS` | five fewer database round trips per gift, about 27 ms at 5 ms of network delay. Turn it on **after** 2, which it was built on top of |
+| 4 | `TREASURY_CREDIT_LAST` | the platform's revenue row - the one every gift has to take a turn on - is written last in the transaction instead of held while everything else is written. 897 to 1,145 gifts a second in the isolated benchmark |
+| 5 | `LEDGER_RETRY_LOCK_TIMEOUT` | a charge that hits the 2 s database lock timeout is retried on the same idempotency key instead of showing the user a 500. It turns a failure into a wait of up to four seconds; it does not make the database faster |
+| 6 | `MONEY_READ_NO_LOCK` | the wallet summary and the badges route stop taking a write lock, so a summary cannot fail because a charge is holding the row. The trade is stated: a summary read during a charge can show the balance from just before it |
+| 7 | `OBSERVABILITY_EXTRAS_ENABLED` | every log line a request causes carries the request id, and failed money operations are counted separately from refused ones. It measured free, and there is no reason to run without it |
+| 8 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot makes the container exit and restart, instead of staying up answering 200 on the health probe and 500 on everything that matters |
+
+Turn 1 to 6 on together in one deploy, before real traffic: they change the money path and the busiest
+read path, and the only honest check is a load run at the level you mean to serve. 7 and 8 are
+independent of them and of each other.
+
+### 8b. Off at launch
+
+```
+PG_INSTRUMENTATION_ENABLED=false
+PLATFORM_REVENUE_SNAPSHOT_ENABLED=false
+PAYOUTS_ENABLED=false
+PAID_MEDIA_ENABLED=false
+PAID_MEDIA_TAKEDOWN_REFUND_ENABLED=false
+PAID_VIDEO_ENABLED=false
+AGENCIES_ENABLED=false
+AGENT_REWARDS_ENABLED=false
+MISSION_REWARDS_ENABLED=false
+SUBSCRIPTIONS_ENABLED=false
+CHAT_MEDIA_MODERATION_ENABLED=false
+GENDER_FIELD_ENABLED=false
+ADMIN_LIVE_HOST_PICKER_ENABLED=false
+OFFLINE_WRITE_QUEUE_ENABLED=false
+```
+
+These are the defaults already. Writing them out is the point: a deployment that states its off-switches
+is one where nobody turns one on by adding a line and forgetting it.
+
+| | Flag | What it does, plainly |
+|---|---|---|
+| | `PG_INSTRUMENTATION_ENABLED` | records how long every statement waited and ran, and logs the slow ones. It is the tool that found the 628 ms write in row 2 above, and it costs 10 to 19% of throughput. Turn it on around an incident and off again |
+| | `PLATFORM_REVENUE_SNAPSHOT_ENABLED` | stops the treasury total being a row every gift locks, and adds it up from the ledger every minute instead. It is the largest money-path change there is; turn it on after the first week of real traffic, deliberately, and run a rebuild first |
+| | `PAYOUTS_ENABLED` | hosts and agencies can ask for money and admins can approve and pay it. With one admin every request waits for a second identity that does not exist, so it stays off until there are two |
+| | `PAID_MEDIA_ENABLED` | a buyer can unlock a paid image in a chat. Money moves on a content path whose moderation is off by default |
+| | `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED` | removing a paid image refunds its buyers automatically. Off, the content still goes and a buyer waits for a person |
+| | `PAID_VIDEO_ENABLED` | paid in-chat video. Closed even when on until a minimum price is set, and it stops entirely once chat media moderation is on, because nothing scores a video |
+| | `AGENCIES_ENABLED` | agency invites, agency roles and the commission on every gift through an agency. That commission is real money |
+| | `AGENT_REWARDS_ENABLED` | the agent badge, platform-funded rewards, and the agent-only coin transfer. It mints coins for an account |
+| | `MISSION_REWARDS_ENABLED` | missions pay out coins on a schedule the product sets |
+| | `SUBSCRIPTIONS_ENABLED` | the VIP subscription card appears and the subscription can be bought. Off, the card is hidden rather than failing at the Play sheet |
+| | `CHAT_MEDIA_MODERATION_ENABLED` | every chat image is scored by the provider before its link is handed out. Every scored image is a paid call, and it refuses paid video before the charge |
+| | `GENDER_FIELD_ENABLED` | the gender field appears on profiles. A product and data-safety decision |
+| | `ADMIN_LIVE_HOST_PICKER_ENABLED` | the admin screen lists hosts who are live now. The route answers 503 while it is off |
+| | `OFFLINE_WRITE_QUEUE_ENABLED` | the app keeps a write that failed and tries it again later. A retry path on the client, bounded, and still a retry |
+
+### 8c. The four that must never be on in production
+
+```
+ALLOW_DEV_AUTH=false
+ALLOW_ADMIN_API_KEY_IN_PROD=false
+ALLOW_MISSING_OBFUSCATED_ACCOUNT_ID=false
+ALLOW_UNAUTHENTICATED_RTDN=false
+```
+
+| | Flag | What it does, plainly |
+|---|---|---|
+| | `ALLOW_DEV_AUTH` | accepts tokens that say `dev:` with no Firebase check. Production refuses to start with it true, and it needs a named non-production environment as well |
+| | `ALLOW_ADMIN_API_KEY_IN_PROD` | turns on the shared `x-admin-key` console credential in production. A shared secret and an IP allowlist are not a session |
+| | `ALLOW_MISSING_OBFUSCATED_ACCOUNT_ID` | lets a purchase be credited to an account that did not prove it is the one the purchase belongs to. Production refuses to start with it true |
+| | `ALLOW_UNAUTHENTICATED_RTDN` | accepts a Play developer notification with no signature, which can void a purchase and create seller debt. The boot does not refuse this one; the notification route refuses an unsigned notification whether or not it is set, and `PLAY_RTDN_AUTH=oidc` is the supported way to authenticate one |
+
+Three of these four are boot refusals rather than warnings: the process exits and names the variable. The
+fourth is refused at the route, so a deployment that sets it gets a 401 on every notification instead of a
+crash, which is quieter and worth knowing about.
+
+### 8d. Already on, and the three that need a decision
+
+| | Flag | What it does, plainly | Where it stands |
+|---|---|---|---|
+| | `CONTENT_PURGE_ENABLED` | drains the queue of content belonging to deleted accounts | on; off, the queue grows and `/health` shows what is parked |
+| | `LEDGER_RECONCILE_ENABLED` | hourly pass comparing the ledger with the balance snapshot | on |
+| | `MEDIA_QUOTA_ENABLED` | storage-quota sweep; it flags accounts over quota and only deletes with `MEDIA_QUOTA_DELETE=true` | on; paid media is never deleted by it whatever the flag says |
+| | `PLAY_RECONCILE_ENABLED` | asks Google for purchases voided in the last few days and claws them back | on; needs the Play service account |
+| | `UNLOCK_REVOKE_SWEEP_ENABLED` | finishes the delivered-copy revocations a refund could not delete | on |
+| | `RANK_GIFT_DISCOUNT_ENABLED` | applies the rank discount to gift prices | on; turning it off changes what a gift costs |
+| | `RETENTION_PURGE_ENABLED` | deletes records past their retention window | **off, and that is a compliance decision, not a default to leave alone.** It also ships with a dry run on, so turning the flag on still deletes nothing until the dry run is turned off too |
+| | `PUSH_ENABLED` | sends push notifications for calls and messages | the code default is on and the compose passes `false`, so a deployed stack has push off until `.env` says otherwise. Setting it true needs the Firebase Admin key, and a build that has never received a push will not show a notification until the app registers |
+| | `TRUST_PROXY` | reads the caller's address from `X-Forwarded-For` | the compose sets it true because Caddy is the only thing in front; do not set it by hand |

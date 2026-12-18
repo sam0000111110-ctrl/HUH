@@ -164,6 +164,7 @@ docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledger/postgresLedgerStore.j
 docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledgerStore.js:3804|e93b0ee286873988|async reviewPayoutRequest({ reviewerUid, requestId, decision, note = null, paymentReference = null }
 docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledgerStore.js:3986-3991|694e4246e59ba0f5|async cancelPayoutRequest({ uid, requestId }) {
 docs/DEPLOY_RUNBOOK.md|70ea20760e0643d3|ledgerStore.js:3815|8259e90b6af04d0e|throw new CallEngineError('SELF_APPROVAL_FORBIDDEN', 'لا يمكن للمستخدم مراجعة أو اعتماد طلب السحب ال
+docs/DEPLOY_RUNBOOK.md|71c18ea4135f95cf|backend/src/hardening.js:125|741e0a72dcbb406a|export function validateProductionEnv(env = process.env) {
 docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/hardening.js:125-165|168065f7892911b4|export function validateProductionEnv(env = process.env) {
 docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1949|b0a16b38bfcd5fa4|const envProblems = validateProductionEnv(process.env);
 docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1950-1954|0d3d83db50caadc7|if (envProblems.length > 0) {
@@ -191,6 +192,38 @@ docs/DESIGN_SCALE_OUT.md|722ec82a53e25167|callEngine.js:183|3c03694e6258bf4d|thi
 docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|backend/src/server.js:1941|e298ed27387c8719|if (String(process.env.REDIS_URL || '').trim()) {
 docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|pushService.js:88-89|196efde6fc565d63|this.env = env;
 docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:1942|33755dd26fb18785|console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits,
+docs/FIRESTORE_RULES_DIFF.md|06b6070ff7e98355|FirestoreChatService.kt:1205|f56d5cb09e4be829|internal fun senderVipField(claims: Map<String, Any?>?): Boolean? =
+docs/FIRESTORE_RULES_DIFF.md|09dfe8b90b7b054a|FirestoreChatService.kt:695|6be93c5059daf3b6|suspend fun updatePrivacySettings(
+docs/FIRESTORE_RULES_DIFF.md|1018356b323738d5|firestore.rules:517|e605b255e40cddf6|match /private_chats/{chatId}/protected/{messageId} {
+docs/FIRESTORE_RULES_DIFF.md|1750ef2073fc7a0d|firestore.rules:341|b68868a09c5d0ee4|allow delete: if false;
+docs/FIRESTORE_RULES_DIFF.md|179c065630dd1077|firestore.rules:322|3ef90432132f4912|match /{path=**}/messages/{messageId} {
+docs/FIRESTORE_RULES_DIFF.md|25e0fbb11eda1f20|firestore.rules:23|9313f0c360bb81a4|function accountNotRevoked(userId) {
+docs/FIRESTORE_RULES_DIFF.md|27383e7ae49c2025|firestore.rules:611|ef2f3b2003c0088a|match /private_chats/{chatId}/media_cleared/{messageId} {
+docs/FIRESTORE_RULES_DIFF.md|27383e7ae49c2025|firestore.rules:618|4ba1dbc9a346b23d|match /private_chats/{chatId}/unlocks/{unlockId} {
+docs/FIRESTORE_RULES_DIFF.md|4b04167f8388a7ab|firestore.rules:119|8982a971034462d7|function paidVideoBoundsDocument() {
+docs/FIRESTORE_RULES_DIFF.md|4d5a5ba8e761c684|firestore.rules:177|194b1fd6b4e0288b|function isStaff() { // adminRole, when present, is the whole answer: the legacy forms are read only
+docs/FIRESTORE_RULES_DIFF.md|55929750ebca21df|FirestoreChatService.kt:1252|be4f5b26224fbccf|internal fun friendsPreviewLine(message: com.example.data.model.PrivateChatMessage): String {
+docs/FIRESTORE_RULES_DIFF.md|5a120c51da2c23c3|firestore.rules:172|e0b13091ad8d684f|function staffTokenIsCurrent() {
+docs/FIRESTORE_RULES_DIFF.md|60de78987dfff8dd|firestore.rules:510|36b878ec8d7f39c9|request.resource.data.diff(resource.data).affectedKeys().hasOnly(['translatedText']);
+docs/FIRESTORE_RULES_DIFF.md|6a398a844f300649|FirestoreChatService.kt:1127|55e76944bce4c1e4|suspend fun clearOwnPrivateChatMessages(friendUid: String) {
+docs/FIRESTORE_RULES_DIFF.md|72c9f046fe4cb62f|FirestoreChatService.kt:142|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
+docs/FIRESTORE_RULES_DIFF.md|80cc2182ce6fe013|FirestoreChatService.kt:997|32212500497a3c1a|suspend fun paidMediaUnlockProgress(friendUid: String, messageId: String): Float? {
+docs/FIRESTORE_RULES_DIFF.md|974825ab73d68c34|FirestoreChatService.kt:661|2b1ab353d29f2461|suspend fun updateUserProfileFields(
+docs/FIRESTORE_RULES_DIFF.md|9d33d2098a854e81|FirestoreChatService.kt:1115|69d601505192e914|suspend fun updatePrivateMessageTranslation(friendUid: String, messageId: String, translatedText: St
+docs/FIRESTORE_RULES_DIFF.md|a6271f35e8a27443|FirestoreChatService.kt:1011|f3720d494167e950|suspend fun sendPrivateMessage(
+docs/FIRESTORE_RULES_DIFF.md|a6b4490412f4f8aa|firestore.rules:196|d6b369a2bae34ad3|function profileHasNoMoneyFields() {
+docs/FIRESTORE_RULES_DIFF.md|a8534bbb852ecae7|FirestoreChatService.kt:174|e729bec5cd0e06e4|suspend fun submitAgeVerification(
+docs/FIRESTORE_RULES_DIFF.md|ab8538d3ea1b1b6a|firestore.rules:277|ff3100c99564bc61|function clientWritableProfileFields() {
+docs/FIRESTORE_RULES_DIFF.md|ac6a5e9d76e39df7|FirestoreChatService.kt:633|18ded8bf826fd4b3|suspend fun updateUserProfileFieldsPartial(
+docs/FIRESTORE_RULES_DIFF.md|aea17b1decec0b90|FirestoreChatService.kt:1011|f3720d494167e950|suspend fun sendPrivateMessage(
+docs/FIRESTORE_RULES_DIFF.md|af8711f869b132a1|FirestoreChatService.kt:530|5e91be2a78e6a1cf|suspend fun submitStreamModerationReport(report: LiveStreamReport): Result<Boolean> {
+docs/FIRESTORE_RULES_DIFF.md|b08c7c2032807a4a|firestore.rules:429|717eb149d7a65369|!request.resource.data.keys().hasAny(['mediaUri']) &&
+docs/FIRESTORE_RULES_DIFF.md|b4710c0212641ff4|FirestoreChatService.kt:434|92256dbae42402ae|suspend fun sendStreamMessage(
+docs/FIRESTORE_RULES_DIFF.md|b5a989699d731350|FirestoreCallSignalingService.kt:103|6d55480320870c5a|fs.collection("calls").document(callId).set(update, SetOptions.merge())
+docs/FIRESTORE_RULES_DIFF.md|b5a989699d731350|FirestoreCallSignalingService.kt:79|f5df7a540bc2e96b|fs.collection("calls").document(callId).set(payload, SetOptions.merge())
+docs/FIRESTORE_RULES_DIFF.md|d1f03f598ddd8e59|FirestoreChatService.kt:299|54cc7a7ae75b9008|suspend fun sendMessage(
+docs/FIRESTORE_RULES_DIFF.md|f8b1c9b35a6b2d70|FirestoreChatService.kt:69|b6496159b3bcd853|open suspend fun syncUserOnSignIn(account: SignedInAccount): Result<FirestoreUserDoc> {
+docs/FIRESTORE_RULES_DIFF.md|fb019dcc52c8a17b|FirestoreChatService.kt:568|2642cf916cf6b0c3|suspend fun submitUserProfileReport(report: UserProfileReport): Result<Boolean> {
 docs/KNOWN-ISSUES.md|c8acf515036d2e3c|firestore.rules:724-738|d0fb25e789ee5ca5|(!('senderVip' in request.resource.data) || (
 docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|backend/src/server.js:194|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/calls.js:276|4464508a6e503b02|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
