@@ -194,7 +194,6 @@ docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|pushService.js:88-89|196efde6fc565d63|
 docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:1942|33755dd26fb18785|console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits,
 docs/FIRESTORE_RULES_DIFF.md|06b6070ff7e98355|FirestoreChatService.kt:1205|f56d5cb09e4be829|internal fun senderVipField(claims: Map<String, Any?>?): Boolean? =
 docs/FIRESTORE_RULES_DIFF.md|09dfe8b90b7b054a|FirestoreChatService.kt:695|6be93c5059daf3b6|suspend fun updatePrivacySettings(
-docs/FIRESTORE_RULES_DIFF.md|1018356b323738d5|firestore.rules:517|e605b255e40cddf6|match /private_chats/{chatId}/protected/{messageId} {
 docs/FIRESTORE_RULES_DIFF.md|1750ef2073fc7a0d|firestore.rules:341|b68868a09c5d0ee4|allow delete: if false;
 docs/FIRESTORE_RULES_DIFF.md|179c065630dd1077|firestore.rules:322|3ef90432132f4912|match /{path=**}/messages/{messageId} {
 docs/FIRESTORE_RULES_DIFF.md|25e0fbb11eda1f20|firestore.rules:23|9313f0c360bb81a4|function accountNotRevoked(userId) {
@@ -208,6 +207,7 @@ docs/FIRESTORE_RULES_DIFF.md|60de78987dfff8dd|firestore.rules:510|36b878ec8d7f39
 docs/FIRESTORE_RULES_DIFF.md|6a398a844f300649|FirestoreChatService.kt:1127|55e76944bce4c1e4|suspend fun clearOwnPrivateChatMessages(friendUid: String) {
 docs/FIRESTORE_RULES_DIFF.md|72c9f046fe4cb62f|FirestoreChatService.kt:142|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
 docs/FIRESTORE_RULES_DIFF.md|80cc2182ce6fe013|FirestoreChatService.kt:997|32212500497a3c1a|suspend fun paidMediaUnlockProgress(friendUid: String, messageId: String): Float? {
+docs/FIRESTORE_RULES_DIFF.md|872b380607482243|firestore.rules:517|e605b255e40cddf6|match /private_chats/{chatId}/protected/{messageId} {
 docs/FIRESTORE_RULES_DIFF.md|974825ab73d68c34|FirestoreChatService.kt:661|2b1ab353d29f2461|suspend fun updateUserProfileFields(
 docs/FIRESTORE_RULES_DIFF.md|9d33d2098a854e81|FirestoreChatService.kt:1115|69d601505192e914|suspend fun updatePrivateMessageTranslation(friendUid: String, messageId: String, translatedText: St
 docs/FIRESTORE_RULES_DIFF.md|a6271f35e8a27443|FirestoreChatService.kt:1011|f3720d494167e950|suspend fun sendPrivateMessage(

@@ -1,6 +1,6 @@
 # Firestore rules: the diff from the deployed 2 December ruleset to main
 
-What this answers: the project's live Firestore rules were deployed on 2 December and the file has moved a
+What this answers: the live ruleset was last verified on 13 December as `015b67d1`, the rules deployed on 2 December, and the file has moved a
 long way since. This is the diff, rule by rule, with what each change now refuses, which reads and writes
 the app and the backend actually make against that collection, and whether deploying it is safe as it
 stands. It is a review document, not a deploy: nothing here is applied to any project.
@@ -16,9 +16,9 @@ Verdicts are one of three, and they are about **deploying the new rules**, not a
 
 ## How the baseline was established, and what was not done
 
-- **The deployed ruleset is `015b67d1`, from main `945fdc6`.** That is recorded in the repository, not
-  remembered: `docs/PRODUCTION_READINESS.md` carries it in the row that says `firestore.rules deployed to
-  (default)` is LIVE, with the ruleset id and the commit.
+- **The live ruleset was last verified on 13 December as `015b67d1`, from main `945fdc6`.** That value is
+  recorded in the repository, not remembered: `docs/PRODUCTION_READINESS.md` records it as the deployed
+  ruleset, but does not establish that it remains current today.
 - **The file at `945fdc6` is byte-identical to the file at `15732014`**, the last commit that touched
   `firestore.rules` before that evening's deploy: the two blobs have the same md5
   (`99558598d455fc62df7b8bd2573e7552`). So "the 2 December content" is one unambiguous file whichever of
@@ -30,8 +30,8 @@ Verdicts are one of three, and they are about **deploying the new rules**, not a
   surface has none), and security rules live in the Firebase Rules API, which nothing here can
   authenticate to. The vault holds the project's Admin SDK key, but a vault item fills a sign-in page: it
   does not hand a key to a program, and the Admin SDK's own APIs do not read security rules anyway. So
-  this is a **git-history diff**: it says what deploying main would change, and it does not claim the live
-  project holds anything other than `015b67d1`.
+  this is a **git-history diff**: it says what deploying main would change, and it does not claim that
+  `015b67d1` is still active today; the ID was last verified on 13 December.
 - **The repository's own rules suite was not run** (`scripts/run-rules-tests.sh` needs the Firebase
   emulator and its jars, which are not installed here). Everything below is read from the two rule files
   and from the call sites named in each section, not from a green test run.
@@ -137,13 +137,13 @@ you now fails instead of arriving. That is the feature, and the app already repo
 charge writes `isUnlocked` and `unlockProgress` from the client and is refused.** The build at this commit
 writes neither.
 
-### `private_chats/{chatId}/protected/{messageId}` - absent from the deployed ruleset
+### `private_chats/{chatId}/protected/{messageId}` - absent from ruleset `015b67d1` (last verified live on 13 December)
 
 | Rule | 2 December | main | Commit | Verdict |
 |---|---|---|---|---|
 | the whole subcollection | no rule exists, so the default applies and every client read and write is refused | read: the sender only; create: the sender, with the pair shape, the recipient's DM clause, a price inside the band for the kind, and the media paths pinned to this seller's own object; delete: the sender; and no update rule at all, so after creation only the Admin SDK writes it | `#50`, `#626`, `#627`, `#633`, `#643`, `#648`, `#867`, `#909` | the known gap |
 
-This is the subcollection that fails against the live project today. The rule block starts at the `protected` match, `firestore.rules:517`. The app's write is the first
+If the live project still uses ruleset `015b67d1`, this is the subcollection that fails against it. The rule block starts at the `protected` match, `firestore.rules:517`. The app's write is the first
 thing `sendPrivateMessage` does, at `FirestoreChatService.kt:1011`: the payload document is awaited
 before the message is written, so a refusal there returns a failed send rather than a message without its
 image. A seller sees "not sent", not
@@ -249,9 +249,9 @@ hostile client could do, and the app never did those things.
 
 ## 5. What this document does not know
 
-- **Whether the live project's ruleset is still `015b67d1`.** The baseline comes from the repository's own
-  record. If someone deployed rules from a branch after 2 December, the baseline is wrong and so is the
-  diff; the console's ruleset id settles it in one look.
+- **The live project's current ruleset is unverified; `015b67d1` was last verified on 13 December.** The baseline
+  comes from the repository's own record. If someone deployed rules from a branch after 2 December, the
+  baseline is wrong and so is the diff; the console's ruleset id settles it in one look.
 - **Whether the rules pass their own suite at this commit.** They are exercised in CI, and the suite was
   not run here.
 - **What real documents look like.** The age and profile rows above reason from the app's payloads, not
