@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { moneyAccountReadOnly, PLATFORM_TREASURY_UID } from './ledger/sharedLedgerHelpers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -174,7 +175,44 @@ export async function runPreMigrationRepairs(
   return results;
 }
 
-export async function runMigrations(pool, { migrationsDir = DEFAULT_MIGRATIONS_DIR } = {}) {
+/**
+ * The platform treasury row, asserted after the migrations rather than assumed.
+ *
+ * With MONEY_ACCOUNT_READONLY on, a money transaction may not create the accounts it touches, and
+ * every gift and every charge credits the treasury through `_moneyEnsure(client, { uid:
+ * PLATFORM_TREASURY_UID })`. Nothing in the money path creates that row, so the deploy has to:
+ * migration 060 inserts it. A migration can be skipped - an operator restores a dump, edits a
+ * compose file, points the service at a database nobody migrated - and a row nobody checked is a
+ * money path that answers 409 on every charge while every other route looks healthy.
+ *
+ * So this runs on every boot (`PostgresLedgerStore.init()` calls the runner whether or not anything
+ * is pending), after the migrations rather than before them, because on a fresh database migration
+ * 060 is what creates the row. Off when the flag is off: the old path still creates the row itself,
+ * and a boot must behave exactly as it does today until someone turns the flag on.
+ *
+ * Both rows, not just the user: `_requireUserTx` reads `users` and then `wallet_accounts`, so a
+ * treasury account with no wallet is the same 409 one statement later.
+ */
+export async function assertTreasuryRow(client, { requireTreasuryRow = moneyAccountReadOnly(process.env) } = {}) {
+  if (!requireTreasuryRow) return { checked: false };
+  const res = await client.query(
+    `SELECT (SELECT count(*) FROM users WHERE uid = $1)::int AS user_rows,
+            (SELECT count(*) FROM wallet_accounts WHERE uid = $1)::int AS wallet_rows`,
+    [PLATFORM_TREASURY_UID]
+  );
+  const row = res.rows[0] || {};
+  const missing = [];
+  if (Number(row.user_rows) === 0) missing.push('users');
+  if (Number(row.wallet_rows) === 0) missing.push('wallet_accounts');
+  if (missing.length === 0) return { checked: true };
+  throw new MigrationError(
+    'TREASURY_ROW_MISSING',
+    `The platform treasury row (uid ${PLATFORM_TREASURY_UID}) is missing from ${missing.join(' and ')} while MONEY_ACCOUNT_READONLY is on: every gift and every charge credits it, and a money transaction may not create it. backend/migrations/060_platform_treasury_row.sql inserts it. Apply the migrations to this database and start the service again.`,
+    { uid: PLATFORM_TREASURY_UID, missing }
+  );
+}
+
+export async function runMigrations(pool, { migrationsDir = DEFAULT_MIGRATIONS_DIR, requireTreasuryRow = moneyAccountReadOnly(process.env) } = {}) {
   const migrations = loadMigrations(migrationsDir);
   const client = await pool.connect();
   try {
@@ -231,12 +269,17 @@ export async function runMigrations(pool, { migrationsDir = DEFAULT_MIGRATIONS_D
       }
     }
 
+    // After the last migration, not before the first: on a fresh database migration 060 is what
+    // creates the treasury row, so a check ahead of the loop would refuse the database it just built.
+    const treasury = await assertTreasuryRow(client, { requireTreasuryRow });
+
     return {
       ok: true,
       total: migrations.length,
       applied: appliedNow,
       skipped,
-      repairs
+      repairs,
+      treasury
     };
   } finally {
     client.release();

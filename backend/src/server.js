@@ -1981,17 +1981,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     .then(([store, callStore]) => console.log(`[ayer-calls-backend] Ready (ledger=${store.mode}, calls=${callStore.mode})`))
     .catch((err) => {
       const reason = err?.message || String(err);
-      if (!bootExitOnStoreFailure) {
+      // A missing treasury row (migration 060) is fatal whatever BOOT_EXIT_ON_STORE_FAILURE says: with MONEY_ACCOUNT_READONLY on, every gift and charge answers 409 and no restart creates the row.
+      const treasuryRowMissing = err?.code === 'TREASURY_ROW_MISSING';
+      if (!bootExitOnStoreFailure && !treasuryRowMissing) {
         console.error('[ayer-calls-backend] Initialization failed:', reason);
         return;
       }
       // One line, because this is what an operator reads at 2am: what failed, and what happens next.
       console.error(JSON.stringify({
-        level: 'fatal',
-        msg: 'store_init_failed',
-        error: reason,
-        action: 'exiting non-zero so the restart policy retries the container. Serving instead would answer 500 on every data route while /live kept answering 200',
-        flag: 'BOOT_EXIT_ON_STORE_FAILURE'
+        level: 'fatal', msg: treasuryRowMissing ? 'treasury_row_missing' : 'store_init_failed', error: reason,
+        action: treasuryRowMissing ? 'apply the migrations (060_platform_treasury_row.sql creates this row) and start the service again: no restart creates it' : 'exiting non-zero so the restart policy retries the container. Serving instead would answer 500 on every data route while /live kept answering 200',
+        flag: treasuryRowMissing ? 'MONEY_ACCOUNT_READONLY' : 'BOOT_EXIT_ON_STORE_FAILURE'
       }));
       process.exit(1);
     });
