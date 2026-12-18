@@ -11,7 +11,7 @@ import { AGENT_REWARD_REASONS, MAX_REWARD_COINS, MAX_REWARD_GIFTS, MAX_TRANSFER_
 import { assertCanChangeUserStatus, assertCanResolveReport, normalizeModerationResolution, BAN_OR_SUSPEND_ACTIONS, statusForModerationAction } from '../adminAuthority.js';
 import { resolveSubscriptionPlan } from '../subscriptions.js';
 import { MAX_PRIMARY_CUT_PERCENT, COINS_PER_USD, MIN_PAYOUT_COINS, giftIdBelongsToMedia, PAYOUT_HOLD_MS, resolveSettlementHoldMs, resolvePayoutHoldMs, normalizePayoutHoldHours, MAX_BROADCAST_SESSION_SECONDS, MAX_SESSION_JOINS, MAX_GIFT_FEED_LIMIT, MAX_GIFT_FEED_PAGE, TOP_GIFTS_IN_STREAM_TOTALS, GIFT_EVENT_PUBLIC_SQL, BADGE_ADMIN_USERS_LIMIT, DEFAULT_BADGE_LEVELS, validateBadgeLevels, computeBadgeLevel, badgeProgress, sanitizePhoneNumber, DAILY_BONUS_COINS, DAILY_CLAIM_COOLDOWN_MS, AGE_VERIFICATION_RESUBMIT_COOLDOWN_MS, AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW, AGE_CORRECTION_WINDOW_MS, AGE_PROVIDER_MAX_ATTEMPTS_PER_WINDOW, AGE_PROVIDER_ATTEMPT_WINDOW_MS, AGE_PROVIDER_MAX_ATTEMPTS_PER_DAY, AGE_PROVIDER_ATTEMPT_DAY_MS, startOfUtcDay, DAILY_FREE_REWARD_CAP_COINS, FIRST_PURCHASE_BONUS_MAX_COINS, resolveRankGiftDiscountEnabled, resolveAgenciesEnabled, resolveFirstPurchaseBonusPercent, ALLOWED_CLIENT_SPEND_ENTRY_TYPES, SERVER_ONLY_SPEND_ENTRY_TYPES, MAX_PAID_MEDIA_COINS, shapeLeaderboardEntry, shapeLeaderboardResponse, clampLeaderboardLimit, SERVER_MISSION_CATALOG, DEFAULT_ECONOMY_CONFIG, normalizeGiftFeedCursor, generateReferralCode, hashDeviceId, requireDeviceHash, computeExactAgeFromDob, REPORT_THRESHOLD_BAN, VALID_USER_STATUSES, VALID_ADMIN_ROLES, resolveAdminRoleSync, assertAccountActive, assertGiftRecipientEligible, assertAdultVerified, normalizeMinPlatformPercent, validateCommissionPair, computeRevenueSplit, agentRateCeiling, readPrimaryCutPercent, splitAgentShare, sanitizeSpendDescription, SAFETY_CASE_STEPS, isChildSafetyReport, cleanSafetyReference, payoutTerms, resolveIapAmount, assertActionAppliesToReport, assertSamePayoutAttempt, MAX_OPEN_AGENCY_INVITES, resolveAgencyInviteTtlMs, isLegacyMintedUid, normalizeInvitePhone, normalizeInviteEmail, normalizeInviteContact, normalizeInviteRate, publicAgencyInvite } from './ledgerRules.js';
-import { roleAuditSnapshot, sameConfigValue, isSystemReviewer, ageCooldownSentence, ageRateLimitedSentence, ageCorrectionLimitedSentence, coinTransferDebits, mediaRecoveryCharges, groupPaidMediaCharges, isProfileHiddenFrom, PLATFORM_TREASURY_UID, PAID_MEDIA_RECOVERY_LIST_LIMIT } from './sharedLedgerHelpers.js'; import { createPlatformRevenueSnapshot } from '../platformRevenueSnapshot.js';
+import { roleAuditSnapshot, sameConfigValue, isSystemReviewer, ageCooldownSentence, ageRateLimitedSentence, ageCorrectionLimitedSentence, coinTransferDebits, mediaRecoveryCharges, groupPaidMediaCharges, isProfileHiddenFrom, PLATFORM_TREASURY_UID, PAID_MEDIA_RECOVERY_LIST_LIMIT, moneyAccountReadOnly } from './sharedLedgerHelpers.js'; import { createPlatformRevenueSnapshot } from '../platformRevenueSnapshot.js';
 import { CREATOR_LEADERBOARD_SQL, readLeaderboardSnapshot, resolveLeaderboardSnapshotConfig } from '../leaderboardSnapshot.js';
 
 export class PostgresLedgerStore {
@@ -40,7 +40,7 @@ export class PostgresLedgerStore {
   }
 
   async init() {
-    const migrations = await runMigrations(this.pool);
+    const migrations = await runMigrations(this.pool, { requireTreasuryRow: this._moneyReadOnlyEnsure() }); // the treasury row every charge credits; see assertTreasuryRow in migrator.js
     return { ok: true, mode: this.mode, migrations, platformRevenueSnapshot: this._startPlatformRevenueSnapshot() };
   }
 
@@ -174,8 +174,8 @@ export class PostgresLedgerStore {
    * create.
    */
   _moneyReadOnlyEnsure() {
-    const flag = String(this.env?.MONEY_ACCOUNT_READONLY ?? '').trim().toLowerCase();
-    return flag === 'true' || flag === '1';
+    // One parse for the charge and for the boot check: sharedLedgerHelpers.moneyAccountReadOnly.
+    return moneyAccountReadOnly(this.env);
   }
 
   /**

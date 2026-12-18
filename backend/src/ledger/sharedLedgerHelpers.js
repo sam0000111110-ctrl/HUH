@@ -1,6 +1,24 @@
 export const PLATFORM_TREASURY_UID = '__platform__';
 
 /**
+ * Whether a money transaction may only read the rows it touches, or may still create them.
+ *
+ * `MONEY_ACCOUNT_READONLY`, off by default. On, a charge never creates an account and every account it
+ * touches has to exist already: minting a user row while holding money locks was the bug, not a
+ * feature. The account gate (`accountGate.js`) creates a row once, on a user's first request, and it
+ * runs before the money transaction begins.
+ *
+ * Read here rather than in each caller because two places now ask the question - the ledger store,
+ * which decides how a charge reads its accounts, and the migration runner, which refuses to serve
+ * when the platform treasury row the charge credits is missing. A second copy of the parse is a
+ * second answer to one question.
+ */
+export function moneyAccountReadOnly(env) {
+  const flag = String(env?.MONEY_ACCOUNT_READONLY ?? '').trim().toLowerCase();
+  return flag === 'true' || flag === '1';
+}
+
+/**
  * The role and contract fields an admin edit can change, as they stood before the write.
  *
  * The audit row for ADMIN_UPDATE_USER_ROLES recorded only the state after the change, so a promotion
