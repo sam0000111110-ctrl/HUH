@@ -36,9 +36,15 @@ export function signHs256Jwt(payload, apiSecret) {
  * Verifies a LiveKit webhook Authorization token against the exact body that arrived.
  * LiveKit signs a `sha256` claim (base64 of the body hash), so a captured token cannot be
  * replayed with a different body. A token without that claim is refused.
+ *
+ * `expectedIssuer` is the API key this deployment mints and receives under: that is what
+ * `createParticipantToken` and `createRoomAdminToken` write, and what LiveKit's webhook sender
+ * signs with (`auth.NewAccessToken(apiKey, apiSecret)` sets `iss` from that key). The route passes
+ * `env.LIVEKIT_API_KEY`; an unset key leaves it empty and the issuer comparison is skipped, which
+ * is the dev shape only - production boot requires the key (`validateProductionEnv`).
  */
-export function verifyLivekitWebhook(token, apiSecret, rawBody, nowSec = Math.floor(Date.now() / 1000)) {
-  const payload = verifyHs256Jwt(token, apiSecret, nowSec);
+export function verifyLivekitWebhook(token, apiSecret, rawBody, nowSec = Math.floor(Date.now() / 1000), expectedIssuer = '') {
+  const payload = verifyHs256Jwt(token, apiSecret, nowSec, expectedIssuer);
   if (typeof payload.sha256 !== 'string' || !payload.sha256) {
     throw new Error('Webhook token has no body hash');
   }
@@ -50,7 +56,7 @@ export function verifyLivekitWebhook(token, apiSecret, rawBody, nowSec = Math.fl
   return payload;
 }
 
-export function verifyHs256Jwt(token, apiSecret, nowSec = Math.floor(Date.now() / 1000)) {
+export function verifyHs256Jwt(token, apiSecret, nowSec = Math.floor(Date.now() / 1000), expectedIssuer = '') {
   if (!token || typeof token !== 'string') {
     throw new Error('Missing JWT token');
   }
@@ -75,11 +81,30 @@ export function verifyHs256Jwt(token, apiSecret, nowSec = Math.floor(Date.now() 
   }
 
   const payload = JSON.parse(base64UrlDecode(encodedPayload));
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('Malformed JWT payload');
+  }
+  // `exp` is required, not optional. A token without one never expires, so one captured header is
+  // replayable for as long as the secret lives - and this token is what decides whether a caller can
+  // end a broadcast or evict a viewer. Both minting paths set it (`createParticipantToken`,
+  // `createRoomAdminToken`), and LiveKit's own webhook sender builds its token through
+  // `auth.NewAccessToken(...)`, whose `ToJWT` writes `exp` from a five-minute validity, so nothing
+  // already in flight is refused by requiring it.
+  if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) {
+    throw new Error('Token has no numeric exp');
+  }
   if (typeof payload.nbf === 'number' && nowSec < payload.nbf) {
     throw new Error('Token not yet active');
   }
-  if (typeof payload.exp === 'number' && nowSec >= payload.exp) {
+  if (nowSec >= payload.exp) {
     throw new Error('Token expired');
+  }
+  // The issuer is the API key the token claims to be signed for, and the minting side sets it to
+  // this deployment's key (`iss: apiKey`). Checking it means a token signed with our secret under
+  // any other key name is not accepted as ours. Callers that have no key to compare against pass
+  // nothing and keep the signature-and-expiry check alone.
+  if (expectedIssuer && payload.iss !== expectedIssuer) {
+    throw new Error('Token issuer does not match');
   }
   return payload;
 }

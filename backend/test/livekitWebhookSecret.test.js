@@ -77,7 +77,7 @@ test('a correctly signed room_finished reaches the route and ends the live call'
 
     const body = JSON.stringify({ event: 'room_finished', room: { name: call.roomName } });
     const sha256 = crypto.createHash('sha256').update(body, 'utf8').digest('base64');
-    const jwt = signHs256Jwt({ sha256, exp: Math.floor(Date.now() / 1000) + 60 }, env.LIVEKIT_API_SECRET);
+    const jwt = signHs256Jwt({ iss: env.LIVEKIT_API_KEY, sha256, exp: Math.floor(Date.now() / 1000) + 60 }, env.LIVEKIT_API_SECRET);
     const res = await fetch(`${srv.baseUrl}/api/webhooks/livekit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt}` },

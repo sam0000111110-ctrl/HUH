@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { createCallServer } from '../src/server.js';
 import { runContentPurge } from '../src/contentPurge.js';
+import { purgeQueueId, isPurgeQueueId } from '../src/contentRetention.js';
 
 process.env.FIRST_PURCHASE_BONUS_PERCENT = '0';
 process.env.RANK_GIFT_DISCOUNT_ENABLED = 'false';
@@ -591,4 +593,23 @@ test('the first attempt is stamped on the row once, and kept when the row is ret
   const second = rowWrites()[1];
   assert.equal(second.fields.firstAttemptAt, FIRST, 'the first attempt is carried again, not overwritten by a retry');
   assert.notEqual(second.fields.lastAttemptAt, undefined);
+});
+
+// The purge-queue row id is an identity, not a checksum: it is the address a retry writes to, so the
+// same work has to land on the same document. sha1 was the default it was written with, and its
+// collision resistance is gone; sha256 costs nothing here. The id is truncated to 24 hex digits for
+// a readable path segment, which is what isPurgeQueueId accepts.
+test('the purge queue id is derived with sha256, and is still the shape the queue accepts', () => {
+  const key = `private_chats/c1/messages/m1`;
+  const expected = crypto.createHash('sha256').update(key).digest('hex').slice(0, 24);
+  const sha1Id = crypto.createHash('sha1').update(key).digest('hex').slice(0, 24);
+
+  assert.equal(purgeQueueId('OPEN_REPORT', key), `OPEN_REPORT_${expected}`);
+  assert.notEqual(purgeQueueId('OPEN_REPORT', key), `OPEN_REPORT_${sha1Id}`, 'not the sha1 digest');
+  assert.equal(isPurgeQueueId(purgeQueueId('OPEN_REPORT', key)), true, 'the queue and the admin route accept it');
+
+  // Deterministic, and still one row per key rather than one per call.
+  assert.equal(purgeQueueId('OPEN_REPORT', key), purgeQueueId('OPEN_REPORT', key));
+  assert.notEqual(purgeQueueId('OPEN_REPORT', key), purgeQueueId('OPEN_REPORT', `${key}2`));
+  assert.notEqual(purgeQueueId('OPEN_REPORT', key), purgeQueueId('MESSAGE_MEDIA', key), 'the kind is in the id');
 });

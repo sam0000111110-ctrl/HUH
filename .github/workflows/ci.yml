@@ -509,6 +509,14 @@ jobs:
       # these rules were written to remove.
       - name: Doc citations point where they say
         run: node scripts/check-doc-citations.mjs --strict
+      # The backend must not store a password with a fast hash, and nothing here may reach for a
+      # password-hashing primitive without the build saying so: bcrypt, scrypt, pbkdf2 or argon2
+      # anywhere in backend/src or backend/scripts, a backend dependency that ships one, or a
+      # createHash('md5'|'sha1') over anything named like a password or secret. It reads text, so it
+      # is a floor and not a scanner - CodeQL's js/insufficient-password-hash stays the data-flow
+      # check and is not excluded anywhere. A planted bcrypt file exits 1; this tree exits 0.
+      - name: No password hashing arrives in the backend unnoticed
+        run: node scripts/check-password-hashing.mjs
       # A continuation that is reported and not failed is the only place a wrong-but-in-range
       # continuation appears, and it prints only under --list-bare. A report nobody collects is a
       # check nobody runs, so the job keeps the whole thing: every continuation, its verdict, and the
