@@ -254,7 +254,7 @@ jobs:
       # no result at all. Both run on failure too, because a red is exactly when the evidence matters.
       - name: Unit test results (artifact, kept even when a test fails)
         if: always() && needs.changes.outputs.app == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unit-test-results
           path: app/build/test-results/testDebugUnitTest
@@ -299,7 +299,7 @@ jobs:
         # gate above (or the unit tests before it) went red on it. The artifact is how that generated
         # JSON reaches a machine without an Android SDK, so it has to survive a failed job.
         if: ${{ !cancelled() && needs.changes.outputs.app == 'true' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: room-schemas
           path: app/schemas
@@ -408,7 +408,7 @@ jobs:
       # after the workspace is gone. Play needs its own copy at upload time (docs/RUNBOOK.md).
       - name: R8 mapping (artifact)
         if: always() && needs.changes.outputs.app == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: r8-mapping
           path: app/build/mapping
@@ -529,7 +529,7 @@ jobs:
           node scripts/check-doc-citations.mjs --list-bare | tee citation-continuations.txt
       - name: Keep the continuation report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: citation-continuations
           path: citation-continuations.txt
@@ -547,7 +547,7 @@ jobs:
           node scripts/check-doc-citations.mjs --base origin/main --warn-shifts | tee citation-shifts.txt
       - name: Keep the shift report
         if: always() && hashFiles('citation-shifts.txt') != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: citation-shifts
           path: citation-shifts.txt
