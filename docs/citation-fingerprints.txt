@@ -428,6 +428,9 @@ docs/legal/owner-facts-needed.md|a56baf6d3a76e4fd|backend/src/accountAuthDeletio
 docs/legal/owner-facts-needed.md|c6ec2a654e78fa4d|backend/src/hardening.js:150|429002dee99ccf20|problems.push('No moderation provider is configured (GOOGLE_VISION_API_KEY, SIGHTENGINE_API_USER/SEC
 docs/legal/owner-facts-needed.md|c6ec2a654e78fa4d|backend/src/moderationService.js:339|6d1aaffa532f1661|const preferred = String(env.MODERATION_PROVIDER || '').trim().toLowerCase();
 docs/legal/README.md|72ea0d7111deb9ab|backend/src/accountAuthDeletion.js:33|6ac443a57d34d251|export async function deleteAuthUserForDeletedAccount({ adminBridge, uid } = {}) {
+docs/LOAD_TEST_2026-12-18.md|91de7067bf196ac7|src/ledger/postgresLedgerStore.js:107|5630b2b818b4c813|async _ensureUserTx(client, { uid, displayName = '', email = '', phoneNumber = '', phoneVerified = f
+docs/LOAD_TEST_2026-12-18.md|9a0b393593d6adf0|src/ledger/postgresLedgerStore.js:246-261|5ab4a20c63ce0994|async _creditPlatformRevenueTx(client, { amount, idempotencyKey, referenceId = null, description, me
+docs/LOAD_TEST_2026-12-18.md|d5e156e7de034cf6|src/ledger/sharedLedgerHelpers.js:1|f0f10c27d62f9806|export const PLATFORM_TREASURY_UID = '__platform__';
 docs/PAID_MEDIA_REFUNDS.md|3b0d8e9a581f874a|app/src/main/java/com/example/ui/screens/PrivateChatMessageBubble.kt:605|4d4cdf873ee94829|.clickable { onRequestRefund() }
 docs/PAID_MEDIA_REFUNDS.md|4bc688d3e318e79b|app/src/main/java/com/example/data/local/PaidMediaChargedLedger.kt:54|e7e944a1519096ac|fun merge(entries: List<Entry>, incoming: List<Entry>): List<Entry> {
 docs/PAID_MEDIA_REFUNDS.md|c839d9924b070461|backend/src/routes/wallet.js:291|76011eb8a4e7a6fe|'GET /api/paid-media/recovery': async ({ res, user, activeLedger }) => {
