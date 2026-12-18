@@ -70,6 +70,16 @@ docs/API_CHANGES.md|803adba71677fd0a|backend/src/routes/adminRoutes.js:74|6c7a75
 docs/API_CHANGES.md|f1cefda8e1859aad|backend/src/callEngine.js:885-906|38e7737bfba2df9e|canPublishSources,
 docs/API_CHANGES.md|f1cefda8e1859aad|backend/src/callEngine.js:899-906|d9ac923058555e7b|downgradedToAudio,
 docs/API_CHANGES.md|f1cefda8e1859aad|backend/src/callEngine.js:905|22b94e5b6eafb5e4|pendingPeerLeaveAt: null,
+docs/BACKEND_HARDENING.md|12b475b38a1d5715|backend/sql/schema.sql:11|168fc54929cecaec|CREATE TABLE IF NOT EXISTS users (
+docs/BACKEND_HARDENING.md|3ec3718e255fff22|backend/src/hardening.js:230|b4c823a0a2760dd6|export function weakEtag(body) {
+docs/BACKEND_HARDENING.md|4b62631970591e9e|backend/src/authMiddleware.js:500|cbb649f80369930c|if (env.NODE_ENV === 'production' && env.ALLOW_ADMIN_API_KEY_IN_PROD !== 'true') {
+docs/BACKEND_HARDENING.md|6bb5e2110b9eee32|backend/src/authMiddleware.js:507|2d8b8542d862fa37|if (!env.ADMIN_API_KEY || !timingSafeCompareStrings(adminKeyHeader, env.ADMIN_API_KEY)) {
+docs/BACKEND_HARDENING.md|6bb5e2110b9eee32|backend/src/cryptoFields.js:19|d82aff87b5392c6b|return crypto.createHash('sha256').update(raw, 'utf8').digest();
+docs/BACKEND_HARDENING.md|ab97687aab3026d0|backend/package.json:19|b6d509963bbca1eb|"pg": "^8.13.1"
+docs/BACKEND_HARDENING.md|d828dfa2aef6b7dd|backend/src/authMiddleware.js:507|2d8b8542d862fa37|if (!env.ADMIN_API_KEY || !timingSafeCompareStrings(adminKeyHeader, env.ADMIN_API_KEY)) {
+docs/BACKEND_HARDENING.md|dcbbb7b452cdcf0b|backend/src/authMiddleware.js:350|a3273ca0285ddb73|function timingSafeCompareStrings(a, b) {
+docs/BACKEND_HARDENING.md|dce9e72375fd680a|backend/src/cryptoFields.js:19|d82aff87b5392c6b|return crypto.createHash('sha256').update(raw, 'utf8').digest();
+docs/BACKEND_HARDENING.md|ea213c742ee2ef09|backend/src/server.js:1119|e8be44f55abfeebb|user = await authenticateRequest(req, env, tokenVerifier);
 docs/BACKUP_AND_RESTORE.md|e869205cb410d728|scripts/reconcile.mjs:5|d5a04cba688387cf|//
 docs/CACHE_AND_MONEY.md|011b1734b7aec71d|backend/src/firebaseAdminBridge.js:82|212c1567a808a8d5|this.customTransport = customTransport;
 docs/CACHE_AND_MONEY.md|1a62d1d2e57d8580|backend/src/ledgerStore.js:112|3d1b305531eaf9d2|export class MemoryLedgerStore {
