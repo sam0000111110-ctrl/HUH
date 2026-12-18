@@ -43,9 +43,21 @@ const OWNED_COLLECTIONS = [
   { collectionId: 'unlocks', fieldPath: 'uid' }
 ];
 
-/** A deterministic id keeps every enqueue idempotent: the same work never queues twice. */
+/**
+ * A deterministic id keeps every enqueue idempotent: the same work never queues twice.
+ *
+ * sha256, not sha1: this digest is an identity, not a legacy checksum - it is the document id a
+ * retry has to reproduce - and sha1's collision resistance is broken. Truncated to 24 hex digits so
+ * the id stays a readable path segment, which is what `PURGE_QUEUE_ID_PATTERN` accepts below.
+ *
+ * Rows written before this change keep their sha1-derived id and stay readable and drainable: no
+ * code recomputes an id to find a row. The purge driver queries by `status` and deletes the path it
+ * read, and the admin requeue route takes the id from the URL after `isPurgeQueueId`. The one effect
+ * is that a key enqueued again after this change gets a second row beside the old one instead of
+ * merging into it, and every purge step is idempotent, so the duplicate finishes harmlessly.
+ */
 export function purgeQueueId(kind, key) {
-  const digest = createHash('sha1').update(String(key)).digest('hex').slice(0, 24);
+  const digest = createHash('sha256').update(String(key)).digest('hex').slice(0, 24);
   return `${kind}_${digest}`;
 }
 
