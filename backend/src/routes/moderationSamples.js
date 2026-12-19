@@ -86,6 +86,10 @@ export function createModerationSamplesRoutes({ adminBridge, endStreamForModerat
           targetUserId: sampleStream.hostUid || user.uid,
           streamId: sampleStream.id,
           reporterUid: 'system_moderation',
+          // The one reporter whose word needs no relationship: the platform's own moderation saw the
+          // content itself.
+          countsTowardBan: true,
+          trustEvidence: 'SYSTEM',
           reason: `رصد آلي لمخالفة (${(sampleResult.sample.labels || []).join(', ') || 'CONTENT_VIOLATION'})`,
           details: `sampleId=${sampleResult.sample.id}; provider=${sampleResult.sample.provider}`
         }).catch(() => {});

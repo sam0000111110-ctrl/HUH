@@ -19,8 +19,11 @@ async function fileReports(store, { targetUid, count, reason = 'abuse', status =
   const filed = [];
   for (let i = 0; i < count; i += 1) {
     const reporterUid = uid('reporter');
+    // countsTowardBan is the caller's verdict: the store counts only a filing that was allowed to
+    // count (src/reportTrust.js decides at the route, from a chat or a call the server saw). These
+    // suites are about the threshold's arithmetic, so they say yes and vary only the distinctness.
     const report = await store.createModerationReport({
-      reportType: 'USER_PROFILE', targetUserId: targetUid, reporterUid, reason
+      reportType: 'USER_PROFILE', targetUserId: targetUid, reporterUid, reason, countsTowardBan: true
     });
     if (status !== 'PENDING_REVIEW') {
       // Dismissed or otherwise closed by moderation: the count must not include it.
@@ -64,7 +67,7 @@ test('the same reporter ten times does not count as ten', async () => {
   for (let i = 0; i < 10; i += 1) {
     // Distinct messages keep the dedupe from collapsing them into one row.
     await store.createModerationReport({
-      reportType: 'USER_PROFILE', targetUserId: target, reporterUid: reporter, reason: 'abuse', messageId: `m_${i}`, chatId: 'c_1'
+      reportType: 'USER_PROFILE', targetUserId: target, reporterUid: reporter, reason: 'abuse', messageId: `m_${i}`, chatId: 'c_1', countsTowardBan: true
     });
   }
   assert.equal(await store.countDistinctReportersAgainst({ targetUid: target, sinceMs: 0 }), 1);

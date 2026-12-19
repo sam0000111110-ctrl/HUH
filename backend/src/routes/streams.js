@@ -284,6 +284,11 @@ export function createStreamsRoutes({ auditEngineStreamEnd, callReliabilityConfi
         streamId,
         reporterUid: user.uid,
         reason: reasonText,
+        // Filed, queued and counted against the daily allowance, and not toward the automatic ban: a
+        // viewer and a host are not people who have met, and ten viewers stopping one host's stream
+        // is the same shape of attack as ten accounts reporting the host. A moderator sees the stops.
+        countsTowardBan: false,
+        trustEvidence: 'NO_RELATIONSHIP',
         details: streamEnd.streamEnded
           ? 'EMERGENCY_STOP_TRIGGERED'
           : `EMERGENCY_STOP_ROOM_STILL_LIVE:${streamEnd.roomCloseError || 'unknown'}`

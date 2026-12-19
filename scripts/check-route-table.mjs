@@ -56,6 +56,7 @@ const MIDDLEWARE = [
   [/^const isAdminRequest = pathname\.startsWith\('\/api\/admin\/'\)/, 'which gate to read fresh; not a dispatch'],
   [/^const appealPath = method === 'POST' && pathname === '\/api\/moderation\/appeal'/, 'the banned-account appeal exemption, applied before dispatch'],
   [/^if \(requestDeviceId\)/, 'the device ban check'],
+  [/^if \(isDeviceSensitiveRoute\(method, pathname\)\)/, 'the required device id on the two routes that mint free coins; a refusal, not a dispatch'],
   [/^if \(!appealExempt\) assertAccountActive/, 'the account gate'],
   [/^if \(tokenRevocationEnabled\)/, 'the token-revocation check'],
 ];

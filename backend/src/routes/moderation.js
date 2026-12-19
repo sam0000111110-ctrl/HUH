@@ -10,8 +10,15 @@
 import { ADMIN_PERMISSIONS, assertAdminPermission } from '../authMiddleware.js';
 import { CallEngineError } from '../callEngine.js';
 import { MODERATION_REPORTS_PER_DAY, URGENT_TARGETS_PER_HOUR, isChildSafetyReport } from '../ledgerStore.js';
+import { REPORT_TRUST, evaluateReportTrust } from '../reportTrust.js';
 
-export function createModerationRoutes({ adminBridge, logger, metrics, readJsonBody, reportsLimiter, sendJson }) {
+/**
+ * @param {object} deps
+ * @param {object|null} deps.reportTrust `{ policy, relationshipBetween }` from src/reportTrust.js.
+ *   Absent means no report can count toward the automatic ban, which is the safe direction: the
+ *   report is still filed and queued.
+ */
+export function createModerationRoutes({ adminBridge, logger, metrics, readJsonBody, reportsLimiter, sendJson, reportTrust = null }) {
   const dispatch = async ({ activeLedger, effectiveUser, method, parsedUrl, pathname, req, res, user }) => {
     // The appeal a banned account can reach. It is exempt from the account gate above for exactly
     // one case - the account is BANNED - and it is the only route that is.
@@ -82,6 +89,11 @@ export function createModerationRoutes({ adminBridge, logger, metrics, readJsonB
       // A report that points at a message must point at one that exists and that this reporter is
       // part of. Otherwise ids can be invented freely, and every invented pair makes a distinct row
       // the dedupe cannot collapse.
+      //
+      // A verified reference is also the strongest relationship evidence there is: the chat id is the
+      // two uids sorted, the route refuses anything else, and the message has to exist inside it. So
+      // the one-tap report a person files from inside a chat always counts toward the automatic ban.
+      let messageVerified = false;
       if (body.messageId || body.chatId) {
         const targetUid = String(body.targetUserId || '').trim();
         const expectedChatId = [String(user.uid), targetUid].sort().join('_');
@@ -98,6 +110,7 @@ export function createModerationRoutes({ adminBridge, logger, metrics, readJsonB
         if (!referenced || referenced.exists === false) {
           throw new CallEngineError('REPORT_MESSAGE_NOT_FOUND', 'الرسالة المشار إليها غير موجودة', 404);
         }
+        messageVerified = true;
       }
       const counts = await activeLedger.countReporterReportsToday({ reporterUid: user.uid });
       const spentAllowance = counts.normal >= MODERATION_REPORTS_PER_DAY;
@@ -118,6 +131,19 @@ export function createModerationRoutes({ adminBridge, logger, metrics, readJsonB
         const distinctTargets = await activeLedger.countUrgentTargetsSince({ reporterUid: user.uid, sinceMs });
         urgentQueued = distinctTargets >= URGENT_TARGETS_PER_HOUR;
       }
+      // Whether this report may count toward the automatic ban. The filing is unconditional - a
+      // genuine report from a stranger is still worth a moderator - and this decides only whether it
+      // moves a threshold that bans an account and the devices it has been seen on. src/reportTrust.js
+      // holds the rule and why each signal can be trusted.
+      const trust = await evaluateReportTrust({
+        activeLedger,
+        probe: reportTrust?.relationshipBetween || null,
+        policy: reportTrust?.policy || REPORT_TRUST,
+        reporterUid: user.uid,
+        targetUid: body.targetUserId || null,
+        chatId: body.chatId || null,
+        messageVerified
+      });
       const report = await activeLedger.createModerationReport({
         reportType: body.reportType || 'USER_PROFILE',
         targetUserId: body.targetUserId || null,
@@ -131,7 +157,12 @@ export function createModerationRoutes({ adminBridge, logger, metrics, readJsonB
         details: body.details || '',
         // Ordering for the queue, never a reason to refuse: the account had spent its ordinary
         // allowance, or the report's type and reason disagree about whether it is a safety report.
-        lowTrust: spentAllowance || urgentQueued || (typeSaysUrgent !== reasonSaysUrgent)
+        lowTrust: spentAllowance || urgentQueued || (typeSaysUrgent !== reasonSaysUrgent),
+        // Stored with the row: the threshold counts this report only when it is true, and the reason
+        // it is false is what lets a moderator see that a flood is made of accounts that never met
+        // the person they are reporting.
+        countsTowardBan: trust.countsTowardBan,
+        trustEvidence: trust.evidence
       });
       if (report.priority === 'URGENT') {
         // Child-safety report: make it loud. Ids only, never the report text.

@@ -38,6 +38,8 @@ import { createAccountGate } from './accountGate.js';
 import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js'; import { publishCapFor, resolveLiveKitCostConfig } from './livekitCost.js'; import { createLiveKitCostMeter } from './livekitCostMeter.js';
 import { createPubsubOidcVerifier } from './pubsubOidc.js';
 import { createAppCheckVerifier, isAppCheckExemptPath, resolveAppCheckMode, appCheckBootWarning, APP_CHECK_MODES } from './appCheck.js';
+import { checkDeviceId, isDeviceSensitiveRoute } from './deviceTrust.js';
+import { createReportRelationshipProbe, resolveReportTrustPolicy } from './reportTrust.js';
 import { installOutboundFetchGuard } from './outboundHttp.js';
 import { createAppCopyRoutes } from './routes/appCopy.js';
 import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
@@ -1297,7 +1299,19 @@ export function createCallServer({
       const appealPath = method === 'POST' && pathname === '/api/moderation/appeal';
       const bannedAccount = String(gateState.user?.status || '').toUpperCase() === 'BANNED';
       const appealExempt = appealPath && bannedAccount;
+      // The device claim is the client's word and is never proof of anything, so it is trusted for
+      // exactly two things: it is recorded, and its absence is a refusal where a route needs it. The
+      // routes that need it are the two that mint free coins (src/deviceTrust.js says why only those
+      // and why nothing else can be added without an app release). Everything that used to read the
+      // header sat inside `if (deviceId)`, so leaving it off skipped the check instead of failing it.
       const requestDeviceId = req.headers['x-device-id'] || null;
+      if (isDeviceSensitiveRoute(method, pathname)) {
+        const verdict = checkDeviceId(requestDeviceId);
+        if (!verdict.ok) {
+          metrics.inc('device_id_refused_total', { route: routeLabel(pathname), code: verdict.code });
+          return sendJson(res, 400, { error: verdict.code, message: verdict.message });
+        }
+      }
       if (requestDeviceId) {
         // One row per device, refreshed at most hourly per process: this records which account last
         // used a device, it is not an event log, and a write per request would be a write per request.
@@ -1910,7 +1924,20 @@ export function createCallServer({
   const ageVerificationRoutes = createAgeVerificationRoutes({ applyClaimsWrite, mirrorUnderageLock, readJsonBody, sendJson });
   const agencyRoutes = createAgencyRoutes({ assertFeatureEnabled, deliverAgencyInvite, featureFlags, inviteDeliveryOutcome, readJsonBody, sendJson });
   const transfersRoutes = createTransfersRoutes({ assertFeatureEnabled, featureFlags, readJsonBody, sendJson });
-  const moderationRoutes = createModerationRoutes({ adminBridge, logger, metrics, readJsonBody, reportsLimiter, sendJson });
+  // The report route decides whether a filing may count toward the automatic ban, and it can only do
+  // that with the two things the store cannot see: the chat document and the call engine.
+  const moderationRoutes = createModerationRoutes({
+    adminBridge,
+    logger,
+    metrics,
+    readJsonBody,
+    reportsLimiter,
+    sendJson,
+    reportTrust: {
+      policy: resolveReportTrustPolicy(env),
+      relationshipBetween: createReportRelationshipProbe({ adminBridge, getCallEngine: () => callEngine })
+    }
+  });
   const blocksRoutes = createBlocksRoutes({ readJsonBody, sendJson });
   const accountRoutes = createAccountRoutes({ accountGate, adminBridge, fetchImpl, markAccessRevoked, sendJson, terminateAllUserRealtimeSessions });
   const moderationSamplesRoutes = createModerationSamplesRoutes({ adminBridge, endStreamForModeration, modService, readJsonBody, realtimeEngine, sendJson });

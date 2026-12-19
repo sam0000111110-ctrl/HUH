@@ -150,8 +150,10 @@ test('memory: the tenth report still bans the account, end to end, and mints no 
 
   let tenth = null;
   for (let i = 0; i < 10; i += 1) {
+    // The threshold counts only filings the caller allowed to count; that verdict is made at the
+    // report route (src/reportTrust.js). This suite is about the ban landing, so it says yes.
     tenth = await store.createModerationReport({
-      reportType: 'USER_PROFILE', targetUserId: 'target_1', reporterUid: `reporter_${i}`, reason: 'abuse'
+      reportType: 'USER_PROFILE', targetUserId: 'target_1', reporterUid: `reporter_${i}`, reason: 'abuse', countsTowardBan: true
     });
   }
   assert.equal(tenth.thresholdBan && tenth.thresholdBan.applied, true, 'ten distinct reporters still ban the account');

@@ -744,6 +744,9 @@ ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS low_trust BOOLEAN NOT NU
 CREATE INDEX IF NOT EXISTS moderation_reports_open_low_trust_idx ON moderation_reports (low_trust DESC, created_at DESC, id DESC) WHERE status = 'PENDING_REVIEW';
 ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS external_report_ref TEXT;
 ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS external_reported_at TIMESTAMPTZ;
+ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS counts_toward_ban BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS trust_evidence TEXT;
+CREATE INDEX IF NOT EXISTS idx_moderation_reports_counting_threshold ON moderation_reports (target_user_id, created_at DESC) WHERE counts_toward_ban;
 CREATE INDEX IF NOT EXISTS idx_moderation_reports_priority ON moderation_reports (priority, created_at DESC) WHERE priority <> 'NORMAL';
 CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx ON moderation_reports (target_user_id) WHERE report_type = 'MEDIA_QUOTA' AND status = 'PENDING_REVIEW';
 
