@@ -45,6 +45,7 @@ mechanism and the number behind each line, not that either stays true as the cod
 | 7 | `OBSERVABILITY_EXTRAS_ENABLED` | the request id on every log line a request touches, and a counter for money operations that failed rather than were refused. It measured free: 669.4 rps at 100 concurrent, inside the 650.0-712.3 band the same configuration produced without it. The slow-statement line from `PG_INSTRUMENTATION_ENABLED` carries the id only when this is also on |
 | 8 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot restarts the container instead of leaving a process that answers 200 on `/live` and 500 on everything that matters |
 | 9 | `MATCH_POLL_BACKOFF_ENABLED` | the app stops asking for a partner every 2 s for the whole wait: it keeps 2 s for the first 8 s and then asks every 5 s, which is 500 rps → 233 rps at 1,000 waiting users, against a pass line of about 600 rps for the whole mix |
+| 10 | `MATCH_QUALITY_ENABLED` | the queue stops pairing the same two people twice in a row: each account remembers the last five partners for 30 minutes and skips them while another candidate fits, and an account that has waited 60 s stops refusing a partner who never declared a gender, with its filter surcharge refunded. Rematch avoidance is the one matching change a user feels, and the only one here with no number behind it |
 
 **Turn 1-6 on together, in one deploy, before real traffic.** They change how the money path and the
 busiest read path behave under load, and the only honest way to know they hold is a load run at the
@@ -63,6 +64,14 @@ app's match screen polls `GET /api/match/poll` every two seconds for as long as 
 this page measured it, because the load harness is a client of its own and sends no match polls; the
 numbers in its row are arithmetic from the loop the app runs, asserted in
 `app/src/test/java/com/example/ui/MatchPollScheduleTest.kt`.
+
+**10 is independent of 1-9 and needs no app build.** It changes what the server pairs, not what the
+client sends, and it moves no price: a filter that aging waives is refunded through the refund path
+that already exists for a filter that could not be met. Its effect is smallest while the queue is thin
+- with two people waiting there is usually nobody to prefer - so the case for it grows with traffic,
+and it is the one row here whose value cannot be read off a load run at all: what it buys is fewer
+"I got the same person again" sessions, and nothing in this repository counts those (item 30 of
+`docs/VETERAN_PRACTICES_AUDIT.md`: there is no product analytics).
 
 **`PG_INSTRUMENTATION_ENABLED` is deliberately not on this list any more.** The argument for it was that
 you cannot diagnose the first incident without it, and that argument still holds. What changed is that it
@@ -86,6 +95,7 @@ windows in `docs/RETENTION.md` are not enforced yet.
 | `BOOT_EXIT_ON_STORE_FAILURE` | `false` | a store that cannot initialise at boot logs one `store_init_failed` line and exits non-zero, so the container's restart policy retries, instead of serving 500s behind a 200 on `/live` | the defect is reproducible: with the flag off the process keeps answering `/live` 200 with the database unreachable, with it on it exits 1 (`backend/test/bootStoreFailure.test.js`, `#1079`) | a database that is briefly unavailable at boot restarts the container rather than running degraded, which is the intent. It does not retry inside the process; the supervisor does | independent |
 | `TREASURY_CREDIT_LAST` | `false` | the platform revenue credit is the last statement before COMMIT in the gift transaction, so the single treasury row is not locked while the two activity counters and the gift event are written | isolated gift benchmark, 200 distinct senders, 6 s per cell: 897 tx/s at p95 210 ms with the credit where it is today, 1,145 tx/s at p95 157 ms with it last. With the treasury row removed entirely the same transaction does 2,351 tx/s at p95 39 ms, which is what the derived-treasury design is aiming at (`#1090`) | same statements, same transaction, same ledger rows; only the order changes, and nothing between the credit and the return writes. This is the safe half: the row is still the one serialisation point, and in the full mix 78% of sampled active sessions at 200 concurrent are waiting on it | independent |
 | `MATCH_POLL_BACKOFF_ENABLED` | `false` | the app's match poll keeps its two-second interval for the first eight seconds of a wait and then asks every five seconds, instead of every two seconds for as long as the user waits. The interval belongs to the client (`MatchPollSchedule`, `app/src/main/java/com/example/ui/MatchPollSchedule.kt`); the flag reaches it as `featureFlags.matchPollBackoffEnabled` on `GET /api/config/flags` | **no measurement**: arithmetic from the loop the app runs, asserted in `MatchPollScheduleTest`. A user who waits a minute sends 30 polls at two seconds and 14 with the backoff (four in the first eight seconds, then one every five), so 1,000 waiting users are 500 rps before and 233 after, against a pass line of about 600 rps for the whole mix (`docs/LOAD_TEST_2026-12-18.md`). No load run has been made with it on, and the server's half of it is one boolean in the flag object | a partner who arrives after the user's eighth second of waiting is seen up to 3 s later than today, 1.5 s on average; that is the cost, and the fast window is there so the common case - somebody already in the queue - is unchanged. It does nothing in an app build that predates the schedule: an older client ignores the flag and polls as it always did. The match queue's own stale entry expires at 90 s without a poll, so the slower interval is nowhere near it | an app build carrying `MatchPollSchedule` |
+| `MATCH_QUALITY_ENABLED` | `false` | two changes to the match queue, both in `realtimeEngine.js` and both off with this switch. (1) **Recent-partner memory**: each account remembers its last five partners for 30 minutes, and a candidate it met inside that window is skipped while another compatible candidate fits; when none fits, the same list is scanned again with the memory ignored, so the skip can never leave somebody waiting. (2) **Wait-time aging**: an account that has waited `MATCH_AGING_RELAX_AFTER_MS` (default 60 s) stops refusing a partner who never declared a gender at all, and its gender surcharge is refunded through the refund path H146 already left in the route, so the price of a match does not move. A partner who declared the *wrong* gender is still refused at any wait, and the queue order is untouched: a paid boost keeps its place ahead of a long waiter, because a boost has no refund path and demoting one would change what a buyer paid for | **no measurement of the outcome**: no rematch rate, no abandonment rate and no wait-time distribution exists, because nothing in this repository has a real population in it (item 30: no product analytics). What is proven is behaviour, in `backend/test/matchQuality.test.js`: 18 tests, including that with the flag off the same pair is paired twice in a row (the defect), that with it on the same pair is skipped while another candidate exists, that the skip yields when the queue is thin, that the memory expires, and that a 60 s waiter takes an undeclared partner with the surcharge refunded to the base price (a route-level test over the ledger: the partner pays 2 coins for a VOICE match, not 4). The Postgres side of that refund is the path `backend/test/moneyRecoveryPostgres.test.js` already drives on a real database | the aging half makes an account take a partner its filter would have refused. It pays the base price instead of the filtered price and the app's existing sentence says why ("the gender filter did not work because the other side declared no gender"), but an account that would rather keep waiting for its filter cannot. The memory half can skip a partner who was the only one available for a chat type, so a user can be paired with somebody they met instead of somebody new. Nothing here is turned on by this document | nothing: no migration, no other flag. `MATCH_AGING_RELAX_AFTER_MS` tunes the aging window; a non-positive or unreadable value falls back to 60 s |
 
 ## 3. The flags to leave off at launch
 
@@ -171,6 +181,10 @@ feature writes when it starts, or ask the endpoint the flag changes:
   server can show. The effect is in the app, where a match screen left waiting past eight seconds asks
   every five seconds instead of every two; the `GET /api/match/poll` lines in the request log show it as
   a lower rate per waiting account.
+- `MATCH_QUALITY_ENABLED`: `/health` and `GET /api/config/flags` report it. Nothing in a log line says
+  a pair was skipped or a filter waived: the observable is who gets matched, which needs a second
+  person waiting. The cheapest check is two accounts in the same chat type taking turns joining - with
+  the flag on, the second join does not hand back the account it just met while a third is waiting.
 
 ## 7. What this register does not know
 
@@ -182,6 +196,7 @@ feature writes when it starts, or ask the endpoint the flag changes:
   run measured a real client population, because the load harness has no app in it and sends no match
   polls; and nothing measured what a slower poll cadence does to how quickly people actually get
   matched, which is the number that would settle the eight-second window.
+- **`MATCH_QUALITY_ENABLED` is behaviour, not a number.** Its tests say what the queue does with the switch on and off; nothing says how many rematches or abandoned waits it removes, because the app reports no product events (item 30) and no load run carries a population of real users. Treat its launch row as a judgement with a bounded failure mode - the memory yields and the filter is refunded - not as a measured win. The window it runs on (five partners, 30 minutes, 60 s) is a starting point, not a finding.
 - **The first three were measured with the others off**, one change at a time, on a mix that removed
   the leaderboard for the money runs because its timeouts contaminated every other endpoint.
   `MONEY_READ_NO_LOCK` was measured the other way round: with `MONEY_ACCOUNT_READONLY`,
@@ -229,6 +244,7 @@ LEDGER_RETRY_LOCK_TIMEOUT=true
 MONEY_READ_NO_LOCK=true
 OBSERVABILITY_EXTRAS_ENABLED=true
 BOOT_EXIT_ON_STORE_FAILURE=true
+MATCH_QUALITY_ENABLED=true
 ```
 
 | Order | Flag | What it does, plainly |
@@ -241,6 +257,7 @@ BOOT_EXIT_ON_STORE_FAILURE=true
 | 6 | `MONEY_READ_NO_LOCK` | the wallet summary and the badges route stop taking a write lock, so a summary cannot fail because a charge is holding the row. The trade is stated: a summary read during a charge can show the balance from just before it |
 | 7 | `OBSERVABILITY_EXTRAS_ENABLED` | every log line a request causes carries the request id, and failed money operations are counted separately from refused ones. It measured free, and there is no reason to run without it |
 | 8 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot makes the container exit and restart, instead of staying up answering 200 on the health probe and 500 on everything that matters |
+| 10 | `MATCH_QUALITY_ENABLED` | the queue stops giving you the same person twice in a row, and stops leaving a filtered deck waiting for ever: after a minute it will take a partner who never declared a gender, and give back the coins the filter cost. The queue order and every price stay as they are |
 
 Turn 1 to 6 on together in one deploy, before real traffic: they change the money path and the busiest
 read path, and the only honest check is a load run at the level you mean to serve. 7 and 8 are

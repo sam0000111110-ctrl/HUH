@@ -19,6 +19,31 @@ export const MATCH_COSTS = Object.freeze({
  */
 export const MATCH_FILTER_SURCHARGE_COINS = 2;
 
+/**
+ * Matching quality (`MATCH_QUALITY_ENABLED`): two things this queue never had, and the numbers they
+ * run on. Both are off by default, and off is the queue exactly as it was - no partner is
+ * remembered, no candidate is aged, and the scan order is the boost-then-join-time sort.
+ *
+ * `relaxAfterMs` is when a waiting account stops refusing a partner who never declared a gender at
+ * all - the one refusal that can leave a filtered deck waiting for ever, because a side that never
+ * set a gender arrives as ANY and no filter it did not set can ever be met. A partner who declared
+ * the wrong gender is still refused at any age: the promise a filter makes is the gender it names.
+ *
+ * The partner memory is a preference and never a block: the queue yields it when nothing else fits
+ * (see joinMatchQueue), so remembering five people cannot leave someone waiting.
+ *
+ * What aging deliberately does **not** do is reorder the queue. A boost is bought with coins and no
+ * refund path exists for it, so demoting one to a long waiter would quietly change what a buyer paid
+ * for; among unboosted accounts the queue already serves the longest waiter first. If that trade
+ * should change, it is a product decision with a price, not a quality flag.
+ */
+export const MATCH_QUALITY_DEFAULTS = Object.freeze({
+  enabled: false,
+  relaxAfterMs: 60_000,
+  recentPartnerLimit: 5,
+  recentPartnerTtlMs: 30 * 60 * 1000
+});
+
 export function calculateMatchCost({ chatType = 'VIDEO', genderFilter = 'ANY', countryFilter = 'ANY' }) {
   const normalizedType = String(chatType || 'VIDEO').toUpperCase();
   const base = MATCH_COSTS[normalizedType] ?? MATCH_COSTS.VIDEO;
@@ -118,6 +143,13 @@ export class RealtimeBroadcastAndMatchEngine {
     // Whether the host's app must keep saying it is still publishing, and how long a silence may
     // last before the broadcast is ended (see sweepSilentHosts). Off by default.
     this.streamHeartbeat = { enabled: false, silenceMs: 30_000 };
+    // Matching quality: see setMatchQuality and MATCH_QUALITY_DEFAULTS. Off until the environment
+    // turns it on, and off means the queue is exactly the queue it was.
+    this.matchQuality = { ...MATCH_QUALITY_DEFAULTS };
+    // uid -> [{ partnerUid, atMs }], newest first, at most recentPartnerLimit entries. Bounded,
+    // pruned on read and swept once a minute, and forgotten on a restart exactly as the queue is.
+    this.recentPartners = new Map();
+    this.partnerMemorySweptAtMs = 0;
   }
 
   setStreamTokenRefresh({ enabled = false } = {}) {
@@ -131,6 +163,36 @@ export class RealtimeBroadcastAndMatchEngine {
       silenceMs: Math.max(0, Number(silenceMs) || 0)
     };
     return this.streamHeartbeat;
+  }
+
+  /**
+   * Recent-partner memory and wait-time aging, one switch for both.
+   *
+   * The window is the aging half: how long an account must wait before it accepts a partner who
+   * declared no gender, with the filter's surcharge refunded. A non-positive number falls back to the
+   * default instead of being honoured, because a zero would age every account the moment it joined -
+   * the aging would be off while the flag still read on.
+   */
+  setMatchQuality({
+    enabled = false,
+    relaxAfterMs = MATCH_QUALITY_DEFAULTS.relaxAfterMs,
+    recentPartnerLimit = MATCH_QUALITY_DEFAULTS.recentPartnerLimit,
+    recentPartnerTtlMs = MATCH_QUALITY_DEFAULTS.recentPartnerTtlMs
+  } = {}) {
+    const positive = (value, fallback) => {
+      const n = Number(value);
+      return Number.isFinite(n) && n > 0 ? n : fallback;
+    };
+    this.matchQuality = {
+      enabled: Boolean(enabled),
+      relaxAfterMs: positive(relaxAfterMs, MATCH_QUALITY_DEFAULTS.relaxAfterMs),
+      recentPartnerLimit: Math.floor(positive(recentPartnerLimit, MATCH_QUALITY_DEFAULTS.recentPartnerLimit)),
+      recentPartnerTtlMs: positive(recentPartnerTtlMs, MATCH_QUALITY_DEFAULTS.recentPartnerTtlMs)
+    };
+    // Off leaves no state behind: a switch turned off mid-run must not keep deciding anything, and
+    // turning it back on starts from an empty memory rather than a stale one.
+    if (!this.matchQuality.enabled) this.recentPartners.clear();
+    return this.matchQuality;
   }
 
   setStreamHostGrace({ enabled = false, graceMs = 10_000 } = {}) {
@@ -250,18 +312,81 @@ export class RealtimeBroadcastAndMatchEngine {
     }
   }
 
-  _areCompatible(a, b) {
+  /** How long this entry has been waiting, in ms. */
+  _waitMs(entry, nowMs = this.now()) {
+    return Math.max(0, nowMs - (Number(entry?.joinedAtMs) || nowMs));
+  }
+
+  /**
+   * The partners this account met inside the memory window, or null when there is nothing to skip
+   * (the flag is off, or the account has met nobody recently). Reading prunes what has expired, so
+   * the memory is bounded by the window rather than by uptime.
+   */
+  _recentPartnerUids(uid, nowMs = this.now()) {
+    if (!this.matchQuality.enabled) return null;
+    const list = this.recentPartners.get(uid);
+    if (!list || !list.length) return null;
+    const cutoff = nowMs - this.matchQuality.recentPartnerTtlMs;
+    const fresh = list.filter((entry) => entry.atMs >= cutoff);
+    if (fresh.length !== list.length) {
+      if (fresh.length) this.recentPartners.set(uid, fresh);
+      else this.recentPartners.delete(uid);
+    }
+    return fresh.length ? new Set(fresh.map((entry) => entry.partnerUid)) : null;
+  }
+
+  /** Remembers a pair in both directions. A no-op with the flag off, so off writes no state. */
+  _recordPartners(uidA, uidB, nowMs = this.now()) {
+    const limit = this.matchQuality.recentPartnerLimit;
+    if (!this.matchQuality.enabled || limit <= 0 || !uidA || !uidB) return;
+    const remember = (uid, partnerUid) => {
+      const list = (this.recentPartners.get(uid) || []).filter((entry) => entry.partnerUid !== partnerUid);
+      list.unshift({ partnerUid, atMs: nowMs });
+      this.recentPartners.set(uid, list.slice(0, limit));
+    };
+    remember(uidA, uidB);
+    remember(uidB, uidA);
+  }
+
+  /**
+   * Drops accounts whose whole memory has expired. Once a minute, not once per join: the map holds
+   * one small entry per account that matched inside the window, and a join happens up to hundreds of
+   * times a second on a busy queue.
+   */
+  _sweepPartnerMemory(nowMs = this.now()) {
+    if (!this.matchQuality.enabled) return;
+    if (nowMs - this.partnerMemorySweptAtMs < 60_000) return;
+    this.partnerMemorySweptAtMs = nowMs;
+    const cutoff = nowMs - this.matchQuality.recentPartnerTtlMs;
+    for (const [uid, list] of this.recentPartners.entries()) {
+      const fresh = list.filter((entry) => entry.atMs >= cutoff);
+      if (fresh.length) this.recentPartners.set(uid, fresh);
+      else this.recentPartners.delete(uid);
+    }
+  }
+
+  /**
+   * Whether two queue entries may be paired.
+   *
+   * `relaxA`/`relaxB` waive that side's gender filter for one case only: the other side never
+   * declared a gender at all. The caller sets it for a side that has waited past the aging window,
+   * and it never applies to a declared-but-different gender - the promise a filter makes is the
+   * gender it names, and matching the wrong one is the complaint this queue exists to avoid.
+   */
+  _areCompatible(a, b, { relaxA = false, relaxB = false } = {}) {
     if (!a || !b || a.uid === b.uid) return false;
     if (a.blockedUids.has(b.uid) || b.blockedUids.has(a.uid)) return false;
     if (a.chatType !== b.chatType) return false;
 
     // A filter that is not ANY is a promise the deck keeps or the pair is not made. A side that
     // never declared a gender arrives as ANY, which equals no filter, so it is refused here rather
-    // than matched into a deck whose filter it never met.
-    if (a.genderFilter !== 'ANY' && b.userGender !== a.genderFilter) {
+    // than matched into a deck whose filter it never met - unless the side that set the filter has
+    // waited long enough for the queue to age (setMatchQuality), in which case the pair is made and
+    // that side's surcharge is refunded by the route.
+    if (a.genderFilter !== 'ANY' && b.userGender !== a.genderFilter && !(relaxA && b.userGender === 'ANY')) {
       return false;
     }
-    if (b.genderFilter !== 'ANY' && a.userGender !== b.genderFilter) {
+    if (b.genderFilter !== 'ANY' && a.userGender !== b.genderFilter && !(relaxB && a.userGender === 'ANY')) {
       return false;
     }
     if (a.countryFilter !== 'ANY' && b.countryCode && b.countryCode !== a.countryFilter) {
@@ -332,8 +457,12 @@ export class RealtimeBroadcastAndMatchEngine {
 
     // A profile boost is the product that sells attention, so it has to change who gets
     // matched: an account with an active boost is considered before anyone who joined earlier
-    // without one. Within each group the queue stays first-come-first-served.
+    // without one. Within each group the queue stays first-come-first-served, which is also why
+    // wait-time aging does not touch this order (see MATCH_QUALITY_DEFAULTS): among unboosted
+    // accounts the longest waiter is already first.
     const nowForBoost = this.now();
+    const qualityOn = this.matchQuality.enabled;
+    const relaxAfterMs = this.matchQuality.relaxAfterMs;
     const candidates = Array.from(this.matchQueue.entries()).sort(([, a], [, b]) => {
       const aBoosted = (a.boostedUntilMs || 0) > nowForBoost ? 1 : 0;
       const bBoosted = (b.boostedUntilMs || 0) > nowForBoost ? 1 : 0;
@@ -341,8 +470,19 @@ export class RealtimeBroadcastAndMatchEngine {
       return (a.joinedAtMs || 0) - (b.joinedAtMs || 0);
     });
 
-    for (const [partnerUid, candidate] of candidates) {
-      if (this._areCompatible(callerEntry, candidate)) {
+    // A partner this account met inside the memory window is skipped while anything else fits, and
+    // the same list is tried again with the memory ignored when nothing does: the exclusion is a
+    // preference, so remembering five people can never leave two of them waiting. With the flag off
+    // `recent` is null and the scan is the plain list it has always been.
+    const recent = this._recentPartnerUids(uid, nowForBoost);
+    const attempts = recent
+      ? [...candidates.filter(([partnerUid]) => !recent.has(partnerUid)), ...candidates]
+      : candidates;
+
+    for (const [partnerUid, candidate] of attempts) {
+      const callerRelax = qualityOn && this._waitMs(callerEntry, nowForBoost) >= relaxAfterMs;
+      const partnerRelax = qualityOn && this._waitMs(candidate, nowForBoost) >= relaxAfterMs;
+      if (this._areCompatible(callerEntry, candidate, { relaxA: callerRelax, relaxB: partnerRelax })) {
         this.matchQueue.delete(partnerUid);
         this.matchQueue.delete(uid);
 
@@ -350,19 +490,26 @@ export class RealtimeBroadcastAndMatchEngine {
         const roomName = `huh_match_${matchId}`;
         const canMedia = normalizedType !== 'TEXT';
 
-        // The filter is applied or the pair is not made. `_areCompatible` refuses a pair whenever
-        // the side that set a filter did not get the gender it asked for, and a side that never
-        // declared one arrives as ANY, which matches no filter. So the surcharge was only ever
-        // charged for a filter that ran: `genderFilterApplied` and `surchargePaid` read the same
-        // field, and the refund below is zero by construction. It stays a derivation rather than a
-        // literal 0 so that the day either predicate stops reading `genderFilter` alone, the route
-        // still receives a number it can reverse. The route's GENDER_FILTER_UNAVAILABLE branch is
-        // unreachable for the same reason, and is kept there with a comment: rows already in a
-        // ledger still have to explain themselves.
-        const genderFilterApplied = (entry) => entry.genderFilter !== 'ANY';
+        // Whether each side's gender filter was honoured, and how much of the surcharge is
+        // therefore due back. `_areCompatible` refuses a pair whenever the side that set a filter
+        // did not get the gender it asked for, so with the quality flag off this is a derivation
+        // that is zero by construction: `genderFilterApplied` and `surchargePaid` read the same
+        // field. The route's GENDER_FILTER_UNAVAILABLE branch is unreachable for that reason and is
+        // kept there with a comment, because rows already in a ledger still have to explain
+        // themselves.
+        //
+        // With the flag on there is one way a filtered side can be paired without its filter being
+        // met: it waited past `relaxAfterMs` and the partner never declared a gender at all. That
+        // side is then reported as not applied, which is what makes the route refund its surcharge -
+        // the price of a match is untouched, the coin comes back, and the app already has a sentence
+        // for it ("the gender filter did not work because the other side declared no gender"), which
+        // is exactly true here.
+        const waived = (entry, other, relax) => relax && entry.genderFilter !== 'ANY' && other.userGender === 'ANY';
         const surchargePaid = (entry) => (entry.genderFilter !== 'ANY' ? MATCH_FILTER_SURCHARGE_COINS : 0);
-        const callerGenderFilterApplied = genderFilterApplied(callerEntry);
-        const partnerGenderFilterApplied = genderFilterApplied(candidate);
+        const callerWaived = waived(callerEntry, candidate, callerRelax);
+        const partnerWaived = waived(candidate, callerEntry, partnerRelax);
+        const callerGenderFilterApplied = callerEntry.genderFilter !== 'ANY' && !callerWaived;
+        const partnerGenderFilterApplied = candidate.genderFilter !== 'ANY' && !partnerWaived;
         const callerFilterRefundCoins = callerGenderFilterApplied ? 0 : surchargePaid(callerEntry);
         const partnerFilterRefundCoins = partnerGenderFilterApplied ? 0 : surchargePaid(candidate);
 
@@ -452,6 +599,12 @@ export class RealtimeBroadcastAndMatchEngine {
 
         this.userActiveMatch.set(uid, callerPayload);
         this.userActiveMatch.set(partnerUid, partnerPayload);
+
+        // The pair is remembered once the match exists. A pair whose settlement the route then
+        // fails is aborted rather than ended, and it stays remembered: the two accounts were handed
+        // each other, so pairing them again on the next join is the same repetition.
+        this._recordPartners(uid, partnerUid, nowForBoost);
+        this._sweepPartnerMemory(nowForBoost);
 
         return {
           status: 'MATCHED',

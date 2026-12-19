@@ -120,6 +120,10 @@ export const TRACKED_FLAGS = Object.freeze([
   'OBSERVABILITY_EXTRAS_ENABLED',
   'BOOT_EXIT_ON_STORE_FAILURE',
   'MATCH_POLL_BACKOFF_ENABLED',
+  // Registered on the launch page on 19 December: matching quality changes who the queue pairs, so a
+  // run that does not record it cannot say which matching rules produced the mix it measured.
+  'MATCH_QUALITY_ENABLED',
+  'MATCH_AGING_RELAX_AFTER_MS',
   'PG_POOL_MAX',
   'PG_STATEMENT_TIMEOUT_MS',
   'PG_LOCK_TIMEOUT_MS',
