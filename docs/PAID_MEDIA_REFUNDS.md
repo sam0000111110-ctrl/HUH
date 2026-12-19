@@ -55,7 +55,7 @@ already refunded, nothing paid, under review, or refunded. `POST /api/paid-media
 with `status: REFUNDED | PENDING` and 409 with the reason when it is refused.
 
 The bubble carries the request itself, for a buyer who paid or was charged and did not receive the
-copy (`onRequestRefund` in `app/src/main/java/com/example/ui/screens/PrivateChatMessageBubble.kt:623`):
+copy (`onRequestRefund` in `app/src/main/java/com/example/ui/screens/PrivateChatMessageBubble.kt:605`):
 tapping it is the whole of the client's part, and the server decides everything after that.
 
 ## After a restart

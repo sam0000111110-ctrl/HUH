@@ -1,5 +1,7 @@
 package com.example.data
 
+import com.example.data.model.PrivateChatMessage
+
 /**
  * The thumbnail of a chat image: fetched from the server, kept for as long as its signature lives.
  *
@@ -23,6 +25,9 @@ internal object ChatMediaThumbnails {
     internal const val MAX_ENTRIES = 64
 
     internal data class Entry(val url: String, val expiresAtMs: Long)
+
+    /** The clock, so a test can walk past a signature's life without waiting for it. */
+    internal var now: () -> Long = { System.currentTimeMillis() }
 
     /**
      * Whether a bubble may ask for a thumbnail at all.
@@ -57,25 +62,18 @@ internal object ChatMediaThumbnails {
      *   flag is off, processing failed, or the object is gone. A failure is never cached, so a
      *   bubble that is redrawn can ask again.
      */
-    internal suspend fun urlFor(
-        key: String,
-        thumbPath: String?,
-        mediaPriceCoins: Int,
-        mediaKind: String?,
-        nowMs: () -> Long = { System.currentTimeMillis() },
-        ask: suspend () -> String?
-    ): String? {
-        if (!eligible(thumbPath, mediaPriceCoins, mediaKind)) return null
-        cached(cache, key, nowMs())?.let { return it }
-        val url = try {
+    internal suspend fun urlFor(message: PrivateChatMessage, ask: suspend () -> String?): String? {
+        val usable = eligible(message.mediaThumbPath, message.mediaPriceCoins, message.mediaKind)
+        val reusable = if (usable) cached(cache, message.id, now()) else null
+        val asked = if (reusable != null || !usable) null else try {
             ask()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Throwable) {
             null
         }
-        if (url.isNullOrBlank()) return null
-        remember(cache, key, Entry(url, nowMs() + URL_TTL_MS))
+        val url = reusable ?: asked?.takeIf { it.isNotBlank() }
+        if (reusable == null && url != null) remember(cache, message.id, Entry(url, now() + URL_TTL_MS))
         return url
     }
 

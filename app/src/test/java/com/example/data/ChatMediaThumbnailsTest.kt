@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.example.data.model.PrivateChatMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -19,6 +20,15 @@ import org.junit.Test
 class ChatMediaThumbnailsTest {
 
     private val thumbPath = "private_chats/uidA_uidB/uidA/msg1.thumb.webp"
+
+    /** A free chat image the server recorded a thumbnail for, unless a case says otherwise. */
+    private fun message(id: String, priceCoins: Int = 0) = PrivateChatMessage(
+        id = id,
+        senderId = "uidA",
+        mediaUri = "https://example.invalid/private_chats/uidA_uidB/uidA/$id.jpg",
+        mediaThumbPath = thumbPath,
+        mediaPriceCoins = priceCoins
+    )
 
     @Test
     fun aFreeImageWithAThumbnailIsEligible() {
@@ -65,12 +75,10 @@ class ChatMediaThumbnailsTest {
     @Test
     fun anIneligibleMessageIsNotAskedAbout() = runBlocking {
         var asked = 0
-        val url = ChatMediaThumbnails.urlFor(
-            key = "msg1",
-            thumbPath = thumbPath,
-            mediaPriceCoins = 40,
-            mediaKind = null
-        ) { asked += 1; "https://signed/thumb" }
+        val url = ChatMediaThumbnails.urlFor(message("msg1", priceCoins = 40)) {
+            asked += 1
+            "https://signed/thumb"
+        }
         assertNull(url)
         assertEquals(0, asked)
     }
@@ -80,11 +88,12 @@ class ChatMediaThumbnailsTest {
         ChatMediaThumbnails.clearCache()
         var asked = 0
         var now = 1_000L
-        val first = ChatMediaThumbnails.urlFor("msg-live", thumbPath, 0, null, nowMs = { now }) {
+        ChatMediaThumbnails.now = { now }
+        val first = ChatMediaThumbnails.urlFor(message("msg-live")) {
             asked += 1
             "https://signed/thumb"
         }
-        val second = ChatMediaThumbnails.urlFor("msg-live", thumbPath, 0, null, nowMs = { now }) {
+        val second = ChatMediaThumbnails.urlFor(message("msg-live")) {
             asked += 1
             "https://signed/thumb"
         }
@@ -93,22 +102,25 @@ class ChatMediaThumbnailsTest {
         assertEquals(1, asked)
         // Past the signature's life the next bubble asks again rather than showing a dead URL.
         now += ChatMediaThumbnails.URL_TTL_MS + 1
-        ChatMediaThumbnails.urlFor("msg-live", thumbPath, 0, null, nowMs = { now }) {
+        ChatMediaThumbnails.urlFor(message("msg-live")) {
             asked += 1
             "https://signed/thumb-2"
         }
         assertEquals(2, asked)
+        // Put the clock back: every other case wants the real one.
+        ChatMediaThumbnails.now = { System.currentTimeMillis() }
+        ChatMediaThumbnails.clearCache()
     }
 
     @Test
     fun aFailedAskIsNotCached() = runBlocking {
         ChatMediaThumbnails.clearCache()
         var asked = 0
-        val first = ChatMediaThumbnails.urlFor("msg-fail", thumbPath, 0, null) {
+        val first = ChatMediaThumbnails.urlFor(message("msg-fail")) {
             asked += 1
-            throw IllegalStateException("offline")
+            error("offline")
         }
-        val second = ChatMediaThumbnails.urlFor("msg-fail", thumbPath, 0, null) {
+        val second = ChatMediaThumbnails.urlFor(message("msg-fail")) {
             asked += 1
             "https://signed/thumb"
         }
@@ -120,7 +132,7 @@ class ChatMediaThumbnailsTest {
     @Test(expected = CancellationException::class)
     fun aCancelledAskIsNotSwallowed() = runBlocking {
         ChatMediaThumbnails.clearCache()
-        ChatMediaThumbnails.urlFor("msg-cancel", thumbPath, 0, null) {
+        ChatMediaThumbnails.urlFor(message("msg-cancel")) {
             throw CancellationException("screen gone")
         }
         Unit

@@ -99,6 +99,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.data.ChatMediaThumbnails
 import com.example.data.model.FriendItem
 import com.example.data.model.PrivateChatMessage
 import com.example.ui.AyerViewModel
@@ -421,6 +422,18 @@ fun PrivateChatScreen(
                     // for good once the user closes it.
                     item(key = "translation_notice") { TranslationNoticeRow() }
                     items(messages, key = { it.id }) { msg ->
+                        // The server's 512 px thumbnail for this image, when it made one. Asked
+                        // once per message and kept for the life of its signature. A paid image
+                        // and a video are never eligible, so the bubble's own paid gate stays the
+                        // only thing that decides what a buyer may see, and a null answer leaves
+                        // the message exactly as it is: the bubble renders the original.
+                        var thumbUrl by remember(msg.id) { mutableStateOf<String?>(null) }
+                        LaunchedEffect(msg.id, msg.mediaThumbPath) {
+                            thumbUrl = ChatMediaThumbnails.urlFor(msg) {
+                                viewModel.chatMediaThumbUrl(friend.id, msg.id)
+                            }
+                        }
+                        val rendered = if (thumbUrl.isNullOrBlank()) msg else msg.copy(mediaUri = thumbUrl)
                         if (msg.callLogRecordId != null) {
                             PrivateChatCallLogCard(
                                 message = msg,
@@ -430,14 +443,13 @@ fun PrivateChatScreen(
                             )
                         } else {
                             ChatMessageBubble(
-                                message = msg,
+                                message = rendered,
                                 buyerCharged = paidMediaChargedMessages.contains(msg.id),
                                 // The seller deleted it: the server writes nothing on the message,
                                 // so this is the only thing that can stop the bubble offering it.
                                 mediaGone = paidMediaGoneMessages.contains(msg.id),
                                 priceCoinsOverride = paidMediaPriceOverrides[msg.id],
                                 currentUserUid = currentUserUid,
-                                loadMediaThumb = { viewModel.chatMediaThumbUrl(friend.id, msg.id) },
                                 isPlayingVoice = playingVoiceMsgId == msg.id,
                                 onToggleVoicePlay = {
                                     voiceHelper.togglePlayback(

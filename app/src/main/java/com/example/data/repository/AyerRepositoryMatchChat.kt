@@ -269,24 +269,27 @@ internal suspend fun AyerRepository.verifyPaidChatUploadImpl(
  * Appended at the end of the file for the same reason `verifyPaidChatUploadImpl` is: docs cite this
  * file by line number.
  */
-internal suspend fun AyerRepository.chatMediaThumbUrlImpl(chatId: String, messageId: String): String? {
-    if (chatId.isBlank() || messageId.isBlank()) return null
-    val api = platformApi ?: return null
-    val bearer = getBearerHeader() ?: return null
-    return try {
-        val res = api.postChatMediaUrl(
-            bearer,
-            com.example.data.remote.ChatMediaUrlRequestDto(chatId = chatId, messageId = messageId, variant = "thumb")
-        )
-        if (!res.isSuccessful) return null
-        val body = res.body() ?: return null
-        if (body.variant != "thumb") null else body.url?.takeIf { it.isNotBlank() }
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: Throwable) {
+internal suspend fun AyerRepository.chatMediaThumbUrlImpl(chatId: String, messageId: String): String? =
+    if (chatId.isBlank() || messageId.isBlank()) {
         null
+    } else {
+        val api = platformApi
+        val bearer = getBearerHeader()
+        if (api == null || bearer == null) null else try {
+            val res = api.postChatMediaUrl(
+                bearer,
+                com.example.data.remote.ChatMediaUrlRequestDto(chatId = chatId, messageId = messageId, variant = "thumb")
+            )
+            val body = if (res.isSuccessful) res.body() else null
+            // Only a thumb answer is a thumbnail: with the pipeline off the server answers with the
+            // original and no variant, and the bubble keeps the URI it already has.
+            if (body?.variant == "thumb") body.url?.takeIf { it.isNotBlank() } else null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            null
+        }
     }
-}
 
 /**
  * Asks the server to process an image that was just uploaded.
@@ -296,23 +299,25 @@ internal suspend fun AyerRepository.chatMediaThumbUrlImpl(chatId: String, messag
  * processing failure and a lost request all leave the image exactly as uploaded, and the bubble falls
  * back to the original.
  */
-internal suspend fun AyerRepository.finalizeChatMediaImpl(chatId: String, messageId: String, paid: Boolean): Boolean {
-    if (chatId.isBlank() || messageId.isBlank()) return false
-    val api = platformApi ?: return false
-    val bearer = getBearerHeader() ?: return false
-    return try {
-        val res = api.postChatMediaFinalize(
-            bearer,
-            com.example.data.remote.ChatMediaFinalizeRequestDto(
-                chatId = chatId,
-                messageId = messageId,
-                kind = if (paid) "paid" else "chat"
-            )
-        )
-        res.isSuccessful && res.body()?.derived == true
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: Throwable) {
+internal suspend fun AyerRepository.finalizeChatMediaImpl(chatId: String, messageId: String, paid: Boolean): Boolean =
+    if (chatId.isBlank() || messageId.isBlank()) {
         false
+    } else {
+        val api = platformApi
+        val bearer = getBearerHeader()
+        if (api == null || bearer == null) false else try {
+            val res = api.postChatMediaFinalize(
+                bearer,
+                com.example.data.remote.ChatMediaFinalizeRequestDto(
+                    chatId = chatId,
+                    messageId = messageId,
+                    kind = if (paid) "paid" else "chat"
+                )
+            )
+            res.isSuccessful && res.body()?.derived == true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            false
+        }
     }
-}

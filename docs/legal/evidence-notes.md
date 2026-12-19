@@ -65,7 +65,7 @@ The policy was rewritten end to end on 19 Dec 2026 (sixteen sections, with a dat
 | The push token is removed when the person signs out on that device | `app/src/main/java/com/example/data/repository/AyerRepositoryAuthSession.kt:582` (`clearCurrentUserFcmToken` in the sign-out sequence) |
 | The app attaches an app-integrity token, and how strictly the server enforces it is a deployment setting | `backend/src/appCheck.js:38` (`resolveAppCheckMode`) |
 | A ban ends every session on the account | `backend/src/routes/adminRoutes.js:297` (`revokeTokens: true` on the status change) |
-| Screenshots blocked on sensitive screens | `app/src/main/java/com/example/ui/screens/ScreenCaptureGuard.kt:58` (`FLAG_SECURE`), held by the four screens that need it: `CallScreen.kt:209` (`ScreenCapture.acquire`), `PrivateChatScreen.kt:181`, `WalletStoreScreen.kt:81`, `AgenciesScreen.kt:139` |
+| Screenshots blocked on sensitive screens | `app/src/main/java/com/example/ui/screens/ScreenCaptureGuard.kt:58` (`FLAG_SECURE`), held by the four screens that need it: `CallScreen.kt:209` (`ScreenCapture.acquire`), `PrivateChatScreen.kt:182`, `WalletStoreScreen.kt:81`, `AgenciesScreen.kt:139` |
 | HTTPS only | `app/src/main/res/xml/network_security_config.xml:3` |
 | The app does not back itself up | `app/src/main/AndroidManifest.xml:22` (`allowBackup="false"`) |
 | Retention: 5 years money, 30 days deleted row, 12 months calls and stream rows, 180 days moderation | `backend/src/retentionPurge.js:56` (`RETENTION_DEFAULTS`) |
