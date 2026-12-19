@@ -44,6 +44,7 @@ mechanism and the number behind each line, not that either stays true as the cod
 | 6 | `MONEY_READ_NO_LOCK` | two GET routes stop taking a write lock on the user row, so a wallet summary cannot 500 because a charge holds the row: 1 × 500 in 290 requests → 0 in 330, p95 1,254 ms → 909 ms |
 | 7 | `OBSERVABILITY_EXTRAS_ENABLED` | the request id on every log line a request touches, and a counter for money operations that failed rather than were refused. It measured free: 669.4 rps at 100 concurrent, inside the 650.0-712.3 band the same configuration produced without it. The slow-statement line from `PG_INSTRUMENTATION_ENABLED` carries the id only when this is also on |
 | 8 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot restarts the container instead of leaving a process that answers 200 on `/live` and 500 on everything that matters |
+| 9 | `MATCH_POLL_BACKOFF_ENABLED` | the app stops asking for a partner every 2 s for the whole wait: it keeps 2 s for the first 8 s and then asks every 5 s, which is 500 rps → 233 rps at 1,000 waiting users, against a pass line of about 600 rps for the whole mix |
 
 **Turn 1-6 on together, in one deploy, before real traffic.** They change how the money path and the
 busiest read path behave under load, and the only honest way to know they hold is a load run at the
@@ -54,6 +55,14 @@ independent of each other.
 throughput we can measure; it changes what you can see. There is no reason to deploy without it.
 
 **8 is independent of all of them** and should be on from the first deploy.
+
+**9 is independent of 1-8 and takes effect only in an app build that carries the schedule.** It is the
+one row here that changes what the client sends rather than what the server does with a request: the
+app's match screen polls `GET /api/match/poll` every two seconds for as long as the user waits, and at
+1,000 waiting users that is 500 requests per second of pure waiting, most of the pass line. Nothing on
+this page measured it, because the load harness is a client of its own and sends no match polls; the
+numbers in its row are arithmetic from the loop the app runs, asserted in
+`app/src/test/java/com/example/ui/MatchPollScheduleTest.kt`.
 
 **`PG_INSTRUMENTATION_ENABLED` is deliberately not on this list any more.** The argument for it was that
 you cannot diagnose the first incident without it, and that argument still holds. What changed is that it
@@ -76,6 +85,7 @@ windows in `docs/RETENTION.md` are not enforced yet.
 | `OBSERVABILITY_EXTRAS_ENABLED` | `false` | the request id reaches every log line a request causes, and a counter counts money operations that failed rather than being refused | measured free, not assumed free (`docs/LOAD_TEST_2026-12-17.md` section 3): alone with the three money flags on in every row, 669.4 rps at 100 concurrent, inside the 650.0-712.3 band the same configuration produced in two clean samples without it. It is also what makes the slow-statement line from `PG_INSTRUMENTATION_ENABLED` traceable to a request | a small cost on every log line, below what this box can resolve. Off is the old path, not a new one that behaves the same: no context is entered and no field is added | independent, but pairs with `PG_INSTRUMENTATION_ENABLED` |
 | `BOOT_EXIT_ON_STORE_FAILURE` | `false` | a store that cannot initialise at boot logs one `store_init_failed` line and exits non-zero, so the container's restart policy retries, instead of serving 500s behind a 200 on `/live` | the defect is reproducible: with the flag off the process keeps answering `/live` 200 with the database unreachable, with it on it exits 1 (`backend/test/bootStoreFailure.test.js`, `#1079`) | a database that is briefly unavailable at boot restarts the container rather than running degraded, which is the intent. It does not retry inside the process; the supervisor does | independent |
 | `TREASURY_CREDIT_LAST` | `false` | the platform revenue credit is the last statement before COMMIT in the gift transaction, so the single treasury row is not locked while the two activity counters and the gift event are written | isolated gift benchmark, 200 distinct senders, 6 s per cell: 897 tx/s at p95 210 ms with the credit where it is today, 1,145 tx/s at p95 157 ms with it last. With the treasury row removed entirely the same transaction does 2,351 tx/s at p95 39 ms, which is what the derived-treasury design is aiming at (`#1090`) | same statements, same transaction, same ledger rows; only the order changes, and nothing between the credit and the return writes. This is the safe half: the row is still the one serialisation point, and in the full mix 78% of sampled active sessions at 200 concurrent are waiting on it | independent |
+| `MATCH_POLL_BACKOFF_ENABLED` | `false` | the app's match poll keeps its two-second interval for the first eight seconds of a wait and then asks every five seconds, instead of every two seconds for as long as the user waits. The interval belongs to the client (`MatchPollSchedule`, `app/src/main/java/com/example/ui/MatchPollSchedule.kt`); the flag reaches it as `featureFlags.matchPollBackoffEnabled` on `GET /api/config/flags` | **no measurement**: arithmetic from the loop the app runs, asserted in `MatchPollScheduleTest`. A user who waits a minute sends 30 polls at two seconds and 14 with the backoff (four in the first eight seconds, then one every five), so 1,000 waiting users are 500 rps before and 233 after, against a pass line of about 600 rps for the whole mix (`docs/LOAD_TEST_2026-12-18.md`). No load run has been made with it on, and the server's half of it is one boolean in the flag object | a partner who arrives after the user's eighth second of waiting is seen up to 3 s later than today, 1.5 s on average; that is the cost, and the fast window is there so the common case - somebody already in the queue - is unchanged. It does nothing in an app build that predates the schedule: an older client ignores the flag and polls as it always did. The match queue's own stale entry expires at 90 s without a poll, so the slower interval is nowhere near it | an app build carrying `MatchPollSchedule` |
 
 ## 3. The flags to leave off at launch
 
@@ -157,12 +167,21 @@ feature writes when it starts, or ask the endpoint the flag changes:
 - `MONEY_ACCOUNT_READONLY` and `MONEY_BATCHED_GIFT_READS`: no visible difference in a healthy system.
   The way to know is a load run at the level you mean to serve, which is what produced the numbers in
   section 2.
+- `MATCH_POLL_BACKOFF_ENABLED`: `/health` and `GET /api/config/flags` report it, and that is all the
+  server can show. The effect is in the app, where a match screen left waiting past eight seconds asks
+  every five seconds instead of every two; the `GET /api/match/poll` lines in the request log show it as
+  a lower rate per waiting account.
 
 ## 7. What this register does not know
 
 - **No flag here has been turned on in production**, because there is no production yet. Every number
   in section 2 was measured on a two-core box with the server, the client and PostgreSQL on the same
   machine, which is a floor and not a statement about the VPS.
+- **`MATCH_POLL_BACKOFF_ENABLED` is arithmetic, not a measurement.** The 500 → 233 rps figure is the
+  rate the app produces at 1,000 waiting users, worked out from the loop and asserted in a unit test. No
+  run measured a real client population, because the load harness has no app in it and sends no match
+  polls; and nothing measured what a slower poll cadence does to how quickly people actually get
+  matched, which is the number that would settle the eight-second window.
 - **The first three were measured with the others off**, one change at a time, on a mix that removed
   the leaderboard for the money runs because its timeouts contaminated every other endpoint.
   `MONEY_READ_NO_LOCK` was measured the other way round: with `MONEY_ACCOUNT_READONLY`,

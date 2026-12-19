@@ -565,7 +565,7 @@ docs/VETERAN_PRACTICES_AUDIT.md|8f97cbd51220e993|outboundHttp.js:179-181|899e11f
 docs/VETERAN_PRACTICES_AUDIT.md|8f97cbd51220e993|outboundHttp.js:238|25b03ded47db6447|export async function withOutboundRetry(
 docs/VETERAN_PRACTICES_AUDIT.md|9162041ba56fa5c6|postgresLedgerStore.js:539-556|86de5ac50a90ab49|async getGiftCatalog({ includeInactive = false, discountPercent = 0 } = {}) {
 docs/VETERAN_PRACTICES_AUDIT.md|9162041ba56fa5c6|postgresLedgerStore.js:540|b3ba50feb80bca8f|return this._withTx(async (c) => {
-docs/VETERAN_PRACTICES_AUDIT.md|91fb5013cab8b4b7|AyerViewModel.kt:1434|4ca336ffe5d62136|delay(2000)
+docs/VETERAN_PRACTICES_AUDIT.md|91fb5013cab8b4b7|AyerViewModel.kt:1434|8ce132cb41360a4a|delay(MatchPollSchedule.intervalMs(_matchWaitSeconds.value, featureFlags.value.matchPollBackoffEnabl
 docs/VETERAN_PRACTICES_AUDIT.md|ad365e0adbd13d92|postgresLedgerStore.js:655-700|95a4b84ef7a9d464|async getStreamGiftTotals({ streamId } = {}) {
 docs/VETERAN_PRACTICES_AUDIT.md|af55f335666a92c8|leaderboardSnapshot.js:1-10|9336be9ebd071d5e|/**
 docs/VETERAN_PRACTICES_AUDIT.md|afbc06e4915f49f4|hardening.js:42-98|4e7e3c76908dc79c|export class RateLimiter {
@@ -585,7 +585,7 @@ docs/VETERAN_PRACTICES_AUDIT.md|c95c4b0ee4d1d704|realtimeEngine.js:183-205|04d5a
 docs/VETERAN_PRACTICES_AUDIT.md|cc95713c8ff47458|server.js:2065-2225|e5139f483b761ecd|playReconcileTimer = setInterval(runPlayReconcile, playReconcileIntervalMs);
 docs/VETERAN_PRACTICES_AUDIT.md|cdb8cee58a88c20a|AyerViewModel.kt:643-644|510ac2241913a969|private val _giftCatalog = MutableStateFlow<List<GiftItem>>(emptyList())
 docs/VETERAN_PRACTICES_AUDIT.md|d160a642444bc120|imageNormalise.js:9-33|808c9c191570a892|// This is a structural pass, not a decode. The backend has one dependency (`pg`) and no image codec
-docs/VETERAN_PRACTICES_AUDIT.md|da4ef216f970d232|AyerViewModel.kt:1434|4ca336ffe5d62136|delay(2000)
+docs/VETERAN_PRACTICES_AUDIT.md|da4ef216f970d232|AyerViewModel.kt:1434|8ce132cb41360a4a|delay(MatchPollSchedule.intervalMs(_matchWaitSeconds.value, featureFlags.value.matchPollBackoffEnabl
 docs/VETERAN_PRACTICES_AUDIT.md|dfcb336c23728d95|server.js:1200|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
 docs/VETERAN_PRACTICES_AUDIT.md|e28bcaf88dd882a9|server.js:657-660|bd797868199813bf|// write transaction per request. GATE_CACHE_TTL_MS is how long a ban or role change can lag.
 docs/VETERAN_PRACTICES_AUDIT.md|e34f0fea9fc1c0ba|routes/catalog.js:24-40|8687a5e24d745bb7|// flags flip with the environment.

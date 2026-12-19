@@ -1431,7 +1431,7 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         _matchWaitSeconds.value = initial.waitSeconds
                         var consecutiveFailures = 0
                         while (_matchingStatus.value is MatchingStatus.Searching) {
-                            delay(2000)
+                            delay(MatchPollSchedule.intervalMs(_matchWaitSeconds.value, featureFlags.value.matchPollBackoffEnabled))
                             val poll = repository.pollMatchQueue().getOrNull()
                             if (poll == null) {
                                 // A failing poll used to retry every two seconds forever,
