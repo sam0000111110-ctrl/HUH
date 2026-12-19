@@ -123,6 +123,9 @@ data class FeatureFlagsDto(
     // Paid chat images are scored at upload when this is on, images only: a priced video is never
     // scored, and each score is a provider call the owner pays for, so it ships off with no request.
     val chatMediaModerationEnabled: Boolean = false,
+    // Server-side image derivatives. Off, the server reads no upload and signs no thumbnail, and
+    // the app asks for neither: a bubble renders the original exactly as it always did.
+    val imagePipelineEnabled: Boolean = false,
     // The match screen's poll cadence. Off is what the app has always done: one poll every two
     // seconds for as long as the user waits. On, it keeps that interval for the first eight seconds
     // of a wait and then backs off to five, which is roughly half the requests per waiting user
@@ -1320,4 +1323,42 @@ data class AdminPermissionsUpdateDto(
     // The route reads this for the two-person payout rule; without it every money change from the
     // panel is a 409 with no way to name an approver.
     val approvedBy: String? = null
+)
+
+/**
+ * Which image's URL to sign, and which version of it.
+ *
+ * `variant` is `thumb` or `full`. The server builds the object path from the chat, the message id and
+ * the original's own folder, so this body can never name a path.
+ */
+data class ChatMediaUrlRequestDto(
+    val chatId: String,
+    val messageId: String,
+    val variant: String = "thumb"
+)
+
+/**
+ * The signed URL, and which object it is for. `variant` is absent when the answer is the original,
+ * which is the ordinary case with the image pipeline off.
+ */
+data class ChatMediaUrlResponseDto(
+    val url: String? = null,
+    val variant: String? = null,
+    val expiresInSeconds: Int? = null
+)
+
+/**
+ * One image the server should process: the chat and the message it belongs to, and whether it is a
+ * free chat image or a priced one. The object's path comes from the server's own document.
+ */
+data class ChatMediaFinalizeRequestDto(
+    val chatId: String,
+    val messageId: String,
+    val kind: String = "chat"
+)
+
+/** What the pipeline made. `derived: false` carries the code for why it made nothing. */
+data class ChatMediaFinalizeResponseDto(
+    val derived: Boolean = false,
+    val code: String? = null
 )

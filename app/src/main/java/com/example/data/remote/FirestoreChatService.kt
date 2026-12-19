@@ -883,6 +883,15 @@ open class FirestoreChatService(private val context: Context) {
                             textColorHex = doc.getString("textColorHex") ?: "#FFFFFF",
                             bgColorHex = doc.getString("bgColorHex") ?: "#1E1B2E",
                             mediaResId = doc.getLong("mediaResId")?.toInt(),
+                            // The server's derivative paths, when it made any. Read from the map the
+                            // finalize route merges onto this document; absent is the ordinary case
+                            // (pipeline off, or an image it could not process) and means "no
+                            // thumbnail", not an error.
+                            mediaThumbPath = run {
+                                val variants = doc.get("mediaVariants") as? Map<*, *>
+                                val thumb = variants?.get("thumb") as? Map<*, *>
+                                thumb?.get("path") as? String
+                            },
                             // Locked and nothing delivered yet means no uri at all. A
                             // delivered_paid path segment is written only by the server after a
                             // stage was charged, so a partly paid reveal (image tier or video

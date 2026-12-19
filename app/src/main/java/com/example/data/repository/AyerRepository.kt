@@ -1329,6 +1329,14 @@ open class AyerRepository(
         paidStoragePath: String?,
         flagEnabled: Boolean
     ): com.example.data.ChatMediaVerification.Outcome = verifyPaidChatUploadImpl(chatId, messageId, paidStoragePath, flagEnabled)
+
+    /** The signed thumbnail URL for one chat image, or null when the server has none. */
+    internal open suspend fun chatMediaThumbUrl(chatId: String, messageId: String): String? =
+        chatMediaThumbUrlImpl(chatId, messageId)
+
+    /** Asks the server to make the image's derivatives. Best effort; the answer is not used. */
+    internal open suspend fun finalizeChatMedia(chatId: String, messageId: String, paid: Boolean): Boolean =
+        finalizeChatMediaImpl(chatId, messageId, paid)
 }
 
 /**

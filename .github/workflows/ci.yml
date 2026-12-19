@@ -157,6 +157,20 @@ jobs:
           docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}}' "$name" || true
           docker logs "$name" 2>&1 | tail -50 || true
           exit 1
+      - name: The image can decode an image
+        # `sharp` is an optional dependency: npm installs it when a prebuilt binary matches the
+        # platform and skips it otherwise, which is what keeps a missing binary from failing the
+        # build. That also means the build says nothing about whether the server that actually runs
+        # can decode anything, so this asks the image itself. It is the only proof of the container
+        # side of docs/IMAGE_PIPELINE.md; the route falls back to the original when it is missing.
+        run: |
+          docker run --rm huh-backend:ci node --input-type=module -e "
+            const sharp = (await import('sharp')).default;
+            const out = await sharp({ create: { width: 8, height: 8, channels: 3, background: { r: 1, g: 2, b: 3 } } })
+              .webp({ quality: 72 })
+              .toBuffer();
+            console.log('the image decoded and encoded', out.length, 'bytes of WebP');
+          "
       - name: Remove the CI container
         # Runs even when the step above failed or was cancelled, so a stuck container cannot hold
         # the runner for the next job.

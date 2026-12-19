@@ -463,6 +463,10 @@ data class PrivateChatMessage(
     // Storage path of the gated paid object (paid_media/...), carried in the sender-only
     // protected document so the backend can find and deliver the bytes after charging.
     val mediaStoragePath: String? = null,
+    // The server's 512 px WebP thumbnail for this image, written onto the message document after
+    // the upload is processed. Null on every message the image pipeline did not touch - the flag
+    // off, a failed processing, an older message - and the bubble keeps the original then.
+    val mediaThumbPath: String? = null,
     // Staged-reveal renditions: gated storage paths of the blurriest-to-original tiers,
     // carried in the sender-only protected document. The backend delivers one tier per
     // paid stage.

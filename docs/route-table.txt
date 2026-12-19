@@ -88,6 +88,7 @@ authed	POST	/^\/api\/calls\/([^/]+)\/reject$/	regex
 authed	POST	/^\/api\/calls\/([^/]+)\/connection-state$/	regex
 authed	POST	/^\/api\/calls\/([^/]+)\/heartbeat$/	regex
 authed	POST	/api/chat/media-url	exact
+authed	POST	/api/chat/media-finalize	exact
 authed	POST	/api/chat/media-verify	exact
 authed	POST	/^\/api\/calls\/([^/]+)\/reconnect-token$/	regex
 authed	POST	/^\/api\/calls\/([^/]+)\/end$/	regex

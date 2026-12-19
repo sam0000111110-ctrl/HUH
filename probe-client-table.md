@@ -25,9 +25,9 @@ client only ever updates the preview on one that exists).
 | 5 | users/{uid}/private_settings/identity set, email+dob (savePrivateIdentity, FirestoreChatService.kt:142-149) | ALLOW |
 | 6 | users update, age+acceptedTermsAt+acceptedPrivacyAt+updatedAt (FirestoreChatService.kt:206-214) | ALLOW |
 | 7 | age_verifications create, client payload (FirestoreChatService.kt:189-202) | ALLOW |
-| 8 | private_chats/{chatId}/messages create, text payload (FirestoreChatService.kt:1079-1084) | ALLOW |
-| 9 | private_chats/{chatId}/messages create, paid payload hasPaidMedia+mediaKind (FirestoreChatService.kt:1035-1042) | ALLOW |
-| 10 | private_chats/{chatId}/protected create, paid media doc (FirestoreChatService.kt:1042-1068) | ALLOW |
+| 8 | private_chats/{chatId}/messages create, text payload (FirestoreChatService.kt:1088-1093) | ALLOW |
+| 9 | private_chats/{chatId}/messages create, paid payload hasPaidMedia+mediaKind (FirestoreChatService.kt:1044-1051) | ALLOW |
+| 10 | private_chats/{chatId}/protected create, paid media doc (FirestoreChatService.kt:1051-1077) | ALLOW |
 | 11 | calls create, callerName = the users document displayName (FirestoreCallSignalingService.kt:56-79) | ALLOW |
 | 12 | calls create, callerName blank (local profile not synced) | **DENY**, on purpose |
 | 13 | calls update, status+lastActorId+seq by the callee (FirestoreCallSignalingService.kt:91-104) | ALLOW |

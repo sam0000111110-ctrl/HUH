@@ -1,3 +1,4 @@
+import { derivativeObjectPath } from './mediaDerivatives.js';
 import {
   chatIdIncludesUid,
   chatScopedMediaPath,
@@ -28,18 +29,18 @@ function refusal(code, status, detail = {}) {
  * @returns {Promise<{ok:true,url:string,expiresAtMs:number,objectPath:string,ttlSeconds:number}
  *   | {ok:false,code:string,status:number,detail?:object}>}
  */
-export async function resolveChatMediaUrl({
-  adminBridge,
-  uid,
-  chatId,
-  messageId,
-  ttlSeconds = CHAT_MEDIA_TTL_SECONDS,
-  nowMs = Date.now(),
-  isBlocked = null
-} = {}) {
+/**
+ * Who is in this chat, decided from the chat document and not from the id alone.
+ *
+ * Shared by both routes that read a chat's media - the signed URL and the derivative pass - so
+ * "participant" means one thing in this backend instead of two readings that can drift.
+ *
+ * @returns {Promise<{ok:true, chatId:string, participants:string[], other:string}
+ *   | {ok:false, code:string, status:number, detail?:object}>}
+ */
+export async function resolveChatMembership({ adminBridge, uid, chatId, isBlocked = null } = {}) {
   const caller = String(uid || '').trim();
   const id = String(chatId || '').trim();
-  const msgId = String(messageId || '').trim();
 
   if (!caller) return refusal('CHAT_MEDIA_NO_CALLER', 401);
   // Same derivation as isChatParticipant in storage.rules: two uids sorted and joined, so the
@@ -47,9 +48,6 @@ export async function resolveChatMediaUrl({
   // chat id and never becomes one here.
   if (!chatIdIncludesUid(id, caller)) {
     return refusal('CHAT_MEDIA_NOT_A_PARTICIPANT', 403, { chatId: id });
-  }
-  if (!MESSAGE_ID_PATTERN.test(msgId)) {
-    return refusal('CHAT_MEDIA_BAD_MESSAGE_ID', 400, { chatId: id, messageId: msgId });
   }
   if (!adminBridge || typeof adminBridge.getDocument !== 'function') {
     return refusal('CHAT_MEDIA_BRIDGE_UNAVAILABLE', 503);
@@ -96,6 +94,38 @@ export async function resolveChatMediaUrl({
     }
     if (blocked) return refusal('CHAT_MEDIA_BLOCKED', 403, { chatId: id, uid: caller });
   }
+  return { ok: true, chatId: id, participants, other };
+}
+
+export async function resolveChatMediaUrl({
+  adminBridge,
+  uid,
+  chatId,
+  messageId,
+  ttlSeconds = CHAT_MEDIA_TTL_SECONDS,
+  nowMs = Date.now(),
+  isBlocked = null,
+  // A derivative the caller would rather have than the original: `thumb` or `full`. Empty - the
+  // only value that reaches here with the image pipeline off - is exactly the behaviour that
+  // existed before derivatives did.
+  variant = '',
+  // Whether a derivative object is there, injected so this module stays free of storage calls and
+  // a test can answer without a bucket.
+  objectExists = null
+} = {}) {
+  const caller = String(uid || '').trim();
+  const id = String(chatId || '').trim();
+  const msgId = String(messageId || '').trim();
+
+  if (!caller) return refusal('CHAT_MEDIA_NO_CALLER', 401);
+  if (!chatIdIncludesUid(id, caller)) {
+    return refusal('CHAT_MEDIA_NOT_A_PARTICIPANT', 403, { chatId: id });
+  }
+  if (!MESSAGE_ID_PATTERN.test(msgId)) {
+    return refusal('CHAT_MEDIA_BAD_MESSAGE_ID', 400, { chatId: id, messageId: msgId });
+  }
+  const membership = await resolveChatMembership({ adminBridge, uid: caller, chatId: id, isBlocked });
+  if (!membership.ok) return membership;
 
   let messageDoc;
   try {
@@ -119,6 +149,39 @@ export async function resolveChatMediaUrl({
   // New messages keep the object path. Old ones only have a download URL, and its object path
   // is what gets signed - the token in that URL is not reused.
   const objectPath = storedPath || objectPathFromDownloadUrl(fields.mediaUri, bucket);
+
+  // A derivative of this message's own image, when the caller named one and it is there.
+  //
+  // This comes before the original's own rules because a paid image's thumbnail lives under
+  // `paid_thumbs/` on purpose: the buyer sees a 512 px preview before the charge, while the object
+  // it was made from stays unreadable until the unlock. The path is built from this chat, this
+  // message id and the original's folder - never from the request - so nothing outside the folder
+  // the message already owns can be signed, and a missing derivative falls through to the original
+  // rather than failing: an image with no thumbnail is still an image.
+  const wantedVariant = String(variant || '').trim().toLowerCase();
+  if (wantedVariant) {
+    const derivedPath = derivativeObjectPath({ chatId: id, messageId: msgId, objectPath, variant: wantedVariant });
+    const present = derivedPath && typeof objectExists === 'function' ? await objectExists(derivedPath) : false;
+    if (derivedPath && present) {
+      const variantSigner = typeof adminBridge.getStorageSigner === 'function' ? adminBridge.getStorageSigner() : null;
+      if (!variantSigner || !bucket) {
+        return refusal('CHAT_MEDIA_SIGNER_UNAVAILABLE', 503, { hasSigner: Boolean(variantSigner), hasBucket: Boolean(bucket) });
+      }
+      try {
+        const signed = signStorageUrl({
+          bucket,
+          objectPath: derivedPath,
+          clientEmail: variantSigner.clientEmail,
+          privateKey: variantSigner.privateKey,
+          ttlSeconds,
+          nowMs
+        });
+        return { ok: true, ...signed, variant: wantedVariant };
+      } catch (err) {
+        return refusal('CHAT_MEDIA_SIGNING_FAILED', 503, { error: String(err?.message || err) });
+      }
+    }
+  }
 
   if (!isSignableMediaPath(objectPath)) {
     // Includes the paid_media/ prefix: those bytes are released by the paid flow after a

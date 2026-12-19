@@ -1,6 +1,6 @@
 # Release build configuration: what is verified and how
 
-Read from `app/build.gradle.kts`, `app/proguard-rules.pro`, `app/src/main/AndroidManifest.xml` and the app sources on main. Nothing here was run on a device or against a real Play upload. CI only proves the R8 step finishes (`./gradlew :app:minifyReleaseWithR8`, `.github/workflows/ci.yml:169-171`); it does not run resource shrinking or the app.
+Read from `app/build.gradle.kts`, `app/proguard-rules.pro`, `app/src/main/AndroidManifest.xml` and the app sources on main. Nothing here was run on a device or against a real Play upload. CI only proves the R8 step finishes (`./gradlew :app:minifyReleaseWithR8`, `.github/workflows/ci.yml:389-390`); it does not run resource shrinking or the app.
 
 ## Version scheme
 `versionName` is `major.minor.patch`. `versionCode = major * 1,000,000 + minor * 1,000 + patch` (`app/build.gradle.kts`, `appVersionCode`). 1.0.0 is 1,000,000, 1.0.1 is 1,000,001, and 1.1.0 is 1,001,000. The minor and patch fields must each stay below 1,000, or values can collide with the next field. The repository cannot know which code Play Console has already accepted: before every upload, check Play Console and ensure this versionCode is higher than the last accepted one. To release: change the three numbers in one place, nothing else.
@@ -15,7 +15,7 @@ Read from `app/build.gradle.kts`, `app/proguard-rules.pro`, `app/src/main/Androi
 | Release refuses a missing Firebase config | A task stops the build when `app/google-services.json` is absent | `build.gradle.kts` after `googleServices {}` |
 | No cleartext traffic | `cleartextTrafficPermitted="false"` | `res/xml/network_security_config.xml` |
 | Verbose logs removed | `Log.v` and `Log.d` stripped | `proguard-rules.pro:40-46` |
-| Models that R8 must not rename | Firestore documents `FirestoreUserDoc` and `AgeVerificationSubmissionDoc` carry `@Keep`; 94 of the 119 `@JsonClass` DTOs carry `@Keep`; `com.example.data.model.**` and the call DTO, request and response classes are kept by rule | `Models.kt:619-621,690`, `proguard-rules.pro:9-16` |
+| Models that R8 must not rename | Firestore documents `FirestoreUserDoc` and `AgeVerificationSubmissionDoc` carry `@Keep`; 94 of the 119 `@JsonClass` DTOs carry `@Keep`; `com.example.data.model.**` and the call DTO, request and response classes are kept by rule | `Models.kt:623-625,690`, `proguard-rules.pro:9-16` |
 | Native and SDK keep rules | WebRTC, LiveKit and Play Billing are kept | `proguard-rules.pro:27-37` |
 | Signing | Release signing reads local `keystore.properties`; with none, the build is unsigned. This repo never holds the keystore | `build.gradle.kts` `signingConfigs`, `scripts/build-release.sh` |
 

@@ -99,7 +99,7 @@ is `updateUserProfileFields` at `FirestoreChatService.kt:661` with
 nothing else.
 
 For friends, the only client write left is the preview line, built by `friendsPreviewLine` at
-`FirestoreChatService.kt:1252` and written as an update. Accept, block and remove are backend endpoints,
+`FirestoreChatService.kt:1261` and written as an update. Accept, block and remove are backend endpoints,
 and the backend writes both copies of the friendship with the Admin SDK, which these rules do not apply
 to. **A build from before `#556` creates the document itself and is refused.** The build at this commit
 does not.
@@ -125,11 +125,11 @@ which builds no media field. The refusal of `mediaUri` on this path is at `fires
 | `update` | a participant, against a denylist of 17 field names, with the recipient allowed to set `isUnlocked` | exactly `translatedText`, `firestore.rules:510` | `#629` | needs a client that carries the change |
 | `delete` | sender or admin | sender or staff | `#979` | safe |
 
-The send is `sendPrivateMessage` at `FirestoreChatService.kt:1011`, and the chat id is the two uids sorted
+The send is `sendPrivateMessage` at `FirestoreChatService.kt:1020`, and the chat id is the two uids sorted
 and joined. The only message update the app makes is `updatePrivateMessageTranslation` at
-`FirestoreChatService.kt:1115`.
+`FirestoreChatService.kt:1124`.
 
-The only delete the app makes is `clearOwnPrivateChatMessages` at `FirestoreChatService.kt:1127`.
+The only delete the app makes is `clearOwnPrivateChatMessages` at `FirestoreChatService.kt:1136`.
 
 The DM clause is a new refusal with a user-visible consequence: a send to someone whose settings exclude
 you now fails instead of arriving. That is the feature, and the app already reports a refused write. The
@@ -144,7 +144,7 @@ writes neither.
 | the whole subcollection | no rule exists, so the default applies and every client read and write is refused | read: the sender only; create: the sender, with the pair shape, the recipient's DM clause, a price inside the band for the kind, and the media paths pinned to this seller's own object; delete: the sender; and no update rule at all, so after creation only the Admin SDK writes it | `#50`, `#626`, `#627`, `#633`, `#643`, `#648`, `#867`, `#909` | the known gap |
 
 If the live project still uses ruleset `015b67d1`, this is the subcollection that fails against it. The rule block starts at the `protected` match, `firestore.rules:517`. The app's write is the first
-thing `sendPrivateMessage` does, at `FirestoreChatService.kt:1011`: the payload document is awaited
+thing `sendPrivateMessage` does, at `FirestoreChatService.kt:1020`: the payload document is awaited
 before the message is written, so a refusal there returns a failed send rather than a message without its
 image. A seller sees "not sent", not
 a broken chat.
@@ -157,7 +157,7 @@ on the subcollection until the flag turns the path on.
 | Rule | main | Commit | Who calls it | Verdict |
 |---|---|---|---|---|
 | `media_cleared` | read: staff only; write: refused for everyone | `#626` | written by the backend after it scores the upload (`backend/src/chatMediaClearance.js`); no client reads it | safe |
-| `unlocks` | read: the buyer named on the document, nobody else | `#133` | the buyer's app reads its own stage progress in `paidMediaUnlockProgress` at `FirestoreChatService.kt:997`; the server writes it | safe |
+| `unlocks` | read: the buyer named on the document, nobody else | `#133` | the buyer's app reads its own stage progress in `paidMediaUnlockProgress` at `FirestoreChatService.kt:1006`; the server writes it | safe |
 
 The two blocks are at `firestore.rules:611` for `media_cleared` and `firestore.rules:618` for `unlocks`.
 
@@ -186,7 +186,7 @@ merge, which is an update on the second attempt, and `callerName` is on the list
 The stream row is written by the backend on start, on every block change and on end; no client creates it,
 and the app's only reference to it is a listener for the blocked-viewer list. The comment send is
 `sendStreamMessage` at `FirestoreChatService.kt:434`, and the VIP flag it sends comes from the token's
-claims through `senderVipField` at `FirestoreChatService.kt:1205`.
+claims through `senderVipField` at `FirestoreChatService.kt:1214`.
 
 The behaviour change: an account with no profile document can no longer post in a stream chat. `#596`
 turned a missing document from "allowed" into "refused", which closed the hole where deleting your profile
