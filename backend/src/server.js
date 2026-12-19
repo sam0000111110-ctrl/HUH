@@ -14,14 +14,12 @@ import { ADMIN_PERMISSIONS, assertAdminPermission, authenticateRequest, isPlatfo
 import { assertAccountActive, createLedgerStore, MemoryLedgerStore, PostgresLedgerStore } from './ledgerStore.js';
 import { MemoryCallStore, PostgresCallStore } from './callStore.js';
 import { RealtimeBroadcastAndMatchEngine } from './realtimeEngine.js';
-import { reconcileLedgerFrom } from './reconcileLedger.js';
 import { FirebaseAdminBridge } from './firebaseAdminBridge.js';
 import { entitlementClaimsFrom } from './entitlementClaims.js';
 import { ModerationService } from './moderationService.js';
 import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
 import { buildPoolConfig } from './pgResilience.js';
 import { createGracefulShutdown } from './gracefulShutdown.js';
-import { reconcileVoidedPurchases, playReconciliationConfigured } from './playReconciliation.js';
 import { PushService } from './pushService.js';
 import {
   applyHttpTimeouts,
@@ -45,11 +43,10 @@ import { createAppCopyRoutes } from './routes/appCopy.js';
 import { MemoryAppCopyStore, PostgresAppCopyStore } from './appCopyStore.js';
 import { createWalletRoutes } from './routes/wallet.js';
 import { deliverPaidMediaToChat } from './paidMediaDelivery.js';
-import { sweepPendingPaidMediaRevocations } from './paidMediaRefundRevoke.js';
 import { runContentPurge, createParkedRowsMonitor } from './contentPurge.js';
 import { runRetentionPurge, resolveRetentionConfig } from './retentionPurge.js';
-import { runMediaQuotaSweep } from './mediaQuota.js';
 import { createLeaderboardSnapshotScheduler } from './leaderboardSnapshot.js';
+import { createBackgroundWork } from './backgroundWork.js';
 import { createCatalogRoutes } from './routes/catalog.js';
 import { createWebhooksRoutes } from './routes/webhooks.js';
 import { createAuthRoutes } from './routes/auth.js';
@@ -272,7 +269,12 @@ export function createCallServer({
   paidMediaDeliverer = deliverPaidMediaToChat,
   // Where the drain sends its exit code. Null means the process, which is what production uses; a
   // test that drives the drain in-process has to observe the code instead of ending the runner.
-  shutdownExit = null
+  shutdownExit = null,
+  // Async work to finish before the pool closes, in order. The background-job worker is the reason
+  // this exists: it has to stop claiming, let the job in hand finish or hand it back, and only then
+  // may the pool go. An array rather than a callback so main() can push the worker into it after the
+  // server exists - the worker needs the pool this factory owns.
+  beforeCloseResources = []
 } = {}) {
 
   // Every outbound call this process makes gets a deadline, from one place. Each module defaults its
@@ -1937,6 +1939,15 @@ export function createCallServer({
     metrics,
     ...(shutdownExit ? { exit: shutdownExit } : {}),
     closeResources: async () => {
+      // Background work first: a job in hand gets its chance to finish or be released before the pool
+      // it needs is closed. A hook that fails is a log line, not a reason to skip closing the pool.
+      for (const hook of beforeCloseResources) {
+        try {
+          await hook();
+        } catch (err) {
+          logger?.warn?.('shutdown_drain_hook_failed', { error: String(err?.message || err) });
+        }
+      }
       const pool = sharedPool || (poolPromise ? await poolPromise.catch(() => null) : null);
       if (pool && typeof pool.end === 'function') await pool.end();
     }
@@ -1959,6 +1970,9 @@ export function createCallServer({
     // Exposed so a test can read the audit row a route writes instead of trusting the spread that
     // builds it.
     getLedger,
+    // The pool, so main() can hand the background-job worker the same connection pool the API uses.
+    // Lazily resolved: an in-memory deployment has none and the worker reports that instead of failing.
+    getPool,
     billingScheduler,
     // Exposed so a test can drive heartbeats at chosen timestamps instead of waiting on one.
     callStateSweeper,
@@ -2032,10 +2046,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ...env,
     DATA_FILE: env.DATABASE_URL ? '' : (env.DATA_FILE || './data/calls-store.json')
   };
+  // The worker that background jobs run on needs the server's pool, and the server's drain has to
+  // wait for that worker before it closes the pool. The array is created here and handed to the
+  // factory, which awaits each hook before `pool.end()`; main() fills it once the worker exists.
+  const drainHooks = [];
   const {
-    server, shutdown, realtimeEngine, adminBridge, logger, metrics, getLedger, getCallStore,
+    server, shutdown, realtimeEngine, adminBridge, logger, metrics, getLedger, getCallStore, getPool,
     runSweeperTick, runContentPurgeNow, runRetentionPurgeNow, leaderboardSnapshotScheduler
-  } = createCallServer({ env: envWithDefaultStore });
+  } = createCallServer({ env: envWithDefaultStore, beforeCloseResources: drainHooks });
   // A store that cannot initialise leaves the process listening with every data route answering 500.
   // Both stores cache the failed promise (see getLedger and getCallStoreAndHydrate), so nothing retries
   // it, and `restart: unless-stopped` never fires because the process never exits: to a health check
@@ -2045,13 +2063,34 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // deploy/docker-compose.prod.yml.
   const bootExitOnStoreFailure = parseBoolFlag(env.BOOT_EXIT_ON_STORE_FAILURE, false);
 
-  // The creator leaderboard's snapshot: one background aggregate per configured interval, and the
-  // read path served from its table. Disabled by default; when disabled this is a no-op and the
-  // endpoint runs the query it has always run.
-  const snapshotStart = leaderboardSnapshotScheduler.start();
-  if (snapshotStart.started) {
-    console.log(`[ayer-calls-backend] leaderboard snapshot: every ${snapshotStart.intervalMs} ms, serving reads younger than ${snapshotStart.maxAgeMs} ms`);
+  // Every recurring pass this service runs, and the one switch that decides where each one runs.
+  // With BACKGROUND_JOBS_ENABLED off (the default) this starts the same timers on the same intervals
+  // with the same boot delays as the setInterval calls that used to live here. With it on, five of
+  // them move to the durable queue in migration 061 and the rest keep their timers. The table is in
+  // src/backgroundWork.js, the reasons each pass stayed in-process are in its header, and the design -
+  // claim query, visibility timeout, retries, what a second run does - is docs/BACKGROUND_JOBS.md.
+  const backgroundWork = createBackgroundWork({
+    env,
+    logger,
+    metrics,
+    getPool,
+    deps: {
+      getLedger,
+      adminBridge,
+      runSweeperTick,
+      runContentPurgeNow,
+      runRetentionPurgeNow,
+      realtimeEngine,
+      leaderboard: leaderboardSnapshotScheduler
+    }
+  });
+  if (backgroundWork.leaderboardStart.started) {
+    console.log(`[ayer-calls-backend] leaderboard snapshot: every ${backgroundWork.leaderboardStart.intervalMs} ms, serving reads younger than ${backgroundWork.leaderboardStart.maxAgeMs} ms`);
   }
+  // Boot check: both stores must come up. A store that cannot initialise leaves the process listening
+  // with every data route answering 500, and both stores cache the failed promise, so nothing retries
+  // it and `restart: unless-stopped` never fires. BOOT_EXIT_ON_STORE_FAILURE makes that a non-zero
+  // exit so the restart policy is the retry; a missing treasury row exits whatever the flag says.
   Promise.all([getLedger(), getCallStore()])
     .then(([store, callStore]) => console.log(`[ayer-calls-backend] Ready (ledger=${store.mode}, calls=${callStore.mode})`))
     .catch((err) => {
@@ -2070,233 +2109,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }));
       process.exit(1);
     });
-
-  // One pass every 15 seconds: stale calls, server-authoritative state, and the billing
-  // catch-up. The pass itself lives in the factory, where the call settings it needs are in
-  // scope. A failure here is logged rather than swallowed: this loop silently did nothing for
-  // as long as it referenced a name it could not see.
-  let sweeperFailures = 0;
-  const sweepTimer = setInterval(async () => {
-    try {
-      await runSweeperTick();
-      sweeperFailures = 0;
-    } catch (err) {
-      sweeperFailures += 1;
-      // Log the first failure, then one every twenty ticks, so a persistent fault is visible
-      // without flooding the log every 15 seconds.
-      if (sweeperFailures === 1 || sweeperFailures % 20 === 0) {
-        console.error(`[ayer-calls-backend] sweeper tick failed (${sweeperFailures} in a row): ${err?.message || err}`);
-      }
-    }
-  }, 15_000);
-  sweepTimer.unref();
-
-  // A live room whose host device never publishes a frame is running with nothing checking it, and
-  // only the server can see that, because the device simply goes quiet (H63). The sampler waits for
-  // the camera and retries; this watches the silence from the side that owns the room, so an
-  // unmoderated broadcast becomes a counter and an error line instead of an invisible state.
-  const moderationWatchIntervalMs = Math.max(15_000, Number(env.STREAM_MODERATION_WATCH_INTERVAL_MS || 30_000));
-  const moderationGraceMs = Math.max(30_000, Number(env.STREAM_MODERATION_GRACE_MS || 180_000));
-  const moderationWatchTimer = setInterval(() => {
-    try {
-      for (const row of realtimeEngine.sweepUnsampledStreams({ graceMs: moderationGraceMs })) {
-        metrics.inc('stream_moderation_unsampled_total');
-        console.error(
-          `[ayer-calls-backend] stream ${row.streamId} (host ${row.hostUid}) has been live `
-          + `${Math.round(row.unsampledForMs / 1000)}s with no moderation sample and `
-          + `${row.sampleCount} sample(s) so far: it is live and unchecked`
-        );
-      }
-    } catch (err) {
-      console.error(`[ayer-calls-backend] moderation watch failed: ${err?.message || err}`);
-    }
-  }, moderationWatchIntervalMs);
-  moderationWatchTimer.unref();
-
-  // Play refunds must not depend on an RTDN arriving: ask Google directly for purchases
-  // voided in the last few days and apply the same clawback the webhook applies.
-  let playReconcileTimer = null;
-  const playReconcileIntervalMs = Math.max(60_000, Number(env.PLAY_RECONCILE_INTERVAL_MS || 6 * 60 * 60 * 1000));
-  if (playReconciliationConfigured(env) && String(env.PLAY_RECONCILE_ENABLED || 'true').toLowerCase() !== 'false') {
-    const runPlayReconcile = async () => {
-      try {
-        const ledgerForReconcile = await getLedger();
-        const summary = await reconcileVoidedPurchases({ ledger: ledgerForReconcile, env });
-        if (summary.voided > 0 || summary.failed > 0 || !summary.ok) {
-          // A warning line nobody reads is not a report; the counter is what an alert can watch.
-          if (!summary.ok || summary.failed > 0) metrics.inc('play_reconcile_failed_total');
-          console.warn(`[ayer-calls-backend] play reconcile: ${JSON.stringify(summary)}`);
-        }
-      } catch (err) {
-        metrics.inc('play_reconcile_failed_total');
-        console.warn(`[ayer-calls-backend] play reconcile failed: ${err?.message || 'UNKNOWN'}`);
-      }
-    };
-    playReconcileTimer = setInterval(runPlayReconcile, playReconcileIntervalMs);
-    playReconcileTimer.unref();
-    // One pass shortly after boot, so a restart also heals a missed notification.
-    setTimeout(runPlayReconcile, 30_000).unref();
-  }
-
-  // Ledger conservation, daily. The verifier compares every wallet bucket against the holds, the
-  // pending payouts, the per-user ledger replay and the global minted-minus-clawed-back supply. It
-  // reports rather than refuses: a false positive that halted every payout would cost more than a
-  // day of undetected drift, so the metric and the error log are the alarm and the admin route is
-  // the way to look at it. Sam has no alerting wired yet - that is on the deploy list, and until it
-  // is, this is a number in a dashboard nobody is watching.
-  let ledgerReconcileTimer = null;
-  if (String(env.LEDGER_RECONCILE_ENABLED || 'true').toLowerCase() !== 'false') {
-    const ledgerReconcileIntervalMs = Math.max(60_000, Number(env.LEDGER_RECONCILE_INTERVAL_MS || 24 * 60 * 60 * 1000));
-    const runLedgerReconcile = async () => {
-      try {
-        const ledgerForReconcile = await getLedger();
-        // Streamed in batches, so a large ledger does not have to fit in memory (P5-05). An
-        // incomplete pass is reported as incomplete and never as a clean ledger: it used to be
-        // caught and logged while the drift metric stayed flat, so "no drift" and "the check did not
-        // finish" looked identical from outside.
-        const report = await reconcileLedgerFrom(ledgerForReconcile, {
-          batchSize: Number(env.LEDGER_RECONCILE_BATCH_SIZE || 500), ...(await ledgerForReconcile.reconcilePlatformRevenueOptions?.() ?? {})
-        });
-        if (!report.complete) {
-          metrics.inc('ledger_reconciliation_incomplete_total');
-          logger.error('ledger_reconciliation_incomplete', { error: report.error || 'UNKNOWN' });
-          return;
-        }
-        if (!report.ok) {
-          metrics.inc('ledger_reconciliation_drift_total');
-          logger.error('ledger_reconciliation_drift', {
-            discrepancyCount: report.discrepancyCount,
-            first: report.discrepancies[0] || null
-          });
-        }
-      } catch (err) {
-        metrics.inc('ledger_reconciliation_failed_total');
-        logger.error('ledger_reconciliation_failed', { error: err?.message || 'UNKNOWN' });
-      }
-    };
-    ledgerReconcileTimer = setInterval(runLedgerReconcile, ledgerReconcileIntervalMs);
-    ledgerReconcileTimer.unref();
-    setTimeout(runLedgerReconcile, 5 * 60 * 1000).unref();
-  }
-
-  // Content a deleted account had to leave behind is not left behind for good: a chat kept for an
-  // open report, a media object that would not delete, or a whole cleanup that stopped because the
-  // report set was unreadable. The queue is the durable record; this timer drains it.
-  let contentPurgeTimer = null;
-  if (String(env.CONTENT_PURGE_ENABLED || 'true').toLowerCase() !== 'false') {
-    const purgeIntervalMs = Math.max(60_000, Number(env.CONTENT_PURGE_INTERVAL_MS || 10 * 60 * 1000));
-    const runPurge = async () => {
-      try {
-        const summary = await runContentPurgeNow({ limit: 50 });
-        if (summary.purged > 0 || summary.failed > 0 || summary.deferred > 0 || summary.errors > 0) {
-          console.warn(`[ayer-calls-backend] content purge: ${JSON.stringify(summary)}`);
-        }
-      } catch (err) {
-        console.warn(`[ayer-calls-backend] content purge failed: ${err?.message || 'UNKNOWN'}`);
-      }
-    };
-    contentPurgeTimer = setInterval(runPurge, purgeIntervalMs);
-    contentPurgeTimer.unref();
-    // One pass shortly after boot, so a restart also finishes what the last one left.
-    setTimeout(runPurge, 45_000).unref();
-  }
-
-  // Retention enforcement. Off until Sam turns it on, and dry by default when it is on: a pass
-  // logs what it would delete and removes nothing until RETENTION_PURGE_DRY_RUN=false.
-  let retentionPurgeTimer = null;
-  const retentionConfig = resolveRetentionConfig(env);
-  if (retentionConfig.enabled) {
-    const intervalMs = Math.max(60 * 60 * 1000, Number(env.RETENTION_PURGE_INTERVAL_MS || 24 * 60 * 60 * 1000));
-    const runRetention = async () => {
-      try {
-        const summary = await runRetentionPurgeNow({});
-        console.warn(`[ayer-calls-backend] retention purge: ${JSON.stringify(summary)}`);
-        // An account that cannot be deleted is a question for a person: the financial record is kept
-        // and the account is detached from it, or the row is parked. Either way it is not a number to
-        // leave in a log line nobody reads, so it gets its own error line and a metric.
-        if (Number(summary?.parked || 0) > 0) {
-          metrics.inc('huh_retention_accounts_parked_total', {}, Number(summary.parked));
-          logger.error('retention_accounts_parked', {
-            parked: Number(summary.parked),
-            accounts: summary.parkedAccounts || []
-          });
-        }
-        if (Number(summary?.anonymisedPayouts || 0) > 0) {
-          metrics.inc('huh_retention_payouts_detached_total', {}, Number(summary.anonymisedPayouts));
-        }
-      } catch (err) {
-        console.warn(`[ayer-calls-backend] retention purge failed: ${err?.message || 'UNKNOWN'}`);
-      }
-    };
-    retentionPurgeTimer = setInterval(runRetention, intervalMs);
-    retentionPurgeTimer.unref();
-    setTimeout(runRetention, 60_000).unref();
-  }
-
-  // Per-account media quota. storage.rules caps one object and nothing else, so this pass is what
-  // stops one account filling the bucket: it counts objects and bytes per account from the bucket
-  // listing, deletes the oldest objects of an account that is over, and files one moderation report
-  // for it. Deletion is the control; a Storage budget alert only reports the bill afterwards.
-  // MEDIA_QUOTA_ENABLED=false turns the pass off. Deletion is OFF unless MEDIA_QUOTA_DELETE=true:
-  // flagging an account is reviewable, deleting a person's photos is not, and this sweep has never
-  // run against a real bucket. The first production pass flags and logs; turning deletion on is a
-  // deliberate one-variable decision made with those numbers in front of someone. The two limits
-  // are environment numbers rather than a migration.
-  let mediaQuotaTimer = null;
-  if (String(env.MEDIA_QUOTA_ENABLED || 'true').toLowerCase() !== 'false') {
-    const quotaIntervalMs = Math.max(60 * 60 * 1000, Number(env.MEDIA_QUOTA_INTERVAL_MS || 6 * 60 * 60 * 1000));
-    const quotaObjects = Number(env.MEDIA_QUOTA_MAX_OBJECTS || '') || undefined;
-    const quotaBytes = Number(env.MEDIA_QUOTA_MAX_BYTES || '') || undefined;
-    const quotaDeliveredPaidObjects = Number(env.MEDIA_QUOTA_DELIVERED_PAID_OBJECTS || '') || undefined;
-    const quotaDeliveredPaidBytes = Number(env.MEDIA_QUOTA_DELIVERED_PAID_BYTES || '') || undefined;
-    const runMediaQuota = async () => {
-      try {
-        const summary = await runMediaQuotaSweep({
-          adminBridge,
-          ledger: await getLedger(),
-          deleteEnabled: String(env.MEDIA_QUOTA_DELETE || 'false').toLowerCase() === 'true',
-          maxObjects: quotaObjects,
-          maxBytes: quotaBytes,
-          deliveredPaidMaxObjects: quotaDeliveredPaidObjects,
-          deliveredPaidMaxBytes: quotaDeliveredPaidBytes
-        });
-        if (summary.overQuota > 0 || summary.errors?.length || summary.ok === false) {
-          console.warn(`[ayer-calls-backend] media quota: ${JSON.stringify(summary)}`);
-        }
-      } catch (err) {
-        console.warn(`[ayer-calls-backend] media quota sweep failed: ${err?.message || 'UNKNOWN'}`);
-      }
-    };
-    mediaQuotaTimer = setInterval(runMediaQuota, quotaIntervalMs);
-    mediaQuotaTimer.unref();
-    // One pass shortly after boot, so a restart also catches an account that grew while it was down.
-    setTimeout(runMediaQuota, 10 * 60 * 1000).unref();
-  }
-
-  // A refund that could not delete a buyer's delivered copies records them on the message and only
-  // retries them on the next refund call for that message, which may never come. This pass finishes
-  // those revocations on its own schedule. It moves no money: the refund already paid out, and this
-  // only takes back the bytes it promised to take back. It runs whether or not paid media is switched
-  // on now, because a message marked pending by an earlier refund is still pending after a flag flip.
-  let unlockRevokeSweepTimer = null;
-  if (String(env.UNLOCK_REVOKE_SWEEP_ENABLED || 'true').toLowerCase() !== 'false') {
-    const unlockRevokeIntervalMs = Math.max(5 * 60 * 1000, Number(env.UNLOCK_REVOKE_SWEEP_INTERVAL_MS || 30 * 60 * 1000));
-    const unlockRevokeBatch = Number(env.UNLOCK_REVOKE_SWEEP_BATCH || '') || 50;
-    const runUnlockRevokeSweep = async () => {
-      try {
-        const summary = await sweepPendingPaidMediaRevocations({ adminBridge, batchSize: unlockRevokeBatch });
-        if (summary.stillPending > 0 || summary.failed > 0 || summary.errors?.length || summary.ok === false) {
-          console.warn(`[ayer-calls-backend] unlock revoke sweep: ${JSON.stringify(summary)}`);
-        }
-      } catch (err) {
-        console.warn(`[ayer-calls-backend] unlock revoke sweep failed: ${err?.message || 'UNKNOWN'}`);
-      }
-    };
-    unlockRevokeSweepTimer = setInterval(runUnlockRevokeSweep, unlockRevokeIntervalMs);
-    unlockRevokeSweepTimer.unref();
-    // One pass shortly after boot, so a restart finishes what the last process could not.
-    setTimeout(runUnlockRevokeSweep, 2 * 60 * 1000).unref();
-  }
 
   // H152: the paid-video listing rule cannot read an environment variable, so the resolved price
   // band is published where the rule can read it. Startup only, and skipped when the document
@@ -2346,16 +2158,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // reconcile asks Google, the purge loops delete content and the media-quota sweep deletes objects:
   // each one is work that must not start against a process that is leaving. The leaderboard
   // snapshot is the same shape and stops through its own scheduler.
-  shutdown.onBegin(() => {
-    clearInterval(sweepTimer);
-    clearInterval(moderationWatchTimer);
-    if (playReconcileTimer) clearInterval(playReconcileTimer);
-    if (contentPurgeTimer) clearInterval(contentPurgeTimer);
-    if (retentionPurgeTimer) clearInterval(retentionPurgeTimer);
-    if (unlockRevokeSweepTimer) clearInterval(unlockRevokeSweepTimer);
-    if (mediaQuotaTimer) clearInterval(mediaQuotaTimer);
-    leaderboardSnapshotScheduler.stop();
-  });
+  // Stopping is two steps, and the order matters. This hook is synchronous and runs the moment the
+  // signal lands: every timer stops, the leaderboard scheduler stops, and the job worker stops
+  // claiming. The second step is in drainHooks below - once the in-flight requests have drained, the
+  // worker gets a bounded wait for the job in its hands and releases anything still running, before
+  // the pool it uses is closed. A released job does not spend an attempt; the next poll takes it.
+  shutdown.onBegin(() => backgroundWork.beginStop());
+  drainHooks.push(() => backgroundWork.stop({ timeoutMs: 1_500 }));
   // SIGTERM and SIGINT drain and exit 0; a crash does not drain and exits non-zero. The process state
   // after an uncaught exception is not trusted, and an exit code of 0 from a crash is a stop that a
   // supervisor cannot tell apart from a deploy.

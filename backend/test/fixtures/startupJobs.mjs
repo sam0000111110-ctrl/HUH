@@ -12,7 +12,8 @@ if (fakeNow) {
   Date.now = () => wallStart + (now() - wallStart) * 100;
 }
 // Keep the production schedule intact and scale only the named boot jobs in the subprocess.
-const timeoutNames = new Set(['runPlayReconcile', 'runLedgerReconcile', 'runMediaQuota', 'runUnlockRevokeSweep']);
+// The boot passes are named after their spec id in `src/backgroundWork.js`.
+const timeoutNames = new Set(['play-reconcile', 'ledger-reconcile', 'media-quota-sweep', 'unlock-revoke-sweep']);
 globalThis.setTimeout = (fn, ms, ...args) => realTimeout(fn, timeoutNames.has(fn.name) ? (fakeNow ? ms / 100 : Math.min(ms, 85_000)) : ms, ...args);
 globalThis.setInterval = (fn, ms, ...args) => realInterval(fn, fakeNow && ms === 30_000 ? ms / 100 : ms, ...args);
 

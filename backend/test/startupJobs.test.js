@@ -93,7 +93,9 @@ test('CLI startup jobs use the HTTP server dependencies and preserve healthy con
     assert.match(stderr, /PLAY_VOIDED_PURCHASES_HTTP_503/);
     assert.doesNotMatch(stderr, /is not defined|"msg":"unhandled_rejection"|unexpected fixture request/);
     assert.doesNotMatch(stderr, new RegExp(`stream ${streams.checked} \\(host checked\\)`));
-    assert.match(stderr, /"flaggedUids":\["bob"\]/);
+    // The quota line reports named counters, not the summary object: one account over quota, one flagged.
+    // The uid itself is not printed by the sweep any more (js/clear-text-logging on an env-tainted summary).
+    assert.match(stderr, /"flagged":1/);
     assert.doesNotMatch(stdout, /fixture quota report alice|fixture deleted/);
     assert.deepEqual(await message('read-upload'), upload);
     const list = await (await request('/api/streams', { uid: 'checked' })).json();
