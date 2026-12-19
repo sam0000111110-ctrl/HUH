@@ -230,8 +230,11 @@ docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/calls
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/server.js:196|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/data-safety-answer-sheet.md|1dc0f5d70db364e1|app/src/main/java/com/example/ui/screens/LoginScreen.kt:466|0ce30d6f1f6112ed|.signInWithCredential(GoogleAuthProvider.getCredential(token, null))
-docs/legal/data-safety-answer-sheet.md|2297aa553081621c|app/build.gradle.kts:364|6f011ebfe5f1b736|implementation(libs.kotlinx.coroutines.android)
-docs/legal/data-safety-answer-sheet.md|2297aa553081621c|app/src/main/AndroidManifest.xml:5-16|627fc333c808ff1f|<uses-permission android:name="android.permission.INTERNET" />
+docs/legal/data-safety-answer-sheet.md|05c89375ff1b38d3|backend/src/hardening.js:27|e370a6b5466c8c7c|export function getClientIp(req, env = process.env) {
+docs/legal/data-safety-answer-sheet.md|869bbd1859355756|app/src/main/AndroidManifest.xml:26|b90a5c6f81fe6946|android:name="com.google.android.gms.permission.AD_ID"
+docs/legal/data-safety-answer-sheet.md|869bbd1859355756|app/src/main/AndroidManifest.xml:59|9f2eeb196e5a4b08|android:name="google_analytics_adid_collection_enabled"
+docs/legal/data-safety-answer-sheet.md|9a7e72cb3835d168|app/build.gradle.kts:364|6f011ebfe5f1b736|implementation(libs.kotlinx.coroutines.android)
+docs/legal/data-safety-answer-sheet.md|9a7e72cb3835d168|app/src/main/AndroidManifest.xml:5-16|627fc333c808ff1f|<uses-permission android:name="android.permission.INTERNET" />
 docs/legal/data-safety-answer-sheet.md|6830044e1efc67fe|backend/src/livekitJwt.js:18|3fe6aaab28084dbb|export function signHs256Jwt(payload, apiSecret) {
 docs/legal/data-safety-answer-sheet.md|7666d4e7c3354da0|app/src/main/java/com/example/data/repository/AyerRepositoryAuthSession.kt:674-712|70f43ef786aea2e5|targetProgress = 1,
 docs/legal/data-safety-answer-sheet.md|7fc8d81c071e64d1|app/src/main/java/com/example/ui/AyerViewModel.kt:1449|854cd3d220e028c1|val userGender = profile?.gender?.ifBlank { "ANY" } ?: "ANY"
@@ -482,7 +485,7 @@ docs/PLAY_CONSOLE_FACTS.md|4a8764adcb8ead65|backend/src/accountDocuments.js:16|5
 docs/PLAY_CONSOLE_FACTS.md|4a8764adcb8ead65|backend/src/contentRetention.js:34|67018035508207d1|const OWNED_COLLECTIONS = [
 docs/PLAY_CONSOLE_FACTS.md|4a8764adcb8ead65|backend/src/friendCleanup.js:12|8196a304af2dc0c8|export async function deleteFriendsForDeletedUser({ adminBridge, uid } = {}) {
 docs/PLAY_CONSOLE_FACTS.md|68a3087d5ade3a86|app/build.gradle.kts:135-138|4f91f43905dc6689|val appVersionMajor = 1
-docs/PLAY_CONSOLE_FACTS.md|723f9018d7825b53|app/build.gradle.kts:364|6f011ebfe5f1b736|implementation(libs.kotlinx.coroutines.android)
+docs/PLAY_CONSOLE_FACTS.md|092e08b33c857b2c|app/build.gradle.kts:364|6f011ebfe5f1b736|implementation(libs.kotlinx.coroutines.android)
 docs/PLAY_CONSOLE_FACTS.md|7560961897cb0e3f|backend/src/routes/account.js:19-24|0c4e378f846fa51a|if (method === 'DELETE' && pathname === '/api/account') {
 docs/PLAY_CONSOLE_FACTS.md|808b159f7ecec88b|app/build.gradle.kts:146|ac4e3b42815b1e77|applicationId = "com.aistudio.ayer.live"
 docs/PLAY_CONSOLE_FACTS.md|8ed383ea5e4319f5|app/build.gradle.kts:139|a86c56251db3eea7|val appVersionCode = appVersionMajor * 1_000_000 + appVersionMinor * 1_000 + appVersionPatch
@@ -610,3 +613,36 @@ probe-client-table.md|c0e93abcce84cfd8|FirestoreChatService.kt:142-149|cdbcd79aa
 probe-client-table.md|c9de9c53670f953f|firestore.rules:697-699|ed36cdda9fd92352|allow update: if isAuthenticated() &&
 probe-client-table.md|e39218352fea4d15|FirestoreChatService.kt:708-715|19ea23d3fa7c0a75|fs.collection("users").document(uid).set(
 probe-client-table.md|f7a8b59be7da442c|FirestoreCallSignalingService.kt:91-104|105a9b578d2a0d45|fun updateCallSignalState(callId: String, state: CallLifecycleState, actorId: String) {
+docs/legal/evidence-notes.md|20cf75c763e88886|app/src/main/AndroidManifest.xml:56|fb4342ce1445ae16|android:name="firebase_analytics_collection_enabled"
+docs/legal/evidence-notes.md|20cf75c763e88886|app/src/main/java/com/example/analytics/AnalyticsGate.kt:31|e1ff26a54aa7009a|fun isEnabled(serverAllows: Boolean, optedOut: Boolean): Boolean = serverAllows && !optedOut
+docs/legal/evidence-notes.md|20cf75c763e88886|app/src/main/java/com/example/analytics/ProductAnalytics.kt:91|e5d5f10b419a0b54|fun track(event: AnalyticsEvent) {
+docs/legal/evidence-notes.md|20cf75c763e88886|backend/src/server.js:207|6d0ba1cfcaf1e73b|productAnalyticsEnabled: parseBoolFlag(env.PRODUCT_ANALYTICS_ENABLED, false)
+docs/legal/evidence-notes.md|214143d0e07fdef7|app/src/main/java/com/example/data/repository/AyerRepositoryAuthSession.kt:582|02f53605d37fa665|firestoreChatService.clearCurrentUserFcmToken()
+docs/legal/evidence-notes.md|31e3560d32ec21ec|backend/src/routes/adminRoutes.js:297|97d628a77c265fbc|revokeTokens: true
+docs/legal/evidence-notes.md|38f344315f59fd62|app/src/main/java/com/example/util/CrashReporter.kt:47|a8ff5f7f3b2301e7|fun setUserId(uid: String?) {
+docs/legal/evidence-notes.md|3c0acd8bf8f5c39d|app/src/main/AndroidManifest.xml:26|b90a5c6f81fe6946|android:name="com.google.android.gms.permission.AD_ID"
+docs/legal/evidence-notes.md|3c0acd8bf8f5c39d|app/src/main/AndroidManifest.xml:5-16|627fc333c808ff1f|<uses-permission android:name="android.permission.INTERNET" />
+docs/legal/evidence-notes.md|4bb23386927be1d0|backend/migrations/040_report_threshold_ban.sql:49|9b4e3fdad67919e6|kind TEXT NOT NULL DEFAULT 'REPORT_THRESHOLD_BAN',
+docs/legal/evidence-notes.md|4bb23386927be1d0|backend/src/ledger/ledgerRules.js:485|313b62c8bda7f608|export const REPORT_THRESHOLD_BAN = Object.freeze({
+docs/legal/evidence-notes.md|5adc3b5619ad4918|app/src/main/java/com/example/analytics/AnalyticsGate.kt:69|8123bda8c9eb833f|const val KEY_OPT_OUT = "user_opted_out"
+docs/legal/evidence-notes.md|5adc3b5619ad4918|app/src/main/java/com/example/analytics/ProductAnalytics.kt:79|213998221e5e2428|fun setOptOut(optedOut: Boolean) {
+docs/legal/evidence-notes.md|5adc3b5619ad4918|app/src/main/java/com/example/ui/screens/PrivacySettingsCard.kt:139|5bfbd8e6b771a3ae|titleRes = R.string.up_analytics_sharing,
+docs/legal/evidence-notes.md|6606246a4f6dec7a|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:337|82f257d1c1bf08ae|data["translatedText"] = translatedText
+docs/legal/evidence-notes.md|6cb2b5ccb0bde5ed|app/build.gradle.kts:353|f52334d976a724e8|implementation(libs.firebase.crashlytics)
+docs/legal/evidence-notes.md|6cb2b5ccb0bde5ed|app/src/debug/AndroidManifest.xml:7|9a5e2ebc39ac4a11|android:name="firebase_crashlytics_collection_enabled"
+docs/legal/evidence-notes.md|6cb2b5ccb0bde5ed|app/src/main/java/com/example/util/CrashReporter.kt:47|a8ff5f7f3b2301e7|fun setUserId(uid: String?) {
+docs/legal/evidence-notes.md|834779b010266c18|backend/src/productAnalytics.js:36|08393ad076b25b1d|const PARAMS_BY_EVENT = Object.freeze({
+docs/legal/evidence-notes.md|834779b010266c18|backend/src/productAnalytics.js:74|2c4e568af5b8a8f7|export function createProductAnalytics({ logger, enabled, now = () => Date.now() }) {
+docs/legal/evidence-notes.md|9aa4cc6b2f73f9bc|backend/src/appCheck.js:38|14e5ce45577c722b|export function resolveAppCheckMode(env = process.env) {
+docs/legal/evidence-notes.md|9f1c5a075deb780c|firestore.rules:177|194b1fd6b4e0288b|function isStaff() { // adminRole, when present, is the whole answer: the legacy forms are read only
+docs/legal/evidence-notes.md|9f1c5a075deb780c|firestore.rules:344|d19f00460345308a|allow read, write: if isOwner(userId) || isStaff();
+docs/legal/evidence-notes.md|9f1c5a075deb780c|firestore.rules:437|0a040e4d53836841|allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isStaff())
+docs/legal/evidence-notes.md|a376a9e2e88dd3f1|app/src/main/AndroidManifest.xml:26|b90a5c6f81fe6946|android:name="com.google.android.gms.permission.AD_ID"
+docs/legal/evidence-notes.md|a376a9e2e88dd3f1|app/src/main/AndroidManifest.xml:59|9f2eeb196e5a4b08|android:name="google_analytics_adid_collection_enabled"
+docs/legal/evidence-notes.md|a376a9e2e88dd3f1|app/src/main/AndroidManifest.xml:62|f572230d4888db45|android:name="google_analytics_default_allow_ad_personalization_signals"
+docs/legal/evidence-notes.md|af4dd78153a32bba|deploy/docker-compose.prod.yml:10|087dd406d678dde2|# Nothing here is exposed except ports 80 and 443 (Caddy). The database and the
+docs/legal/evidence-notes.md|b247e6819d4762a7|app/src/main/java/com/example/ui/screens/LoginScreen.kt:466|0ce30d6f1f6112ed|.signInWithCredential(GoogleAuthProvider.getCredential(token, null))
+docs/legal/evidence-notes.md|bd9135c30913dbc4|backend/src/ledger/ledgerRules.js:199|c34341e6767ba646|export const AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW = 5;
+docs/legal/evidence-notes.md|bd9135c30913dbc4|backend/src/ledger/ledgerRules.js:200|6a157185376f1525|export const AGE_CORRECTION_WINDOW_MS = 24 * 60 * 60 * 1000;
+docs/legal/evidence-notes.md|c4b62d60ebe1509e|app/src/main/java/com/example/analytics/AnalyticsEventMapper.kt:54|fc912d4642d8483e|internal fun sanitize(record: AnalyticsRecord): AnalyticsRecord? {
+docs/legal/evidence-notes.md|c4b62d60ebe1509e|app/src/main/java/com/example/analytics/AnalyticsVocabulary.kt:65|5367a84b7f1178eb|val parametersByEvent: Map<String, Set<String>> = mapOf(

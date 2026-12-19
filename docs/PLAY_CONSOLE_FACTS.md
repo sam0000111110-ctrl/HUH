@@ -50,7 +50,7 @@ The earlier version of this file described one service. There are two.
 
 ## SDKs in the release build
 
-Firebase (Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check with Play Integrity, AI Logic), Google credentials and Google ID sign-in, Google Play Billing, Google Play In-App Review, LiveKit and WebRTC, Room, Retrofit and OkHttp with Moshi, Coil, Lottie, Media3, ZXing. No advertising SDK and no analytics SDK other than Crashlytics. The location SDK line is commented out at `app/build.gradle.kts:364`.
+Firebase (Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check with Play Integrity, AI Logic, Google Analytics for Firebase), Google credentials and Google ID sign-in, Google Play Billing, Google Play In-App Review, LiveKit and WebRTC, Room, Retrofit and OkHttp with Moshi, Coil, Lottie, Media3, ZXing. No advertising SDK. Google Analytics for Firebase is in the build for product analytics, with collection off by default and a switch in privacy settings (`docs/PRODUCT_ANALYTICS.md`); Crashlytics is still the only crash reporter. The location SDK line is commented out at `app/build.gradle.kts:364`.
 
 ## Play Billing
 

@@ -440,7 +440,9 @@
 1|1|docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|The answers above are written for an app that allows users to share images and video in private chat, and the store list
 3|3|docs/legal/data-safety-answer-sheet.md|003677a9060030d1|| Chat-image scanning (built and wired, behind a switch that ships off) | off | Photos gains a processor transfer like t
 1|1|docs/legal/data-safety-answer-sheet.md|1dc0f5d70db364e1|| Account creation | Google sign-in through Firebase Authentication | no other method exists: `` (`signInWithCredential`
-2|2|docs/legal/data-safety-answer-sheet.md|2297aa553081621c|Precise or approximate location (no location permission in `` and no geolocation code; the SDK is still commented out at
+1|1|docs/legal/data-safety-answer-sheet.md|05c89375ff1b38d3|4. **Is the IP address used to infer location?** Our own code does not: the address is used for rate limiting and writte
+2|2|docs/legal/data-safety-answer-sheet.md|869bbd1859355756|| Product analytics (`PRODUCT_ANALYTICS_ENABLED`) | off | **Approximate location and App interactions are added, and Ana
+2|2|docs/legal/data-safety-answer-sheet.md|9a7e72cb3835d168|Precise location (no location permission in `` and no geolocation code; the SDK is still commented out at ``). The coars
 1|1|docs/legal/data-safety-answer-sheet.md|6830044e1efc67fe|LiveKit carries the media between the people in the call or stream. Nothing in the backend records it and no recording f
 1|1|docs/legal/data-safety-answer-sheet.md|7666d4e7c3354da0|6. **Does the user's custom avatar leave the device?** It does not: the picked image stays in the app's local database (
 1|1|docs/legal/data-safety-answer-sheet.md|7fc8d81c071e64d1|- **Other info**: date of birth and the 18+ declaration (required to use the app), and country (an optional profile fiel
@@ -451,6 +453,24 @@
 4|4|docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|5. **Is the Firebase sign-in record erased on deletion?** **Yes, and the code does it now.** Deleting an account deletes
 1|1|docs/legal/evidence-notes.md|00417f5b0e83aa63|| Retention: 5 years money, 30 days deleted row, 12 months calls and stream rows, 180 days moderation | `` (`RETENTION_D
 2|2|docs/legal/evidence-notes.md|0386a8e8000415bb|| Under-18 submissions set an account lock reason and rejection status | `` (`underage_locked_reason` in the Postgres st
+4|4|docs/legal/evidence-notes.md|20cf75c763e88886|| Usage events go to Google Analytics for Firebase, off by default and off until the server flag says on | `` (`track` r
+1|1|docs/legal/evidence-notes.md|214143d0e07fdef7|| The push token is removed when the person signs out on that device | `` (`clearCurrentUserFcmToken` in the sign-out se
+1|1|docs/legal/evidence-notes.md|31e3560d32ec21ec|| A ban ends every session on the account | `` (`revokeTokens: true` on the status change) |
+1|1|docs/legal/evidence-notes.md|38f344315f59fd62|| No account id is attached to a usage event | the only `setUserId` in the app is Crashlytics (``), and the analytics si
+2|2|docs/legal/evidence-notes.md|3c0acd8bf8f5c39d|| The app asks for no location, contacts, SMS, calendar, files, installed-apps or advertising-id permission | `` (the wh
+18|15|docs/legal/evidence-notes.md|d36fd5228db005c0|| No automated check exists on private chat images | no chat image is scored today, and that is the owner's decision rat
+2|2|docs/legal/evidence-notes.md|4bb23386927be1d0|| An account is banned automatically at ten distinct reporters in seven days, and a dismissed report does not count | ``
+3|3|docs/legal/evidence-notes.md|5adc3b5619ad4918|| The person's switch, on by default, stops collection in the same tap and is remembered | `` (`up_analytics_sharing`, t
+1|1|docs/legal/evidence-notes.md|6606246a4f6dec7a|| A translation is saved in the message it belongs to, so it lives and is deleted with the message | `` (`translatedText
+3|3|docs/legal/evidence-notes.md|6cb2b5ccb0bde5ed|| Crash reports carry the account id, and collection is off in debug builds | `` (`setUserId`), `` (`firebase_crashlytic
+2|2|docs/legal/evidence-notes.md|834779b010266c18|| Two product events are written by our server as log lines, with no account identifier | `` (`PARAMS_BY_EVENT`, the clo
+1|1|docs/legal/evidence-notes.md|9aa4cc6b2f73f9bc|| The app attaches an app-integrity token, and how strictly the server enforces it is a deployment setting | `` (`resolv
+3|3|docs/legal/evidence-notes.md|9f1c5a075deb780c|| Administrators can read the private part of a profile and any private chat: that is the access section 6 describes | `
+3|3|docs/legal/evidence-notes.md|a376a9e2e88dd3f1|| No advertising identifier: the merged permission is removed and the SDK is told not to collect it | `` (`com.google.an
+1|1|docs/legal/evidence-notes.md|af4dd78153a32bba|| The database is reachable only on the server's internal network, not from the internet | `` (nothing is exposed except
+1|1|docs/legal/evidence-notes.md|b247e6819d4762a7|| Sign-in is Google only and the app stores no password | `` (`signInWithCredential`, the only sign-in call), and no pas
+2|2|docs/legal/evidence-notes.md|bd9135c30913dbc4|| A date of birth can be corrected up to five times in a day | `` (`AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW`), `` (`AGE_C
+2|2|docs/legal/evidence-notes.md|c4b62d60ebe1509e|| A usage event carries no name, phone, email, message or free text: the vocabulary is closed and a value that is not a 
 2|2|docs/legal/evidence-notes.md|096d0e99c880bbe8|| Under-18 submission sets `underage_locked` on `users`, separate from the device-lock table's `device_hash` | `` (`unde
 6|6|docs/legal/evidence-notes.md|0ca4f774aca39c85|| The broadcaster is told and must agree first, and the answer is kept so it is asked once | `` (`hasAccepted`) and `` (
 5|5|docs/legal/evidence-notes.md|0de20fc5a44d9f31|| A banned account cannot spend | `` (`assertAccountActive`), reached through `` (`assertUserCanOperate`, the wallet pat
@@ -507,7 +527,6 @@
 3|3|docs/legal/evidence-notes.md|bda6987a5d3c2e89|| Paid media refund: 24 hours, one per 30 days, failed delivery refunded at once | ``, ``, `` |
 3|3|docs/legal/evidence-notes.md|c08aa6823c56d97d|| The stream can be ended automatically by the check | `` (`PROHIBITED_TEXT_SIGNALS`), `` (`shouldTerminateStream`), `` 
 1|1|docs/legal/evidence-notes.md|c8cdb7535f2a9936|| Call records | `` (`call_sessions`), `backend/src/callEngine.js` |
-18|15|docs/legal/evidence-notes.md|d36fd5228db005c0|| No automated check exists on private chat images | no chat image is scored today, and that is the owner's decision rat
 1|1|docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|| App-integrity token | `` (`firebase.appcheck.playintegrity`), `backend/src/appCheck.js` |
 7|7|docs/legal/evidence-notes.md|e02a6a7f1f387f7e|| The invitation reaches the person only as an app notification, and only if they already hold that contact on a verifie
 2|2|docs/legal/evidence-notes.md|e166c407e3ee618d|| Stream chat and gifts | `` (`streams` and the messages under them), `` (`gift_events`) |
@@ -532,7 +551,7 @@
 2|2|docs/PLAY_CONSOLE_FACTS.md|46fb34c4711cebb7|| `CallForegroundService` | Only during an active one-to-one call. Adds the camera type only for a video call | "Video c
 3|3|docs/PLAY_CONSOLE_FACTS.md|4a8764adcb8ead65|| What it deletes | messages and their media, streams, calls, reports, unlocks, friends on both sides, private settings,
 1|1|docs/PLAY_CONSOLE_FACTS.md|68a3087d5ade3a86|| Version name | 1.0.0 | `` |
-1|1|docs/PLAY_CONSOLE_FACTS.md|723f9018d7825b53|Firebase (Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check with Play Integrity, AI Logic), Go
+1|1|docs/PLAY_CONSOLE_FACTS.md|092e08b33c857b2c|Firebase (Authentication, Firestore, Storage, Cloud Messaging, Crashlytics, App Check with Play Integrity, AI Logic, Goo
 1|1|docs/PLAY_CONSOLE_FACTS.md|7560961897cb0e3f|| Server route | `DELETE /api/account`: closes the account, deletes the Firebase sign-in record, revokes sessions, delet
 1|1|docs/PLAY_CONSOLE_FACTS.md|808b159f7ecec88b|| Package | `com.aistudio.ayer.live` | `` |
 1|1|docs/PLAY_CONSOLE_FACTS.md|8ed383ea5e4319f5|| Version code | 1000000, derived as major × 1,000,000 + minor × 1,000 + patch | `` |
