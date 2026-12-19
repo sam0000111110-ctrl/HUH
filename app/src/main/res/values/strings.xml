@@ -972,6 +972,8 @@
     <string name="up_show_online_desc">السماح للآخرين برؤية نقطة النشاط الخضراء متصل/غير متصل</string>
     <string name="up_hide_location">إخفاء الدولة والمدينة في المطابقة العشوائية</string>
     <string name="up_hide_location_desc">حماية موقعك الحقيقي وعدم ظهوره للطرف الآخر أثناء الدردشة</string>
+    <string name="up_analytics_sharing">مشاركة بيانات الاستخدام لتحسين التطبيق</string>
+    <string name="up_analytics_sharing_desc">نرى أي الميزات تعمل وأيها لا تعمل. لا نرسل رسائلك ولا اسمك ولا رقم هاتفك أبداً، وإيقاف هذا المفتاح يوقف الإرسال فوراً</string>
     <string name="up_reason_misconduct">سلوك غير لائق أو تحرش</string>
     <string name="up_reason_explicit">محتوى مخل بالآداب أو إباحي</string>
     <string name="up_reason_impersonation">انتحال شخصية أو حساب مزيف</string>

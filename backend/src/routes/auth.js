@@ -51,7 +51,7 @@ export function createAuthRoutes({ accountGate, env, featureFlags, logger, readJ
       // super admin's badge list showed a typed number as if it were proved.
       const verifiedPhone = user.phoneVerified === true && user.phoneNumber ? user.phoneNumber : '';
       const verifiedEmail = user.emailVerified === true && user.email ? user.email : '';
-      await activeLedger.ensureUser({
+      const { created: accountCreated } = await activeLedger.ensureUser({
         uid: user.uid,
         displayName: body.displayName || user.name || '',
         email: verifiedEmail || body.email || user.email || '',
@@ -92,6 +92,9 @@ export function createAuthRoutes({ accountGate, env, featureFlags, logger, readJ
       }
       return sendJson(res, 200, {
         ...summary,
+        // The ledger created this account on this call, so the app can report a sign-up instead of
+        // guessing from a profile that looks new. False on every other answer.
+        accountCreated: Boolean(accountCreated),
         featureFlags,
         profileShareUrl: realtimeEngine.profileShareUrl(user.uid),
         pendingAgencyInvites

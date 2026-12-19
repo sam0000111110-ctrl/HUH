@@ -971,6 +971,8 @@
     <string name="up_show_online_desc">Let others see your green online/offline dot</string>
     <string name="up_hide_location">Hide country and city in random matching</string>
     <string name="up_hide_location_desc">Protects your real location from the other side during chat</string>
+    <string name="up_analytics_sharing">Share usage data to help improve the app</string>
+    <string name="up_analytics_sharing_desc">Helps us see which features work and which do not. Your messages, name and phone number are never sent, and turning this off stops it immediately</string>
     <string name="up_reason_misconduct">Inappropriate behavior or harassment</string>
     <string name="up_reason_explicit">Indecent or explicit content</string>
     <string name="up_reason_impersonation">Impersonation or fake account</string>

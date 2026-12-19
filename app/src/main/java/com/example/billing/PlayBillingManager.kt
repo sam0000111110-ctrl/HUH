@@ -182,6 +182,21 @@ class PlayBillingManager(
         }
     }
 
+    /**
+     * What Play charges for this coin pack right now, in micros, or null when Play has not published
+     * a price for it yet.
+     *
+     * Product analytics reports the price the sheet is about to show, and the app has no price of its
+     * own to report: the amount a buyer pays is Play's, and the coins it buys are the server's
+     * (docs/PURCHASABLES.md).
+     */
+    fun priceMicrosOf(productId: String): Long? =
+        productDetailsById[productId]?.oneTimePurchaseOfferDetails?.priceAmountMicros
+
+    /** The ISO 4217 code Play publishes with that price, or null when it has published none. */
+    fun priceCurrencyOf(productId: String): String? =
+        productDetailsById[productId]?.oneTimePurchaseOfferDetails?.priceCurrencyCode
+
     fun launchPurchaseFlow(activity: Activity?, productId: String, userUid: String? = null) {
         val client = billingClient
         if (client == null || !client.isReady || activity == null) {

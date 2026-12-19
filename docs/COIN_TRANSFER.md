@@ -29,11 +29,11 @@ global flag.
 
 - **The switch is the flag, and there is nothing else to flip back.** `users.coin_transfer_enabled`
   (`backend/sql/schema.sql:59-61`) is set only through the admin route
-  `POST /api/admin/users/<uid>/coin-transfer` (`backend/src/routes/adminRoutes.js:158`), which needs
+  `POST /api/admin/users/<uid>/coin-transfer` (`backend/src/routes/adminRoutes.js:167`), which needs
   `ADMIN_PERMISSIONS.COIN_TRANSFER_ADMIN` - a permission of its own, so an operator who may review a
   withdrawal is not thereby allowed to open a second way for an account to move earnings. Turning it
-  on needs a reason (`COIN_TRANSFER_REASON_REQUIRED`, `backend/src/ledgerStore.js:1593`) and
-  writes an audit row naming the actor (`_auditSync`, `backend/src/ledgerStore.js:1605-1610`).
+  on needs a reason (`COIN_TRANSFER_REASON_REQUIRED`, `backend/src/ledgerStore.js:1598`) and
+  writes an audit row naming the actor (`_auditSync`, `backend/src/ledgerStore.js:1610-1615`).
   Turning it off is the safe direction and needs no reason. No global flag, no environment variable,
   no app-side setting.
 - **The rate is its own setting.** `economy_config.coin_transfer_coins_per_usd`
@@ -52,7 +52,7 @@ global flag.
   them, so the number the agent saw is the number he is paid on, and a later rate change does not
   reach back.
 - **The server reads the account, never the request.** The guard on the payout route is
-  `isCoinTransferEnabled` (`backend/src/ledgerStore.js:1622-1623`) called with the authenticated
+  `isCoinTransferEnabled` (`backend/src/ledgerStore.js:1627-1628`) called with the authenticated
   uid (`backend/src/routes/transfers.js:34`), which answers `409 PAYOUT_MOVED_TO_COIN_TRANSFER`.
   Nothing in the body can claim the switch.
 - **One transaction, and a resend cannot move the coins twice.** `POST /api/coin-transfer`

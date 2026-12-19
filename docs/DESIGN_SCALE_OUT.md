@@ -11,7 +11,7 @@ Original status: design, not implemented. Target load, from Sam: 1,000 concurren
 
 Today the backend can only run as one instance, and it says so itself at boot: with `REDIS_URL` set
 it warns that this build has no Redis client and that rate limits, the match queue and call state
-stay per process (`backend/src/server.js:2002`). This document says exactly what has to leave the process, what
+stay per process (`backend/src/server.js:2016`). This document says exactly what has to leave the process, what
 happens when the shared store is unavailable, and how billing gets off the event loop. It does not
 provision anything: Sam wires the Redis instance.
 
@@ -105,9 +105,9 @@ say what a degraded instance looks like.
 
 ## 5. Billing out of the event loop
 
-Today a 15 s `setInterval` (`backend/src/server.js:2065`) calls `billActiveCallMinutes`, which asks
+Today a 15 s `setInterval` (`backend/src/server.js:2079`) calls `billActiveCallMinutes`, which asks
 `callEngine.tickBilling()` for every due minute across every active call and charges them in one
-serial loop on the main thread (`backend/src/server.js:1628`). At 1,000 calls that is ~250 charges in one burst
+serial loop on the main thread (`backend/src/server.js:1641`). At 1,000 calls that is ~250 charges in one burst
 every 15 s, competing with request handling.
 
 Design: **one timer per call, not a sweep over all calls.**

@@ -807,6 +807,8 @@ fun PrivacySettingsCard(
     onToggleOnlineStatus: (Boolean) -> Unit,
     hideLocationInMatch: Boolean,
     onToggleHideLocation: (Boolean) -> Unit,
+    analyticsSharingEnabled: Boolean,
+    onToggleAnalyticsSharing: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -1044,6 +1046,39 @@ fun PrivacySettingsCard(
                         checkedTrackColor = HuhTheme.colors.primary
                     ),
                     modifier = Modifier.testTag("privacy_hide_location_switch")
+                )
+            }
+
+            // Product analytics, and the person's own answer to it. On by default when the app has
+            // the feature on; turning it off stops the events immediately and is remembered
+            // (docs/PRODUCT_ANALYTICS.md). It stops what is sent from now on; it does not erase
+            // anything already sent, which the doc says in the same words.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.up_analytics_sharing),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = HuhTheme.colors.textPrimary
+                    )
+                    Text(
+                        text = stringResource(R.string.up_analytics_sharing_desc),
+                        fontSize = 10.sp,
+                        color = HuhTheme.colors.textSecondary
+                    )
+                }
+                Switch(
+                    checked = analyticsSharingEnabled,
+                    onCheckedChange = onToggleAnalyticsSharing,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = HuhTheme.colors.primary
+                    ),
+                    modifier = Modifier.testTag("privacy_analytics_sharing_switch")
                 )
             }
         }

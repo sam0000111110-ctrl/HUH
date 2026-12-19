@@ -35,8 +35,8 @@ Both services are `exported="false"` and both declare `foregroundServiceType="mi
 
 | Service | When it runs | Notification | Line |
 |---|---|---|---|
-| `CallForegroundService` | Only during an active one-to-one call. Adds the camera type only for a video call | "Video call in progress" or "Voice call in progress", with **End call** and tap to return | `app/src/main/AndroidManifest.xml:51`, `FOREGROUND_SERVICE_TYPE_CAMERA` at `app/src/main/java/com/example/calls/CallForegroundService.kt:131` |
-| `StreamForegroundService` | Only while the user is broadcasting, and only when the server-side switch for it is on | "You are live on HUH", with **Stop broadcast**, which takes the same path as the stop button | `app/src/main/AndroidManifest.xml:55`, `FOREGROUND_SERVICE_TYPE_CAMERA` at `app/src/main/java/com/example/calls/StreamForegroundService.kt:95` |
+| `CallForegroundService` | Only during an active one-to-one call. Adds the camera type only for a video call | "Video call in progress" or "Voice call in progress", with **End call** and tap to return | `app/src/main/AndroidManifest.xml:84`, `FOREGROUND_SERVICE_TYPE_CAMERA` at `app/src/main/java/com/example/calls/CallForegroundService.kt:131` |
+| `StreamForegroundService` | Only while the user is broadcasting, and only when the server-side switch for it is on | "You are live on HUH", with **Stop broadcast**, which takes the same path as the stop button | `app/src/main/AndroidManifest.xml:88`, `FOREGROUND_SERVICE_TYPE_CAMERA` at `app/src/main/java/com/example/calls/StreamForegroundService.kt:95` |
 
 The earlier version of this file described one service. There are two.
 

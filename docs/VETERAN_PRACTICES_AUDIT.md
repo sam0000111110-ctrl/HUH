@@ -56,8 +56,8 @@ Prices are the vendors' published rates on 19 December 2026; Appendix A lists th
 | # | Practice | HUH today | Evidence | Value (basis) | Effort | Risk | Verdict |
 |---|---|---|---|---|---|---|---|
 | 1 | Cache in front of the database | Partial: 10 s account-gate cache, leaderboard served from a snapshot table, call prewarm, app-copy cache. No Redis, and nothing imports the parked `stateStore.js`. | `server.js:661-664`, `server.js:1236`, `leaderboardSnapshot.js:1-40`, `stateStore.js` (no importers) | Low at 1,000: the gift catalog is cached in the app for the session (`AyerViewModel.kt:643-644`) and the leaderboard is already off the hot path. A cache would save a few hundred cheap queries a day. (calculated) | 4-8 | Low | Not worth it before launch |
-| 2 | HTTP caching for public config | `Cache-Control: private, max-age=0, must-revalidate` on flags, catalog and pricing; gzip on JSON. | `routes/catalog.js:24-40`, `server.js:141` | A revalidation per app start, ~1 KB. Nothing. (calculated) | 1 | Low | Not worth it |
-| 3 | Background job queue (durable, retried) | Absent. Eight `setInterval` loops in `server.js` plus the leaderboard recompute run inside the API process; the only durable queue is the Firestore content-purge queue. | `server.js:2065,2030,2065,2107,2128,2161,2200,2225`, `contentPurge.js:1-20` | A heavy pass (ledger reconcile over 600k entries, retention purge) competes with request handling on the same 2 vCPU. No way to run work off-box. (measured seed size: `LOAD_TEST_2026-12-18.md`) | 16-24 | Medium | After launch |
+| 2 | HTTP caching for public config | `Cache-Control: private, max-age=0, must-revalidate` on flags, catalog and pricing; gzip on JSON. | `routes/catalog.js:24-40`, `server.js:142` | A revalidation per app start, ~1 KB. Nothing. (calculated) | 1 | Low | Not worth it |
+| 3 | Background job queue (durable, retried) | Absent. Eight `setInterval` loops in `server.js` plus the leaderboard recompute run inside the API process; the only durable queue is the Firestore content-purge queue. | `server.js:2079,2030,2065,2107,2128,2161,2200,2225`, `contentPurge.js:1-20` | A heavy pass (ledger reconcile over 600k entries, retention purge) competes with request handling on the same 2 vCPU. No way to run work off-box. (measured seed size: `LOAD_TEST_2026-12-18.md`) | 16-24 | Medium | After launch |
 | 4 | Push notifications off the request path | Absent. The call and chat routes `await` the FCM send with a 5 s timeout and swallow every failure. | `routes/calls.js:103,111,196,357`, `pushService.js:174-177`, `routes/push.js:135` | A slow FCM adds up to 5 s to "call someone"; a failed push is lost with no retry. At 1,000 users that is minutes of added latency a day and silent missed calls. (calculated) | 4-6 | Low | Before launch |
 | 5 | Server-side image re-encode / thumbnails | Absent. The client downscales to 720 px JPEG (`MediaImageHelper.kt:31`), builds the four paid tiers itself (`MediaRenditionHelper.kt:22-24`), and the server only strips metadata and rebuilds the EXIF orientation tag (`imageNormalise.js:9-24`). | same | **~$1/month** for 1,000 paid photos plus 20k chat images, storage and egress (calculated, Appendix A). The value is UX (avatar lists load 720 px images) and moderation input size, not cost. | 8-16 | Medium | After launch |
 | 6 | Media lifecycle rules | No bucket lifecycle policy. Objects are deleted on message deletion, account deletion and takedown, and never otherwise. Per-user media quota exists. | `paidMediaRetention.js`, `contentRetention.js:329-344`, `mediaQuota.js:17` | Chat media grows forever: at 20k images/month × 120 KB it is 29 GB/year ≈ $0.75/month. (calculated) | 2-4 | Low | After launch |
@@ -98,7 +98,7 @@ would hold it (`backend/src/stateStore.js`) is parked and imported by nothing.
 What is already cached, and why it is enough at this size:
 
 - **Account gate** (`server.js:661-664`): 10 s TTL on profile status, role and a wallet snapshot. Every
-  money POST and every admin request bypasses it (`server.js:1236`, `freshGate`), so a stale row can
+  money POST and every admin request bypasses it (`server.js:1249`, `freshGate`), so a stale row can
   refuse work but never authorise a spend. `docs/CACHE_AND_MONEY.md` proves this cache by cache.
 - **Leaderboard** (`leaderboardSnapshot.js`): the expensive aggregate moved off the request path into a
   table refreshed every 30 s, with a max-age guard that falls back to the live query rather than serving
@@ -126,7 +126,7 @@ put on a queue runs in one of three ways here:
 
 | Work | Where it runs today | If the process restarts mid-way |
 |---|---|---|
-| Call billing sweep | `setInterval` in the API process (`server.js:2065`) | Rehydrates open calls from Postgres and bills the missing minutes (`RESTART_STATE.md`) |
+| Call billing sweep | `setInterval` in the API process (`server.js:2079`) | Rehydrates open calls from Postgres and bills the missing minutes (`RESTART_STATE.md`) |
 | Push notifications | **Inside the request**, awaited, 5 s timeout, failures swallowed (`routes/calls.js:103`) | Lost. No retry, no record |
 | Paid-image moderation | **Inside the upload request**, 60 s outbound budget (`chatMediaClearance.js:1-20`) | The seller sees an error; the object may be orphaned |
 | Play purchase verification | Inside the request (correct: the buyer must see the result) | Idempotent by purchase token |

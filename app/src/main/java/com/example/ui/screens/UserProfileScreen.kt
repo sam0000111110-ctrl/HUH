@@ -430,6 +430,7 @@ fun UserProfileScreen(
     val directMessagePermission by viewModel.directMessagePermission.collectAsStateWithLifecycle()
     val showOnlineStatus by viewModel.showOnlineStatus.collectAsStateWithLifecycle()
     val hideLocationInMatch by viewModel.hideLocationInMatch.collectAsStateWithLifecycle()
+    val analyticsSharingEnabled by viewModel.analyticsSharingEnabled.collectAsStateWithLifecycle()
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val blockedUserIds by viewModel.blockedUserIds.collectAsStateWithLifecycle()
     val uiNotice by viewModel.uiNotice.collectAsStateWithLifecycle()
@@ -815,7 +816,9 @@ fun UserProfileScreen(
                         showOnlineStatus = showOnlineStatus,
                         onToggleOnlineStatus = { viewModel.setShowOnlineStatus(it) },
                         hideLocationInMatch = hideLocationInMatch,
-                        onToggleHideLocation = { viewModel.setHideLocationInMatch(it) }
+                        onToggleHideLocation = { viewModel.setHideLocationInMatch(it) },
+                        analyticsSharingEnabled = analyticsSharingEnabled,
+                        onToggleAnalyticsSharing = { viewModel.setAnalyticsSharing(it) }
                     )
                 }
             }

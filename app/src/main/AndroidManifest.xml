@@ -15,6 +15,17 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!--
+      Google Analytics for Firebase merges an Advertising ID permission into the app. This product
+      does not use an advertising identifier and the Data safety form says so
+      (docs/legal/data-safety-answer-sheet.md, section 6), so the permission is removed here and
+      the SDK is told not to collect the identifier below. Both are needed: removing the permission
+      stops the identifier being readable, and the meta-data stops the SDK asking for it.
+    -->
+    <uses-permission
+        android:name="com.google.android.gms.permission.AD_ID"
+        tools:node="remove" />
+
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
@@ -29,6 +40,28 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication">
+
+        <!--
+          Product analytics is off until the owner turns it on (docs/PRODUCT_ANALYTICS.md).
+
+          This meta-data is the SDK's own switch and it is read before the Application class runs,
+          so a launch collects nothing even in the window before ProductAnalytics has decided
+          anything. ProductAnalytics calls setAnalyticsCollectionEnabled when the server's flag
+          says on, which is the documented way to re-enable collection after setting this to false.
+
+          The Advertising ID is off, and ad personalisation with it: neither is part of what this
+          analytics answers, and both would change an answer on the Data safety form.
+        -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
