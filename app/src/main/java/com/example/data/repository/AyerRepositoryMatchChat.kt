@@ -213,11 +213,6 @@ private suspend fun AyerRepository.notifyPartnerOfNewMessage(
     }
 }
 
-
-internal suspend fun AyerRepository.updatePrivateMessageTranslationImpl(friendUid: String, messageId: String, translatedText: String) =
-    firestoreChatService.updatePrivateMessageTranslation(friendUid, messageId, translatedText)
-
-
 internal suspend fun AyerRepository.clearOwnPrivateChatMessagesImpl(friendUid: String) =
     firestoreChatService.clearOwnPrivateChatMessages(friendUid)
 

@@ -295,6 +295,7 @@ service cloud.firestore {
     function isSafeUserSelfUpdate() {
       return isTokenAccountActive() &&
         profileHasNoNewPii() &&
+        displayNameWithinCap() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(clientWritableProfileFields()) &&
         request.resource.data.updatedAt is timestamp &&
         request.resource.data.updatedAt <= request.time;
@@ -304,7 +305,8 @@ service cloud.firestore {
     // allowlist, so the two rules cannot drift apart. No client path in app/ writes another account's
     // document at all; what the backend writes goes through the routes that audit it.
     function isSafeStaffUpdate() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(clientWritableProfileFields());
+      return displayNameWithinCap() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(clientWritableProfileFields());
     }
 
     // One query for a user's own messages, across every chat.
@@ -497,7 +499,13 @@ service cloud.firestore {
          (request.resource.data.hasPaidMedia == true &&
           request.resource.data.mediaPriceCoins is int &&
           request.resource.data.mediaPriceCoins > 0)) &&
-        !request.resource.data.keys().hasAny(['deliveredStage', 'unlockedAt', 'unlockRevokedAt', 'unlockRevokePendingPaths']);
+        !request.resource.data.keys().hasAny(['deliveredStage', 'unlockedAt', 'unlockRevokedAt', 'unlockRevokePendingPaths']) &&
+        // The translation a sender writes with the message is drawn by the recipient's client, so it
+        // carries the same bound the update path below applies: the body is capped at 2000
+        // characters, and no translation of a body that size is longer than this.
+        (!request.resource.data.keys().hasAny(['translatedText']) ||
+         (request.resource.data.translatedText is string &&
+          request.resource.data.translatedText.size() <= 4000));
       // Only the translation may change after a message is written, and it is an allowlist rather
       // than a list of forbidden fields: the denylist this replaces named the server-owned fields
       // one by one, so every field added later - unlockRevoked, deleted, deliveredStage - was
@@ -505,9 +513,23 @@ service cloud.firestore {
       // refunded image and re-render it, or set deleted to turn a refund into an automatic payout.
       // Anything the server needs to change here it changes with the admin SDK, which the rules do
       // not apply to.
+      //
+      // The translation is the author's, not the reader's. It used to be any participant's to write,
+      // which meant the person a message was sent to could rewrite what the other side said - in the
+      // language that side may not read, on the document both sides render - and a screenshot of it
+      // would carry the rewritten sentence. The author is the only one who can change what their own
+      // message says, in any language: the reader's own translation is computed and shown on the
+      // reader's device and is no longer written here at all.
+      //
+      // The size cap is the same class of bound as `text`: this field is drawn by the other party's
+      // client, and a message body is capped at 2000 characters, so a translation of one is capped
+      // at a number that no translation of a message that size can exceed.
       allow update: if isAuthenticated() &&
+        request.auth.uid == resource.data.senderId &&
         request.auth.uid in resource.data.participantIds &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['translatedText']);
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['translatedText']) &&
+        request.resource.data.translatedText is string &&
+        request.resource.data.translatedText.size() <= 4000;
       allow delete: if isAuthenticated() && (request.auth.uid == resource.data.senderId || isStaff());
     }
 
@@ -807,6 +829,23 @@ service cloud.firestore {
     match /agencies/{agencyId} {
       allow read: if isAuthenticated();
       allow write: if isStaff();
+    }
+
+    // A profile's display name is drawn on every screen that shows the person - the match screen, the
+    // call screen, the stream header, the gift line - and it is stored on a document anyone signed in
+    // can read. The create rule has always capped it at 80 characters; the update path did not, so a
+    // save could replace it with a name of any size and every client that drew it paid for it.
+    //
+    // The cap is the one the app applies to its own saves (FirestoreChatService takes .take(80)) and
+    // the one the create rule enforces, so a name a client can write is a name every client can
+    // render. It applies only when the field actually changes: an account whose document was written
+    // by the Admin SDK before this rule existed can still edit its bio, and a save that leaves the
+    // name alone is not held to a cap it never crossed.
+    function displayNameWithinCap() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['displayName']) ||
+        (request.resource.data.displayName is string &&
+         request.resource.data.displayName.size() >= 1 &&
+         request.resource.data.displayName.size() <= 80);
     }
   }
 }

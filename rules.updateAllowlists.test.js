@@ -267,3 +267,31 @@ test("matches: the row still does its job, which is being read and carrying the 
     timestamp: Date.now(),
   }));
 });
+
+// --- the profile's own name -------------------------------------------------
+//
+// The create rule has always capped displayName at 80 characters; the update path had no cap at all,
+// so a save could put a name of any size on a document every signed-in user can read and every screen
+// that shows the person renders. The number is the one the app applies to its own saves
+// (FirestoreChatService.updateUserProfileFields takes .take(80)), so a name a client can write is a
+// name every client can draw.
+
+test("profile: a save may set a name up to the cap and no further", async () => {
+  await seed(`users/${ALICE}`, { uid: ALICE, displayName: "Alice", profileVisibility: "PUBLIC", underageLocked: false });
+  const save = (displayName) => updateDoc(doc(db(ALICE), "users", ALICE), { displayName, updatedAt: new Date() });
+  await assertSucceeds(save("a".repeat(80)));
+  await assertFails(save("a".repeat(81)));
+  // The case the cap exists for: a name big enough to cost every client that draws it. 100 KB
+  // rather than 1 MB because Firestore refuses a single field over 1 MB before any rule sees it,
+  // and a rule that is never reached proves nothing.
+  await assertFails(save("a".repeat(100 * 1024)));
+  // And the cap applies only to the field it names: an ordinary save still lands.
+  await assertSucceeds(updateDoc(doc(db(ALICE), "users", ALICE), { bio: "hi", updatedAt: new Date() }));
+});
+
+test("profile: staff renaming somebody else is held to the same cap", async () => {
+  await seed(`users/${ALICE}`, { uid: ALICE, displayName: "Alice", profileVisibility: "PUBLIC", underageLocked: false });
+  const staff = env.authenticatedContext("admin_001", { adminRole: "SUPER_ADMIN" }).firestore();
+  await assertFails(updateDoc(doc(staff, "users", ALICE), { displayName: "a".repeat(81) }));
+  await assertSucceeds(updateDoc(doc(staff, "users", ALICE), { displayName: "Alice A." }));
+});

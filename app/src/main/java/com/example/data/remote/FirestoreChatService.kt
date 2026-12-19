@@ -1121,18 +1121,6 @@ open class FirestoreChatService(private val context: Context) {
         }
     }
 
-    suspend fun updatePrivateMessageTranslation(friendUid: String, messageId: String, translatedText: String) {
-        val fs = firestore ?: return
-        val authUid = currentUid() ?: return
-        val chatId = privateChatId(authUid, friendUid)
-        runCatching {
-            fs.collection("private_chats").document(chatId)
-                .collection("messages").document(messageId)
-                .update("translatedText", translatedText)
-                .await()
-        }
-    }
-
     suspend fun clearOwnPrivateChatMessages(friendUid: String) {
         val fs = firestore ?: return
         val authUid = currentUid() ?: return

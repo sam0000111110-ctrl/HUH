@@ -4183,7 +4183,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val res = aiTranslationService.translateText(text, targetLang)
             res.onSuccess { translated ->
-                repository.updatePrivateMessageTranslation(friendId, messageId, translated)
+                // Shown here and not written back. The translation used to be stored on the message
+                // document, which meant the person reading a message could change what its author
+                // said, in the language the author may not read, on the copy both sides render. The
+                // rules now let only the author write that field, so the reader's translation lives
+                // on this device for this session - the same shape the match chat has always had -
+                // and asking again translates again.
                 val map = _privateChatMessages.value.toMutableMap()
                 map[friendId] = (map[friendId] ?: emptyList()).map {
                     if (it.id == messageId) it.copy(translatedText = translated) else it

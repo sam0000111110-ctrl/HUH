@@ -6,16 +6,21 @@
  * mirrors it, and billing never touches any of the three.
  */
 
+import { capDisplayName, readDisplayName } from '../displayName.js';
+
 export function createAgeVerificationRoutes({ applyClaimsWrite, mirrorUnderageLock, readJsonBody, sendJson }) {
   const dispatch = async ({ activeLedger, method, pathname, req, res, user }) => {
     if (method === 'POST' && pathname === '/api/age-verification/submit') {
       const body = await readJsonBody(req);
       const deviceId = req.headers['x-device-id'] || body.deviceId || null;
+      // The same cap as the sign-in sync, on the same field: this route also creates or renames the
+      // account, and a submission is not a reason for a longer name than a save is.
+      const submittedDisplayName = body.displayName ? readDisplayName(body.displayName) : '';
       let sub;
       try {
         sub = await activeLedger.submitAgeVerification({
           uid: user.uid,
-          displayName: body.displayName || user.name || '',
+          displayName: submittedDisplayName || capDisplayName(user.name || ''),
           email: body.email || user.email || '',
           dob: body.dob,
           acceptedTermsAt: body.acceptedTermsAt,

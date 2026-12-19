@@ -66,8 +66,9 @@ test("the fields the old rule did name are still refused", async () => {
   await assertFails(updateDoc(doc(db(BOB), ...MSG), { hasPaidMedia: false }));
 });
 
-test("the translation is the one thing a participant may still write", async () => {
-  await assertSucceeds(updateDoc(doc(db(BOB), ...MSG), { translatedText: "bonjour" }));
+test("the translation is the author's to write, and nobody else's", async () => {
+  await assertFails(updateDoc(doc(db(BOB), ...MSG), { translatedText: "bonjour" }));
+  await assertSucceeds(updateDoc(doc(db(ALICE), ...MSG), { translatedText: "bonjour" }));
 });
 
 test("the server-only documents refuse client writes", async () => {

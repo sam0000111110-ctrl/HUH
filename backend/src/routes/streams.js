@@ -12,6 +12,7 @@
 
 import { ADMIN_PERMISSIONS, hasAdminPermission } from '../authMiddleware.js';
 import { CallEngineError } from '../callEngine.js';
+import { capDisplayName } from '../displayName.js';
 import { MODERATION_STATUS } from '../moderationService.js';
 
 export function createStreamsRoutes({ auditEngineStreamEnd, callReliabilityConfig, consumeEmergencyStopBudget, endStreamForModeration, logger, metrics, publishStreamChatRow, readJsonBody, realtimeEngine, sendJson, streamTokenLimiter }) {
@@ -29,7 +30,14 @@ export function createStreamsRoutes({ auditEngineStreamEnd, callReliabilityConfi
       await realtimeEngine.admitBroadcastSlot();
       const created = realtimeEngine.startBroadcast({
         hostUid: user.uid,
-        hostName: body.hostName || activeUser.displayName || user.name || '',
+        // The name the room is published under is what viewers read, and one of the things they
+        // decide by, so it comes from the account and never from the request body - the same rule
+        // the call route applies to callerName. A body name let a room be published under any name
+        // its owner typed, while hostUid stayed whoever had actually started it: the two facts on
+        // the screen then named different people. Ignored rather than refused, because the honest
+        // client sends its own name here and an answer that failed on it would break a broadcast
+        // for a value the server was going to replace anyway.
+        hostName: capDisplayName(activeUser.displayName || user.name || ''),
         hostCountry: body.hostCountry || '',
         hostCountryCode: body.hostCountryCode || 'SA',
         title: body.title || 'بث مباشر على HUH',
