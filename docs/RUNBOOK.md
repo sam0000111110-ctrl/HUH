@@ -345,6 +345,16 @@ in `docs/CALL_RELIABILITY.md`. If the server is overloaded and `admissionControl
 backend log for the call id. **Not verified on devices:** every call flag; mid-call recovery is
 LiveKit's, not the app's.
 
+**A notification that never arrived.** `push_notification_failed_total{type,reason}` counts a send
+that failed twice: the notification kind (`incoming_call`, `chat_message`, `agency_invite`,
+`call_ended`) and the reason (`SEND_FAILED_UNAVAILABLE`, `SEND_FAILED_HTTP_503`,
+`TOKEN_LOOKUP_FAILED_TIMEOUT`, `UNEXPECTED_ERROR`). `push_notification_skipped_total` with
+`reason="NO_DEVICE_TOKEN"` is a person with no registered phone, so a call to them rings nowhere, and
+`reason="TOKEN_UNREGISTERED"` is a phone that signed out. These counters exist only with
+`PUSH_ASYNC_SEND_ENABLED` on (`docs/FLAG_REGISTER.md`); with it off there is no retry and the only
+trace is the `push_send_failed` warn line. A 503 or `UNAVAILABLE` from FCM is Google's side: check the
+Firebase status page before touching the deploy.
+
 **Alert delivery:** `backend/scripts/alerts.mjs` posts new call alerts to `ALERT_WEBHOOK_URL` and keeps
 what it sent in `ALERT_STATE_FILE`. Run it once with `--dry-run` first: that shows the alerts the
 endpoints hold without sending anything. `NOT_CONFIGURED` means the URL is unset (delivery is off by

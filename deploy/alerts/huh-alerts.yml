@@ -2,7 +2,11 @@
 # (Prometheus, Grafana Cloud, VictoriaMetrics). Only uses metrics the backend exports today:
 #   http_requests_total{method,route,status}, http_request_duration_ms (histogram, route),
 #   http_unhandled_errors_total{route}, safety_cases_opened_total{kind}, http_rate_limited_total, money_rate_limited_total{route},
-#   money_app_check_rejected_total{route,mode}.
+#   money_app_check_rejected_total{route,mode},
+#   push_notification_failed_total{type,reason}, push_notification_retried_total{type,reason},
+#   push_notification_skipped_total{type,reason}, push_notification_dropped_total{type}
+#   (the push counters exist only with PUSH_ASYNC_SEND_ENABLED on; with it off there is no retry and
+#   the only trace of a failed send is the push_send_failed log line).
 # Scrape /metrics with the header x-metrics-token (METRICS_TOKEN). Uptime on /ready is a probe
 # (blackbox exporter or the host's own uptime check), not a rule here.
 # NOT YET EXPORTED, so no rule exists for them: call metrics, ledger reconcile result,
@@ -56,6 +60,21 @@ groups:
         annotations:
           summary: "App Check is rejecting money requests (real users blocked, or attack)"
           runbook: "docs/RUNBOOK.md#payments"
+      - alert: HuhPushNotificationsFailing
+        expr: sum(increase(push_notification_failed_total[10m])) > 5
+        for: 0m
+        labels: { severity: warn }
+        annotations:
+          summary: "Push notifications are failing after one retry (missed call and message alerts)"
+          runbook: "docs/RUNBOOK.md#calls-and-alerts"
+      - alert: HuhPushNotificationsSkipped
+        # A recipient with no registered device: for a call, that is a ring nobody ever saw.
+        expr: sum(increase(push_notification_skipped_total{reason="NO_DEVICE_TOKEN"}[30m])) > 20
+        for: 0m
+        labels: { severity: warn }
+        annotations:
+          summary: "Many notifications were dropped for recipients with no device token"
+          runbook: "docs/RUNBOOK.md#calls-and-alerts"
       - alert: HuhChildSafetyCaseOpened
         expr: sum(increase(safety_cases_opened_total[10m])) > 0
         for: 0m

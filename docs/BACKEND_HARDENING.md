@@ -63,7 +63,7 @@ is not hashing a password, and each firing is re-argued from scratch. The backen
 path at all:
 
 - **User identity is a Firebase ID token.** Every authenticated request resolves its user through
-  `authenticateRequest` (`backend/src/server.js:1119`), which verifies a Firebase ID token with the
+  `authenticateRequest` (`backend/src/server.js:1124`), which verifies a Firebase ID token with the
   `tokenVerifier` it is handed. No password is involved. The same function has a second and separate
   path for an operator presenting an `x-admin-key` header, compared against `ADMIN_API_KEY`
   (`backend/src/authMiddleware.js:507`) and refused in production unless

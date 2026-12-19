@@ -871,6 +871,11 @@ export function createCallServer({
   const strictMoneyLimiter = createStrictMoneyRateLimiters(env);
   const logger = createLogger({ env });
   const metrics = createMetrics();
+  // A push that fails is a call the person never heard about. With PUSH_ASYNC_SEND_ENABLED on, the
+  // push service counts every failure by notification kind and reason (push_notification_failed_total)
+  // so the alert rules in deploy/alerts can see it. Optional: a service built without a registry
+  // keeps its log line only.
+  push.attachObservability?.({ metrics });
   /**
    * Tell the person an invite is for, when they already have an account to be told on.
    *
