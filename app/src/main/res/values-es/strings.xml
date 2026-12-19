@@ -1804,4 +1804,6 @@
     <string name="agent_transfer_err_amount">Ese importe no es válido.</string>
     <string name="agent_transfer_err_retry">El reintento llevaba otro importe. Vuelve a abrir la pantalla.</string>
     <string name="agent_transfer_err_generic">La transferencia no se hizo. Inténtalo de nuevo.</string>
+    <string name="up_analytics_sharing">Compartir datos de uso para mejorar la app</string>
+    <string name="up_analytics_sharing_desc">Nos ayuda a ver qué funciones funcionan y cuáles no. Tus mensajes, tu nombre y tu número de teléfono nunca se envían, y desactivar esto lo detiene de inmediato</string>
 </resources>

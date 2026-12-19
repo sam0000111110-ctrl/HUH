@@ -1804,4 +1804,6 @@
     <string name="agent_transfer_err_amount">Ce montant n\'est pas valide.</string>
     <string name="agent_transfer_err_retry">La nouvelle tentative portait un autre montant. Rouvrez l\'écran.</string>
     <string name="agent_transfer_err_generic">Le transfert n\'a pas abouti. Réessayez.</string>
+    <string name="up_analytics_sharing">Partager les données d\'utilisation pour améliorer l\'app</string>
+    <string name="up_analytics_sharing_desc">Cela nous aide à voir quelles fonctions marchent et lesquelles ne marchent pas. Vos messages, votre nom et votre numéro de téléphone ne sont jamais envoyés, et désactiver ceci l\'arrête immédiatement</string>
 </resources>

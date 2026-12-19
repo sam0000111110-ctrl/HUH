@@ -1804,4 +1804,6 @@
     <string name="agent_transfer_err_amount">Dieser Betrag ist ungültig.</string>
     <string name="agent_transfer_err_retry">Der Wiederholungsversuch hatte einen anderen Betrag. Bildschirm neu öffnen.</string>
     <string name="agent_transfer_err_generic">Die Übertragung hat nicht geklappt. Versuch es erneut.</string>
+    <string name="up_analytics_sharing">Nutzungsdaten teilen, um die App zu verbessern</string>
+    <string name="up_analytics_sharing_desc">Hilft uns zu sehen, welche Funktionen funktionieren und welche nicht. Deine Nachrichten, dein Name und deine Telefonnummer werden nie gesendet, und wenn du das hier ausschaltest, stoppt das sofort</string>
 </resources>
