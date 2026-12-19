@@ -144,7 +144,7 @@ docs/DEPLOY_ROLLOUT.md|99937eb19fe401e4|backend/src/realtimeEngine.js:128|9de0ed
 docs/DEPLOY_ROLLOUT.md|bac05830347fb254|backend/src/realtimeEngine.js:131|71de4aad94468ff5|this.streams = new Map(); // streamId -> stream object
 docs/DEPLOY_ROLLOUT.md|c437b0f93a6e5a4c|backend/src/gracefulShutdown.js:145|1598b36a6ffbd718|res.setHeader('Retry-After', '5');
 docs/DEPLOY_ROLLOUT.md|e339bbaa9063c51d|backend/src/hardening.js:162|80b7c10de27fdda5|problems.push('INSTANCE_COUNT > 1 is not supported: rate limits, the match queue and call state are
-docs/DEPLOY_ROLLOUT.md|fe9a09766987b0f0|backend/src/server.js:1108|eb646893b5f20173|if (method === 'GET' && pathname === '/ready') {
+docs/DEPLOY_ROLLOUT.md|fe9a09766987b0f0|backend/src/server.js:1110|eb646893b5f20173|if (method === 'GET' && pathname === '/ready') {
 docs/DEPLOY_RUNBOOK.md|0ce1fa452851b556|backend/src/hardening.js:158-163|8fb0fe03f9d63b3d|// Everything that must not be duplicated lives in process memory: rate limits, the
 docs/DEPLOY_RUNBOOK.md|0f0134ffdc0fd89e|backend/src/hardening.js:125|741e0a72dcbb406a|export function validateProductionEnv(env = process.env) {
 docs/DEPLOY_RUNBOOK.md|118f5598b9c3a0f7|backend/src/hardening.js:134|129fea031ac8a9d4|if (url && !/^wss:\/\//i.test(url)) problems.push('LIVEKIT_URL must use wss://');
