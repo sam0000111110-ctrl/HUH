@@ -14,11 +14,14 @@
 import { createParticipantToken } from './livekitJwt.js';
 
 export class CallPrewarmCache {
-  constructor({ config, now = () => Date.now(), maxEntries = 500 } = {}) {
+  constructor({ config, now = () => Date.now(), maxEntries = 500, publishCap = null } = {}) {
     this.config = config;
     this.now = now;
     this.maxEntries = maxEntries;
     this.entries = new Map();
+    // A pre-warmed token is for a call, so it carries the call publish cap when one is configured
+    // (`livekitCost.js`). Null is the flag-off path: the token this cache minted before.
+    this.publishCap = publishCap || null;
   }
 
   get enabled() {
@@ -53,7 +56,8 @@ export class CallPrewarmCache {
       roomName,
       ttlSeconds,
       canPublish: true,
-      canSubscribe: true
+      canSubscribe: true,
+      publishCap: this.publishCap
     });
     const entry = {
       uid: String(uid),

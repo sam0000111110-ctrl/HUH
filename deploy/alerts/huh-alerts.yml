@@ -9,7 +9,12 @@
 #   the only trace of a failed send is the push_send_failed log line).
 # Scrape /metrics with the header x-metrics-token (METRICS_TOKEN). Uptime on /ready is a probe
 # (blackbox exporter or the host's own uptime check), not a rule here.
-# NOT YET EXPORTED, so no rule exists for them: call metrics, ledger reconcile result,
+# LiveKit cost (always on, docs/LIVEKIT_COST.md): livekit_participant_seconds_total{kind},
+# livekit_estimated_downstream_bytes_total{kind}, livekit_estimated_cost_usd_total{kind},
+# livekit_rooms_open{kind}, livekit_connected_participants{kind}, livekit_publish_cap_exceeded_total{kind}.
+# The dollars and bytes are an ESTIMATE from a bitrate assumption at published prices, not a bill:
+# the thresholds below are starting points for that estimate, not measured spend.
+# NOT YET EXPORTED, so no rule exists for them: ledger reconcile result,
 # Play void reconcile, moderation verdicts. See docs/RUNBOOK.md for how to check those by hand.
 # Thresholds are starting points, not measured values. Tune them after a week of real traffic.
 groups:
@@ -75,6 +80,25 @@ groups:
         annotations:
           summary: "Many notifications were dropped for recipients with no device token"
           runbook: "docs/RUNBOOK.md#calls-and-alerts"
+      - alert: HuhLiveKitBudgetBurn
+        # Estimated, not billed: the same rooms at the published rates. USD 12/hour is about a tenth
+        # of the audit's full-peak hour (docs/VETERAN_PRACTICES_AUDIT.md row 32), so it fires long
+        # before the peak shape does. Tune it against the first real invoice, not against this line.
+        expr: sum(rate(livekit_estimated_cost_usd_total[30m])) * 3600 > 12
+        for: 15m
+        labels: { severity: warn }
+        annotations:
+          summary: "Estimated LiveKit spend is above USD 12/hour (participant minutes plus downstream bandwidth)"
+          runbook: "docs/RUNBOOK.md#10-livekit-cost-is-running-hot"
+      - alert: HuhLiveKitPlanCeiling
+        # The Ship plan includes 1,000 concurrent connections and the launch target is exactly that.
+        # At 900 the next hundred people are the problem, not the bill.
+        expr: sum(livekit_connected_participants) > 900
+        for: 5m
+        labels: { severity: warn }
+        annotations:
+          summary: "More than 900 people are connected to LiveKit at once, against a plan ceiling of 1,000"
+          runbook: "docs/RUNBOOK.md#10-livekit-cost-is-running-hot"
       - alert: HuhChildSafetyCaseOpened
         expr: sum(increase(safety_cases_opened_total[10m])) > 0
         for: 0m

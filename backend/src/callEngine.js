@@ -208,6 +208,8 @@ export class AuthoritativeCallEngine {
     this.callLogs = [];
     this.rateLimits = new Map(); // userId -> number[] timestamps
     this.admission = { enabled: false, maxConcurrentCalls: 0 };
+    // The server's publish cap for a call, or null (see setPublishCap).
+    this.publishCap = null;
     this.providerErrors = []; // timestamps of provider issues
     this._pendingAlerts = [];
     this._pendingLogs = [];
@@ -345,6 +347,25 @@ export class AuthoritativeCallEngine {
   setOutgoingLimit({ maxOutgoingPerUser = 1 } = {}) {
     const cap = Math.floor(Number(maxOutgoingPerUser));
     this.outgoingLimit = { maxOutgoingPerUser: Number.isFinite(cap) && cap > 0 ? cap : 1 };
+  }
+
+  /**
+   * The publish cap this engine puts in every call token, or null.
+   *
+   * Set once at boot from `livekitCost.js`, which resolves it from `LIVEKIT_COST_CAPS_ENABLED`. Null
+   * is the flag-off path and mints the token this engine minted before the cap existed: the cap is
+   * not a second code path in the call, it is one more field in the metadata the token already
+   * carries.
+   */
+  setPublishCap(cap = null) {
+    this.publishCap = cap && Number(cap.maxWidth) > 0 && Number(cap.maxHeight) > 0
+      ? {
+          maxWidth: Number(cap.maxWidth),
+          maxHeight: Number(cap.maxHeight),
+          maxBitrateBps: Math.max(0, Number(cap.maxBitrateBps) || 0),
+          maxFramerate: Math.max(0, Number(cap.maxFramerate) || 0)
+        }
+      : null;
   }
 
   _outgoingCallCount(uid) {
@@ -883,6 +904,7 @@ export class AuthoritativeCallEngine {
       roomName,
       ttlSeconds: this._tokenTtlSeconds(),
       canPublishSources,
+      publishCap: this.publishCap,
       metadata: { callId, role: 'caller', callType: effectiveCallType },
       nowSec: Math.floor(nowMs / 1000)
     });
@@ -947,6 +969,7 @@ export class AuthoritativeCallEngine {
       canPublishSources: record.callType === CALL_TYPES.VIDEO
         ? ['microphone', 'camera']
         : ['microphone'],
+      publishCap: this.publishCap,
       metadata: { callId: record.callId, role: 'caller', callType: record.callType },
       nowSec: Math.floor(this.now() / 1000)
     });
@@ -1019,6 +1042,7 @@ export class AuthoritativeCallEngine {
       roomName: call.roomName,
       ttlSeconds: this._tokenTtlSeconds(),
       canPublishSources,
+      publishCap: this.publishCap,
       metadata: { callId, role: 'callee', callType: call.callType },
       nowSec: Math.floor(nowMs / 1000)
     });
@@ -1059,6 +1083,7 @@ export class AuthoritativeCallEngine {
       roomName: call.roomName,
       ttlSeconds: 300,
       canPublishSources,
+      publishCap: this.publishCap,
       metadata: { callId, role: uid === call.callerId ? 'caller' : 'callee', reconnect: true },
       nowSec: Math.floor(nowMs / 1000)
     });

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { withPublishCap } from './livekitCost.js';
 
 function base64UrlEncode(input) {
   const buf = Buffer.isBuffer(input) ? input : Buffer.from(JSON.stringify(input), 'utf8');
@@ -123,6 +124,10 @@ export function createParticipantToken({
   canSubscribe = true,
   canPublishData = true,
   canPublishSources = null,
+  // The server's publish cap for this room kind (see `livekitCost.js`), or null for no cap. It
+  // travels in the token's `metadata`, which is the only part of a join token LiveKit hands to the
+  // client and echoes in its own participant records; the grant itself has no field for resolution.
+  publishCap = null,
   metadata = {},
   nowSec = Math.floor(Date.now() / 1000)
 }) {
@@ -154,7 +159,7 @@ export function createParticipantToken({
     nbf: nowSec - 5,
     exp: nowSec + ttlSeconds,
     name: String(name || identity),
-    metadata: JSON.stringify(metadata),
+    metadata: JSON.stringify(withPublishCap(metadata, publishCap)),
     video: videoGrant
   };
 

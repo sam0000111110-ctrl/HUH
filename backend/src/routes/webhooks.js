@@ -12,12 +12,27 @@
  * they held in server.js.
  */
 
+import { publishCapBreach, publishCapFor } from '../livekitCost.js';
 import { verifyLivekitWebhook } from '../livekitJwt.js';
 import { verifyGooglePlaySubscription } from '../playBillingVerifier.js';
 import { RTDN_AUTH_MODES, bearerToken, resolveRtdnAuthMode } from '../pubsubOidc.js';
 import { applyRtdnSubscriptionStart } from '../subscriptionRtdn.js';
 
-export function createWebhooksRoutes({ apiSecret, callEngine, callReliabilityConfig, callTelemetry, env, fetchImpl, getCallStoreAndHydrate, getLedger, parseBoolFlag, persistCallMutation, playBillingSubscriptionVerifier, pubsubOidc, readJsonBody, readRawBody, realtimeEngine, secretsMatch, sendJson, syncEntitlementClaims }) {
+export function createWebhooksRoutes({ apiSecret, callEngine, callReliabilityConfig, callTelemetry, env, fetchImpl, getCallStoreAndHydrate, getLedger, livekitCost = null, metrics = null, parseBoolFlag, persistCallMutation, playBillingSubscriptionVerifier, pubsubOidc, readJsonBody, readRawBody, realtimeEngine, secretsMatch, sendJson, syncEntitlementClaims }) {
+  /**
+   * Which kind of room this is, for the publish cap. A call is the one the engine is tracking by
+   * room name; a broadcast and a random-chat pair are tracked by their own engines. An unknown
+   * room has no cap to compare against, so it is not counted.
+   */
+  const roomKind = (name) => {
+    for (const stream of realtimeEngine?.streams?.values?.() || []) {
+      if (stream?.roomName === name) return 'stream';
+    }
+    for (const match of realtimeEngine?.activeMatches?.values?.() || []) {
+      if (match?.roomName === name) return 'match';
+    }
+    return null;
+  };
   const dispatch = async ({ method, pathname, req, res }) => {
     // LiveKit Server Webhook handler (no user bearer token; uses LiveKit signed Authorization JWT)
     if (method === 'POST' && pathname === '/api/webhooks/livekit') {
@@ -95,6 +110,22 @@ export function createWebhooksRoutes({ apiSecret, callEngine, callReliabilityCon
         } else if (matchingCall && eventName === 'participant_joined' && callReliabilityConfig.flags.graceHangup) {
           const cleared = callEngine.clearPendingPeerLeave({ callId: matchingCall.callId });
           if (cleared) await persistCallMutation({ calls: [cleared] });
+        }
+        // What a client actually published, as the provider measured it. A publish cap the server
+        // issued is only worth something if a publication above it is visible somewhere, and this
+        // is the one place that sees the real width and height: the SFU cannot refuse a resolution
+        // (see livekitCost.js), so the server counts the breach instead of assuming compliance.
+        if (eventName === 'track_published' && body?.track) {
+          const kind = matchingCall ? 'call' : roomKind(roomName);
+          const cap = kind ? publishCapFor(kind, livekitCost) : null;
+          const breach = publishCapBreach(cap, body.track);
+          if (breach) {
+            metrics?.inc?.('livekit_publish_cap_exceeded_total', { kind });
+            console.warn(
+              `[ayer-calls-backend] livekit publish above the ${kind} cap: `
+              + `${breach.width}x${breach.height} published against a ${cap.maxWidth}x${cap.maxHeight} cap`
+            );
+          }
         }
         await realtimeEngine.handleLiveKitWebhook({ eventName, roomName, participantIdentity });
       }
