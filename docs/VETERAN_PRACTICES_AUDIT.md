@@ -55,9 +55,9 @@ Prices are the vendors' published rates on 19 December 2026; Appendix A lists th
 
 | # | Practice | HUH today | Evidence | Value (basis) | Effort | Risk | Verdict |
 |---|---|---|---|---|---|---|---|
-| 1 | Cache in front of the database | Partial: 10 s account-gate cache, leaderboard served from a snapshot table, call prewarm, app-copy cache. No Redis, and nothing imports the parked `stateStore.js`. | `server.js:657-660`, `server.js:1200`, `leaderboardSnapshot.js:1-40`, `stateStore.js` (no importers) | Low at 1,000: the gift catalog is cached in the app for the session (`AyerViewModel.kt:643-644`) and the leaderboard is already off the hot path. A cache would save a few hundred cheap queries a day. (calculated) | 4-8 | Low | Not worth it before launch |
-| 2 | HTTP caching for public config | `Cache-Control: private, max-age=0, must-revalidate` on flags, catalog and pricing; gzip on JSON. | `routes/catalog.js:24-40`, `server.js:140` | A revalidation per app start, ~1 KB. Nothing. (calculated) | 1 | Low | Not worth it |
-| 3 | Background job queue (durable, retried) | Absent. Eight `setInterval` loops in `server.js` plus the leaderboard recompute run inside the API process; the only durable queue is the Firestore content-purge queue. | `server.js:2009,2030,2065,2107,2128,2161,2200,2225`, `contentPurge.js:1-20` | A heavy pass (ledger reconcile over 600k entries, retention purge) competes with request handling on the same 2 vCPU. No way to run work off-box. (measured seed size: `LOAD_TEST_2026-12-18.md`) | 16-24 | Medium | After launch |
+| 1 | Cache in front of the database | Partial: 10 s account-gate cache, leaderboard served from a snapshot table, call prewarm, app-copy cache. No Redis, and nothing imports the parked `stateStore.js`. | `server.js:661-664`, `server.js:1209`, `leaderboardSnapshot.js:1-40`, `stateStore.js` (no importers) | Low at 1,000: the gift catalog is cached in the app for the session (`AyerViewModel.kt:643-644`) and the leaderboard is already off the hot path. A cache would save a few hundred cheap queries a day. (calculated) | 4-8 | Low | Not worth it before launch |
+| 2 | HTTP caching for public config | `Cache-Control: private, max-age=0, must-revalidate` on flags, catalog and pricing; gzip on JSON. | `routes/catalog.js:24-40`, `server.js:141` | A revalidation per app start, ~1 KB. Nothing. (calculated) | 1 | Low | Not worth it |
+| 3 | Background job queue (durable, retried) | Absent. Eight `setInterval` loops in `server.js` plus the leaderboard recompute run inside the API process; the only durable queue is the Firestore content-purge queue. | `server.js:2038,2030,2065,2107,2128,2161,2200,2225`, `contentPurge.js:1-20` | A heavy pass (ledger reconcile over 600k entries, retention purge) competes with request handling on the same 2 vCPU. No way to run work off-box. (measured seed size: `LOAD_TEST_2026-12-18.md`) | 16-24 | Medium | After launch |
 | 4 | Push notifications off the request path | Absent. The call and chat routes `await` the FCM send with a 5 s timeout and swallow every failure. | `routes/calls.js:103,111,196,357`, `pushService.js:174-177`, `routes/push.js:135` | A slow FCM adds up to 5 s to "call someone"; a failed push is lost with no retry. At 1,000 users that is minutes of added latency a day and silent missed calls. (calculated) | 4-6 | Low | Before launch |
 | 5 | Server-side image re-encode / thumbnails | Absent. The client downscales to 720 px JPEG (`MediaImageHelper.kt:31`), builds the four paid tiers itself (`MediaRenditionHelper.kt:22-24`), and the server only strips metadata and rebuilds the EXIF orientation tag (`imageNormalise.js:9-24`). | same | **~$1/month** for 1,000 paid photos plus 20k chat images, storage and egress (calculated, Appendix A). The value is UX (avatar lists load 720 px images) and moderation input size, not cost. | 8-16 | Medium | After launch |
 | 6 | Media lifecycle rules | No bucket lifecycle policy. Objects are deleted on message deletion, account deletion and takedown, and never otherwise. Per-user media quota exists. | `paidMediaRetention.js`, `contentRetention.js:329-344`, `mediaQuota.js:17` | Chat media grows forever: at 20k images/month × 120 KB it is 29 GB/year ≈ $0.75/month. (calculated) | 2-4 | Low | After launch |
@@ -75,8 +75,8 @@ Prices are the vendors' published rates on 19 December 2026; Appendix A lists th
 | 18 | Push instead of polling for matchmaking | Client polls `POST /api/match` every 2 s while waiting, with failure backoff. | `AyerViewModel.kt:1434` | 1,000 users waiting = 500 rps of polling against a measured 600 rps pass line. This is the single largest avoidable load on the backend. (calculated from `LOAD_TEST_2026-12-18.md` + code) | 2-4 | Low | **Before launch** |
 | 19 | Rate limits that survive more than one process | Per-process fixed windows (IP, authed IP, user, money, payout). Design for Redis parked. | `hardening.js:42-98`, `DESIGN_SCALE_OUT.md` | Correct for one instance; wrong the day a second one exists. (read from code) | 0 now | - | When scaling out |
 | 20 | Graceful degradation | Moderation provider down → sample recorded `PENDING_MANUAL_REVIEW` with the reason, stream continues. LiveKit down → calls cannot start (no fallback). Firebase down → auth fails closed. | `moderationService.js:457-500`, `realtimeEngine.js:183-205` | A LiveKit outage is a full call outage; that is acceptable (there is no second SFU) but should be an alert, not a discovery. (estimated) | 2 | Low | Add alert before launch |
-| 21 | Health, readiness, metrics | `/health`, `/ready` (which asks the database), Prometheus `/metrics` behind a token, JSON logs with redaction and request ids. | `server.js:1007,1059,1071`, `observability.js:1-16` | An incident at 3 am is visible. (read from code) | 0 | - | Done |
-| 22 | Graceful shutdown | SIGTERM stops timers, closes the listener, exits after 10 s. No readiness flip before draining, no wait for in-flight requests beyond `server.close`. | `server.js:2275-2287` | A deploy can cut an in-flight call-charge request. Small but real on the money path. (calculated) | 2 | Low | Before launch |
+| 21 | Health, readiness, metrics | `/health`, `/ready` (which asks the database), Prometheus `/metrics` behind a token, JSON logs with redaction and request ids. | `server.js:1016,1059,1071`, `observability.js:1-16` | An incident at 3 am is visible. (read from code) | 0 | - | Done |
+| 22 | Graceful shutdown | **Fixed 19 December.** SIGTERM flips `/ready` to 503 at once, refuses new work with 503 + Retry-After, drains in-flight requests for `SHUTDOWN_GRACE_MS` (default 15 s), closes the pool and exits 0; a grace expiry logs what was still running and exits 1. | `server.js:2308-2330`, `backend/src/gracefulShutdown.js` | A deploy could cut an in-flight call-charge request. Small but real on the money path. (calculated) | 2 | Low | Done |
 | 23 | Migrations while serving | Separate `migrate` compose service that must succeed before the backend starts; no advisory lock; no `CONCURRENTLY`. | `deploy/docker-compose.prod.yml` (migrate service), `migrator.js` | Single instance: correct and simple. A redeploy is a short downtime, not a zero-downtime rollout. (read from code) | 4-8 | Medium | After launch |
 | 24 | Rollback | Re-run `scripts/deploy.sh` on the previous commit; images are rebuilt, not tagged. | `scripts/deploy.sh` | Rollback time = one build + restart, minutes. No image registry, so no instant revert. (read from code) | 4 | Low | After launch |
 | 25 | Alerts that wake someone | Prometheus rules for 5xx rate, p95, unhandled errors, no-traffic, with runbook links; call alerts to a webhook, off until `ALERT_WEBHOOK_URL` is set. No Prometheus instance is provisioned. | `deploy/alerts/huh-alerts.yml`, `alertDelivery.js:27` | The rules exist and nothing evaluates them until Sam's server runs a scraper. (read from code) | 2-4 | Low | Wire on the first deploy |
@@ -97,8 +97,8 @@ would hold it (`backend/src/stateStore.js`) is parked and imported by nothing.
 
 What is already cached, and why it is enough at this size:
 
-- **Account gate** (`server.js:657-660`): 10 s TTL on profile status, role and a wallet snapshot. Every
-  money POST and every admin request bypasses it (`server.js:1200`, `freshGate`), so a stale row can
+- **Account gate** (`server.js:661-664`): 10 s TTL on profile status, role and a wallet snapshot. Every
+  money POST and every admin request bypasses it (`server.js:1209`, `freshGate`), so a stale row can
   refuse work but never authorise a spend. `docs/CACHE_AND_MONEY.md` proves this cache by cache.
 - **Leaderboard** (`leaderboardSnapshot.js`): the expensive aggregate moved off the request path into a
   table refreshed every 30 s, with a max-age guard that falls back to the live query rather than serving
@@ -126,11 +126,11 @@ put on a queue runs in one of three ways here:
 
 | Work | Where it runs today | If the process restarts mid-way |
 |---|---|---|
-| Call billing sweep | `setInterval` in the API process (`server.js:2009`) | Rehydrates open calls from Postgres and bills the missing minutes (`RESTART_STATE.md`) |
+| Call billing sweep | `setInterval` in the API process (`server.js:2038`) | Rehydrates open calls from Postgres and bills the missing minutes (`RESTART_STATE.md`) |
 | Push notifications | **Inside the request**, awaited, 5 s timeout, failures swallowed (`routes/calls.js:103`) | Lost. No retry, no record |
 | Paid-image moderation | **Inside the upload request**, 60 s outbound budget (`chatMediaClearance.js:1-20`) | The seller sees an error; the object may be orphaned |
 | Play purchase verification | Inside the request (correct: the buyer must see the result) | Idempotent by purchase token |
-| Retention purge, content purge, media quota, unlock revoke, Play void reconcile, ledger reconcile | `setInterval` loops in the API process (`server.js:2065-2225`) | Resume on the next tick; content purge is durable in Firestore |
+| Retention purge, content purge, media quota, unlock revoke, Play void reconcile, ledger reconcile | `setInterval` loops in the API process (`server.js:2094-2254`) | Resume on the next tick; content purge is durable in Firestore |
 | Leaderboard snapshot | `setInterval` (`leaderboardSnapshot.js:384`) | Recomputes; the read falls back meanwhile |
 
 What is wrong with this at 1,000 users, in order of impact:
@@ -281,10 +281,12 @@ pattern monitor). An ML score would be unjustifiable at this data volume.
 ## 7. Deploy and operate
 
 - **Health and readiness**: `/health` liveness, `/ready` asks the database and both stores
-  (`server.js:1059-1071`). Compose and the deploy script wait on `/ready`. Good.
-- **Graceful shutdown**: timers cleared, listener closed, 10 s hard exit (`server.js:2275-2287`). Missing:
-  flip `/ready` to 503 first and give in-flight requests a drain window, so a deploy cannot cut a charge.
-  2 h.
+  (`server.js:1068-1080`). Compose and the deploy script wait on `/ready`. Good.
+- **Graceful shutdown**: was timers cleared, listener closed, 10 s hard exit. Now `/ready` answers 503
+  from the moment the signal lands, new work is refused with 503 + Retry-After, in-flight requests get
+  `SHUTDOWN_GRACE_MS` to finish, the pool is closed, and the exit code says whether the drain finished
+  (`server.js:2308-2330`, `backend/src/gracefulShutdown.js`). Fixed 19 December; docs/RUNBOOK.md says
+  what it does not cover (live calls and streams are not ended).
 - **Migrations**: a separate service that must complete before the backend starts; checksums recorded; no
   advisory lock (safe with one migrator, unsafe with two). No `CREATE INDEX CONCURRENTLY` (documented
   reason: the migrator runs migrations in a transaction). At this data size that is seconds of lock, not
@@ -349,7 +351,7 @@ Said plainly, because the question invites a wish list:
 | 3 | Push: fire-and-forget with one retry and a log line | 4-6 | A lost call notification is invisible today |
 | 4 | Matching: recent-partner exclusion + wait-time aging | 4-6 | Users notice being paired with the same person twice |
 | 5 | Product analytics events (signup, first match, first gift, purchase, retention) | 8-16 | Pricing and product decisions are blind without it |
-| 6 | Graceful shutdown: readiness flip + drain | 2 | A deploy can cut a money request |
+| 6 | Graceful shutdown: readiness flip + drain | 2 | Done 19 December |
 | 7 | Wire the existing alert rules and the call-alert webhook on the first deploy | 2-4 | The rules exist; nothing evaluates them |
 
 **After launch (in order):**

@@ -15,7 +15,7 @@ Placeholders used below: `<DOMAIN>`, `<SERVER_IP>`, `<DB_PASSWORD>`, `<ADMIN_UID
 - The Android release build reads its API address from a file in the repo, so plan to set it before the build you install (`callBackendUrl` at `app/build.gradle.kts:61`, see step 3f).
 ## 1. What the server reads from the environment
 
-The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (`backend/src/hardening.js:125-165`), called at startup with `process.env` (`backend/src/server.js:1954`) and aborting the process when anything in the first group is missing (`:1955-1959`). The full commented list with defaults is `backend/.env.example`; the groups here say what the code does with each one.
+The split below is not documentation by memory: it is enforced at boot by `validateProductionEnv` (`backend/src/hardening.js:125-165`), called at startup with `process.env` (`backend/src/server.js:1983`) and aborting the process when anything in the first group is missing (`:1984-1988`). The full commented list with defaults is `backend/.env.example`; the groups here say what the code does with each one.
 
 ### 1a. Required in production (`backend/src/hardening.js:125`)
 

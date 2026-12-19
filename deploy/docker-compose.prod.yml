@@ -115,6 +115,11 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     expose:
       - "8080"
+    # How long Docker waits between SIGTERM and SIGKILL. The backend drains in-flight requests for
+    # SHUTDOWN_GRACE_MS (default 15 s) and then closes the pool and exits 0; Docker's default is 10 s,
+    # so without this the kill lands before the drain has finished and the drain's exit code is never
+    # seen. The margin covers the pool close and the listener's own close.
+    stop_grace_period: 30s
     logging:
       driver: json-file
       options:

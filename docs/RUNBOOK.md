@@ -91,9 +91,27 @@ policy is the retry and `docker compose ps` shows `Restarting`. Either way, read
 the backend. Check the domain's `A` record points at this server and that 80 and 443 are open; the
 Caddyfile gets the certificate on its own once they are. **[repo: deploy/Caddyfile]**
 
-**What this does not fix.** A restart loses in-flight calls: the process drains for up to 10 s and
-then exits (`SIGTERM` handler in `backend/src/server.js`), and Docker's default stop timeout is also
-10 s. Calls in progress are dropped, and the ledger records what was billed, not what was said.
+**What a restart does to work in progress.** A `SIGTERM` starts a drain
+(`backend/src/gracefulShutdown.js`), and the two endpoints mean different things during it:
+
+- `/live` keeps answering `200` for as long as the process exists. It says the process is alive, and
+  a liveness check that fails here would get the container killed in the middle of the drain.
+- `/ready` answers `503` from the moment the signal is handled. It says "send me traffic", and the
+  answer is no before any of the drain has happened.
+- Every other request is refused with `503` and `Retry-After: 5` while the drain runs. A request that
+  had already been accepted finishes, and the process exits `0` when the last one answers.
+- `SHUTDOWN_GRACE_MS` (default 15000, clamped 1000-120000) is how long that wait lasts. Past it the
+  process logs `shutdown_grace_expired` with the method, path and age of every request still running,
+  then exits `1`. `deploy/docker-compose.prod.yml` sets `stop_grace_period: 30s` so Docker's own kill
+  does not arrive first. **[repo: deploy/docker-compose.prod.yml]**
+
+**What the drain does not fix.** Live calls and live streams are not ended and not waited for: they
+are LiveKit rooms, the room outlives this process and the host keeps publishing. The call and stream
+records are written to the store as they change, so the next process hydrates them and the sweeper's
+billing catch-up bills the minutes that passed while it was down. What is lost in a restart is the
+in-memory match queue: anyone waiting for a match has to ask again, and the sweeper releases the hold.
+And a restart is not a rolling deploy - `docker compose up -d` stops the old container before the new
+one starts, so the domain is unavailable for the length of that gap whatever the drain does.
 
 ## 2. The database is saturated, or a query is hitting the 5 s statement timeout
 
