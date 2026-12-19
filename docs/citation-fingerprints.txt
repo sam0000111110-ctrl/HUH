@@ -136,7 +136,7 @@ docs/COIN_TRANSFER.md|84d413b91ff6c8ae|backend/src/routes/transfers.js:62|9b2311
 docs/COIN_TRANSFER.md|988477813c6dc7bb|backend/src/ledgerStore.js:1610-1615|ccd60d291a11ef19|}
 docs/COIN_TRANSFER.md|e00db06af39980cf|backend/src/ledgerStore.js:999-1022|b179e6ad90ba8a44|uid: user.uid,
 docs/COIN_TRANSFER.md|f8bad79397e9a4d0|backend/sql/schema.sql:59-61|5fbdbc817f8286e6|updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-docs/DEPLOY_ROLLOUT.md|05184c0d29072466|backend/src/routes/streams.js:196|459f99f71c23662b|throw new CallEngineError('STREAM_NOT_FOUND', 'البث غير موجود', 404);
+docs/DEPLOY_ROLLOUT.md|05184c0d29072466|backend/src/routes/streams.js:196|cf2f8ba8f6cdb6e5|if (!callReliabilityConfig.flags.streamHeartbeat) {
 docs/DEPLOY_ROLLOUT.md|0acfdb9efb5d0ca9|backend/src/realtimeEngine.js:131|71de4aad94468ff5|this.streams = new Map(); // streamId -> stream object
 docs/DEPLOY_ROLLOUT.md|1003d3cdf313ac42|backend/src/migrator.js:83|d378b83633d3f1ea|if (existing.checksum !== m.checksum) {
 docs/DEPLOY_ROLLOUT.md|97280f65c0026d2b|backend/src/gracefulShutdown.js:123|98f12c994302842e|const isReady = () => !draining;
@@ -201,36 +201,36 @@ docs/DESIGN_SCALE_OUT.md|aa08bf0dc1978835|backend/src/backgroundWork.js:130|a871
 docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|backend/src/server.js:2035|33755dd26fb18785|console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits,
 docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|pushService.js:106-107|196efde6fc565d63|this.env = env;
 docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:2007|b8dc9da216e5ef22|} catch (err) {
-docs/FIRESTORE_RULES_DIFF.md|06b6070ff7e98355|FirestoreChatService.kt:1214|f56d5cb09e4be829|internal fun senderVipField(claims: Map<String, Any?>?): Boolean? =
+docs/FIRESTORE_RULES_DIFF.md|06b6070ff7e98355|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1234|f56d5cb09e4be829|internal fun senderVipField(claims: Map<String, Any?>?): Boolean? =
+docs/FIRESTORE_RULES_DIFF.md|08c203bf070d9ecd|firestore.rules:542-550|ee80b86608871dca|request.resource.data.diff(resource.data).affectedKeys().hasOnly(['translatedText']) &&
 docs/FIRESTORE_RULES_DIFF.md|09dfe8b90b7b054a|FirestoreChatService.kt:695|6be93c5059daf3b6|suspend fun updatePrivacySettings(
-docs/FIRESTORE_RULES_DIFF.md|1750ef2073fc7a0d|firestore.rules:341|b68868a09c5d0ee4|allow delete: if false;
-docs/FIRESTORE_RULES_DIFF.md|179c065630dd1077|firestore.rules:322|3ef90432132f4912|match /{path=**}/messages/{messageId} {
+docs/FIRESTORE_RULES_DIFF.md|1750ef2073fc7a0d|firestore.rules:343|b68868a09c5d0ee4|allow delete: if false;
+docs/FIRESTORE_RULES_DIFF.md|179c065630dd1077|firestore.rules:324|3ef90432132f4912|match /{path=**}/messages/{messageId} {
 docs/FIRESTORE_RULES_DIFF.md|25e0fbb11eda1f20|firestore.rules:23|9313f0c360bb81a4|function accountNotRevoked(userId) {
-docs/FIRESTORE_RULES_DIFF.md|27383e7ae49c2025|firestore.rules:611|ef2f3b2003c0088a|match /private_chats/{chatId}/media_cleared/{messageId} {
-docs/FIRESTORE_RULES_DIFF.md|27383e7ae49c2025|firestore.rules:618|4ba1dbc9a346b23d|match /private_chats/{chatId}/unlocks/{unlockId} {
+docs/FIRESTORE_RULES_DIFF.md|27383e7ae49c2025|firestore.rules:651|ef2f3b2003c0088a|match /private_chats/{chatId}/media_cleared/{messageId} {
+docs/FIRESTORE_RULES_DIFF.md|27383e7ae49c2025|firestore.rules:658|4ba1dbc9a346b23d|match /private_chats/{chatId}/unlocks/{unlockId} {
 docs/FIRESTORE_RULES_DIFF.md|4b04167f8388a7ab|firestore.rules:119|8982a971034462d7|function paidVideoBoundsDocument() {
 docs/FIRESTORE_RULES_DIFF.md|4d5a5ba8e761c684|firestore.rules:177|194b1fd6b4e0288b|function isStaff() { // adminRole, when present, is the whole answer: the legacy forms are read only
-docs/FIRESTORE_RULES_DIFF.md|55929750ebca21df|FirestoreChatService.kt:1261|be4f5b26224fbccf|internal fun friendsPreviewLine(message: com.example.data.model.PrivateChatMessage): String {
+docs/FIRESTORE_RULES_DIFF.md|55929750ebca21df|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1281|be4f5b26224fbccf|internal fun friendsPreviewLine(message: com.example.data.model.PrivateChatMessage): String {
 docs/FIRESTORE_RULES_DIFF.md|5a120c51da2c23c3|firestore.rules:172|e0b13091ad8d684f|function staffTokenIsCurrent() {
-docs/FIRESTORE_RULES_DIFF.md|60de78987dfff8dd|firestore.rules:510|36b878ec8d7f39c9|request.resource.data.diff(resource.data).affectedKeys().hasOnly(['translatedText']);
-docs/FIRESTORE_RULES_DIFF.md|6a398a844f300649|FirestoreChatService.kt:1136|55e76944bce4c1e4|suspend fun clearOwnPrivateChatMessages(friendUid: String) {
+docs/FIRESTORE_RULES_DIFF.md|6a398a844f300649|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1156|55e76944bce4c1e4|suspend fun clearOwnPrivateChatMessages(friendUid: String) {
 docs/FIRESTORE_RULES_DIFF.md|72c9f046fe4cb62f|FirestoreChatService.kt:142|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
-docs/FIRESTORE_RULES_DIFF.md|80cc2182ce6fe013|FirestoreChatService.kt:1006|32212500497a3c1a|suspend fun paidMediaUnlockProgress(friendUid: String, messageId: String): Float? {
-docs/FIRESTORE_RULES_DIFF.md|872b380607482243|firestore.rules:517|e605b255e40cddf6|match /private_chats/{chatId}/protected/{messageId} {
+docs/FIRESTORE_RULES_DIFF.md|80cc2182ce6fe013|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1010|32212500497a3c1a|suspend fun paidMediaUnlockProgress(friendUid: String, messageId: String): Float? {
+docs/FIRESTORE_RULES_DIFF.md|872b380607482243|firestore.rules:557|e605b255e40cddf6|match /private_chats/{chatId}/protected/{messageId} {
 docs/FIRESTORE_RULES_DIFF.md|974825ab73d68c34|FirestoreChatService.kt:661|2b1ab353d29f2461|suspend fun updateUserProfileFields(
-docs/FIRESTORE_RULES_DIFF.md|9d33d2098a854e81|FirestoreChatService.kt:1124|69d601505192e914|suspend fun updatePrivateMessageTranslation(friendUid: String, messageId: String, translatedText: St
-docs/FIRESTORE_RULES_DIFF.md|a6271f35e8a27443|FirestoreChatService.kt:1020|f3720d494167e950|suspend fun sendPrivateMessage(
+docs/FIRESTORE_RULES_DIFF.md|a6271f35e8a27443|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1024|f3720d494167e950|suspend fun sendPrivateMessage(
 docs/FIRESTORE_RULES_DIFF.md|a6b4490412f4f8aa|firestore.rules:196|d6b369a2bae34ad3|function profileHasNoMoneyFields() {
 docs/FIRESTORE_RULES_DIFF.md|a8534bbb852ecae7|FirestoreChatService.kt:174|e729bec5cd0e06e4|suspend fun submitAgeVerification(
 docs/FIRESTORE_RULES_DIFF.md|ab8538d3ea1b1b6a|firestore.rules:277|ff3100c99564bc61|function clientWritableProfileFields() {
 docs/FIRESTORE_RULES_DIFF.md|ac6a5e9d76e39df7|FirestoreChatService.kt:633|18ded8bf826fd4b3|suspend fun updateUserProfileFieldsPartial(
-docs/FIRESTORE_RULES_DIFF.md|aea17b1decec0b90|FirestoreChatService.kt:1020|f3720d494167e950|suspend fun sendPrivateMessage(
+docs/FIRESTORE_RULES_DIFF.md|aea17b1decec0b90|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1024|f3720d494167e950|suspend fun sendPrivateMessage(
 docs/FIRESTORE_RULES_DIFF.md|af8711f869b132a1|FirestoreChatService.kt:530|5e91be2a78e6a1cf|suspend fun submitStreamModerationReport(report: LiveStreamReport): Result<Boolean> {
-docs/FIRESTORE_RULES_DIFF.md|b08c7c2032807a4a|firestore.rules:429|717eb149d7a65369|!request.resource.data.keys().hasAny(['mediaUri']) &&
+docs/FIRESTORE_RULES_DIFF.md|b08c7c2032807a4a|firestore.rules:431|717eb149d7a65369|!request.resource.data.keys().hasAny(['mediaUri']) &&
 docs/FIRESTORE_RULES_DIFF.md|b4710c0212641ff4|FirestoreChatService.kt:434|92256dbae42402ae|suspend fun sendStreamMessage(
 docs/FIRESTORE_RULES_DIFF.md|b5a989699d731350|FirestoreCallSignalingService.kt:103|6d55480320870c5a|fs.collection("calls").document(callId).set(update, SetOptions.merge())
 docs/FIRESTORE_RULES_DIFF.md|b5a989699d731350|FirestoreCallSignalingService.kt:79|f5df7a540bc2e96b|fs.collection("calls").document(callId).set(payload, SetOptions.merge())
 docs/FIRESTORE_RULES_DIFF.md|d1f03f598ddd8e59|FirestoreChatService.kt:299|54cc7a7ae75b9008|suspend fun sendMessage(
+docs/FIRESTORE_RULES_DIFF.md|ea2f82c2d851bf8f|FirestoreChatService.kt:1142-1151|b1e93a149c7750b7|suspend fun updatePrivateMessageTranslation(friendUid: String, messageId: String, translatedText: St
 docs/FIRESTORE_RULES_DIFF.md|f8b1c9b35a6b2d70|FirestoreChatService.kt:69|b6496159b3bcd853|open suspend fun syncUserOnSignIn(account: SignedInAccount): Result<FirestoreUserDoc> {
 docs/FIRESTORE_RULES_DIFF.md|fb019dcc52c8a17b|FirestoreChatService.kt:568|2642cf916cf6b0c3|suspend fun submitUserProfileReport(report: UserProfileReport): Result<Boolean> {
 docs/IMAGE_PIPELINE.md|267883d38f76b654|backend/src/imagePipeline.js:40|1cd5e6fbf38c2518|export const THUMB_MAX_EDGE = 512;
@@ -242,7 +242,7 @@ docs/IMAGE_PIPELINE.md|96b20ca7be260070|backend/src/mediaDerivatives.js:64|c5631
 docs/IMAGE_PIPELINE.md|ab33c0a4632ee7a2|backend/src/mediaDerivatives.js:221|9c21f18806f3ce34|export function variantsMetadata({ variants = {}, width = 0, height = 0, sourceBytes = 0, nowMs = Da
 docs/IMAGE_PIPELINE.md|fbab0740b688b694|backend/src/imagePipeline.js:154|413cb5e71df82194|export async function loadImageEncoder() {
 docs/IMAGE_PIPELINE.md|ff9f1126bfdf2804|backend/src/chatMediaAccess.js:161|9c38e51d1f736ee1|const wantedVariant = String(variant || '').trim().toLowerCase();
-docs/KNOWN-ISSUES.md|c8acf515036d2e3c|firestore.rules:724-738|d0fb25e789ee5ca5|(!('senderVip' in request.resource.data) || (
+docs/KNOWN-ISSUES.md|c8acf515036d2e3c|firestore.rules:764-778|d0fb25e789ee5ca5|(!('senderVip' in request.resource.data) || (
 docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|backend/src/server.js:193|81cddad5b7e9d0b6|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/calls.js:436|4464508a6e503b02|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
@@ -284,7 +284,7 @@ docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/res/values-en/strings
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/ledger/ledgerRules.js:503|f0e3c75c784a52f7|export function assertAccountActive(user) {
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/ledgerStore.js:1308|9d1d7c929cad186e|async assertUserCanOperate(uid, { requireAgeVerified = true } = {}) {
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/routes/calls.js:64|4649dab6e44e7974|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
-docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/routes/match.js:17|b4a829c9453ba8f8|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
+docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/routes/match.js:18|b4a829c9453ba8f8|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/routes/wallet.js:350|d1da7edadcc53e83|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
 docs/legal/evidence-notes.md|133d9f398fc33f30|deploy/backup.sh:21|deb7625f5ecd22a5|KEEP_DAYS="${HUH_BACKUP_KEEP_DAYS:-14}"
 docs/legal/evidence-notes.md|13625ea07c362694|backend/src/ledger/ledgerRules.js:754|08c914c57186ddd0|const AGENCY_INVITE_TTL_DAYS = 14;
@@ -345,13 +345,12 @@ docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/friendCleanup.js:12|81
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/paidMediaRetention.js:16|e4e35c999ccdc1fe|try {
 docs/legal/evidence-notes.md|582df498ba3255dd|backend/src/routes/account.js:19|ce00fffc7df04d7c|if (method === 'DELETE' && pathname === '/api/account') {
 docs/legal/evidence-notes.md|5972866b15422bd5|backend/migrations/001_initial_schema.sql:118|bd0b9384149bb379|CREATE TABLE IF NOT EXISTS age_verifications (
-docs/legal/evidence-notes.md|5972866b15422bd5|backend/src/routes/ageVerification.js:16|1f2b3f7dc0401cc1|sub = await activeLedger.submitAgeVerification({
-docs/legal/evidence-notes.md|5972866b15422bd5|firestore.rules:773|1bad76d4665fb9fa|request.resource.data.ageYears is int &&
-docs/legal/evidence-notes.md|5972866b15422bd5|firestore.rules:773-774|edec47efb451a0c2|request.resource.data.ageYears is int &&
+docs/legal/evidence-notes.md|5972866b15422bd5|backend/src/routes/ageVerification.js:21|1f2b3f7dc0401cc1|sub = await activeLedger.submitAgeVerification({
+docs/legal/evidence-notes.md|5972866b15422bd5|firestore.rules:813-814|edec47efb451a0c2|request.resource.data.ageYears is int &&
+docs/legal/evidence-notes.md|5972866b15422bd5|firestore.rules:827-828|d980d7acc1ef4c71|request.resource.data.ageYears is int &&
 docs/legal/evidence-notes.md|5adc3b5619ad4918|app/src/main/java/com/example/analytics/AnalyticsGate.kt:69|8123bda8c9eb833f|const val KEY_OPT_OUT = "user_opted_out"
 docs/legal/evidence-notes.md|5adc3b5619ad4918|app/src/main/java/com/example/analytics/ProductAnalytics.kt:79|213998221e5e2428|fun setOptOut(optedOut: Boolean) {
 docs/legal/evidence-notes.md|5adc3b5619ad4918|app/src/main/java/com/example/ui/screens/PrivacySettingsCard.kt:139|5bfbd8e6b771a3ae|titleRes = R.string.up_analytics_sharing,
-docs/legal/evidence-notes.md|6606246a4f6dec7a|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:337|82f257d1c1bf08ae|data["translatedText"] = translatedText
 docs/legal/evidence-notes.md|6710d552bedf7599|app/src/main/java/com/example/util/ModerationDisclosure.kt:28|26c61d8dea374fd8|fun hasAccepted(context: Context, uid: String): Boolean =
 docs/legal/evidence-notes.md|6710d552bedf7599|app/src/main/res/values-en/strings.xml:1674|2dbfd0141bc78c3d|<string name="startup_profile_slow">This is taking longer than usual. Check your connection; the app
 docs/legal/evidence-notes.md|679975743b840077|backend/src/ledger/postgresLedgerStore.js:5963|0e28f1657fb991c9|`UPDATE agency_invites SET state = 'CANCELLED', decided_at = NOW()
@@ -364,7 +363,7 @@ docs/legal/evidence-notes.md|695a8af83f54ab78|CallScreen.kt:209|94582fc2dff31adf
 docs/legal/evidence-notes.md|695a8af83f54ab78|PrivateChatScreen.kt:182|45b822eb89c7fc21|ScreenCapture.acquire(activity)
 docs/legal/evidence-notes.md|695a8af83f54ab78|WalletStoreScreen.kt:81|45b822eb89c7fc21|ScreenCapture.acquire(activity)
 docs/legal/evidence-notes.md|6a5ec9e2314a9fae|backend/src/routes/blocks.js:16|ed63df5f96629d29|if (method === 'POST' && pathname === '/api/blocks') {
-docs/legal/evidence-notes.md|6a5ec9e2314a9fae|firestore.rules:347|5d6e00a0f2776c1d|match /blocks/{blockedUid} {
+docs/legal/evidence-notes.md|6a5ec9e2314a9fae|firestore.rules:349|5d6e00a0f2776c1d|match /blocks/{blockedUid} {
 docs/legal/evidence-notes.md|6b99826d48be7b21|backend/src/hardening.js:149|b823c0af495f9d6a|if (!hasModerationKey && moderationProvider !== 'heuristic_local') {
 docs/legal/evidence-notes.md|6b99826d48be7b21|backend/src/moderationService.js:132|b6c3534085cf0144|export class VisionSafeSearchProvider {
 docs/legal/evidence-notes.md|6b99826d48be7b21|backend/src/moderationService.js:135-147|26b453dcbda0a549|this.estimatedCostPerSampleUsd = 0.0015;
@@ -382,7 +381,7 @@ docs/legal/evidence-notes.md|6edc899f59d45aa8|backend/src/ledgerStore.js:6451|ce
 docs/legal/evidence-notes.md|6edc899f59d45aa8|backend/src/routes/adminRoutes.js:658|6131fc00ec054dfd|const result = await activeLedger.processVoidedPurchase({
 docs/legal/evidence-notes.md|6f09faa9b2dabe11|backend/src/pushService.js:6|2aef9172e7f897b4|const MAX_PREVIEW_CHARS = 120;
 docs/legal/evidence-notes.md|6f09faa9b2dabe11|backend/src/pushService.js:70|b6c808438a2f9a29|export function buildMessagePreview(text, maxChars = MAX_PREVIEW_CHARS) {
-docs/legal/evidence-notes.md|7399d5af880ac4ce|firestore.rules:323-325|a48493ea7ead5eaa|allow read: if isAuthenticated() && request.auth.uid in resource.data.participantIds
+docs/legal/evidence-notes.md|7399d5af880ac4ce|firestore.rules:325-327|a48493ea7ead5eaa|allow read: if isAuthenticated() && request.auth.uid in resource.data.participantIds
 docs/legal/evidence-notes.md|7399d5af880ac4ce|storage.rules:21-24|8ef3e38cc9029d6c|function isChatParticipant(chatId) {
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/accountAuthDeletion.js:33-57|5f6ddc7d47d441e5|export async function deleteAuthUserForDeletedAccount({ adminBridge, uid } = {}) {
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/accountAuthDeletion.js:45-47|88c5ed3e01088c80|const fallback = await disableAndRevoke(adminBridge, id);
@@ -391,7 +390,7 @@ docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/firebaseAdminBridge.js
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/routes/account.js:39|16e808b746c6e644|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(()
 docs/legal/evidence-notes.md|7840d0aac10a12ba|backend/src/server.js:175|4a7d9afe542f7dbb|export function resolveFeatureFlags(env = process.env) {
 docs/legal/evidence-notes.md|8346a18922c5e0fb|backend/migrations/001_initial_schema.sql:172|3f555a7a7f5d4a7d|CREATE TABLE IF NOT EXISTS user_blocks (
-docs/legal/evidence-notes.md|8346a18922c5e0fb|firestore.rules:747-756|ebac94860a85f3e5|match /reports/{reportId} {
+docs/legal/evidence-notes.md|8346a18922c5e0fb|firestore.rules:787-796|ebac94860a85f3e5|match /reports/{reportId} {
 docs/legal/evidence-notes.md|834779b010266c18|backend/src/productAnalytics.js:36|08393ad076b25b1d|const PARAMS_BY_EVENT = Object.freeze({
 docs/legal/evidence-notes.md|834779b010266c18|backend/src/productAnalytics.js:74|2c4e568af5b8a8f7|export function createProductAnalytics({ logger, enabled, now = () => Date.now() }) {
 docs/legal/evidence-notes.md|83fcd81ad82ea250|backend/migrations/001_initial_schema.sql:118|bd0b9384149bb379|CREATE TABLE IF NOT EXISTS age_verifications (
@@ -407,10 +406,6 @@ docs/legal/evidence-notes.md|8a2454626a8aafdc|app/src/main/java/com/example/ui/s
 docs/legal/evidence-notes.md|8ae14e37400cd431|backend/src/ledger/postgresLedgerStore.js:3634|4c88972570f21db2|async submitAgeVerification({ uid, displayName = '', email = '', dob, acceptedTermsAt, acceptedPriva
 docs/legal/evidence-notes.md|8ae14e37400cd431|backend/src/ledger/postgresLedgerStore.js:3758|c4661332f71e77ef|'UNDERAGE_FORBIDDEN',
 docs/legal/evidence-notes.md|8ae14e37400cd431|backend/src/ledger/postgresLedgerStore.js:3761|3a4b0bf3c8269fd8|{ underageLocked: true, ageYears: preCheck.ageYears }
-docs/legal/evidence-notes.md|8cb050238d4890a1|backend/src/routes/transfers.js:16|26c5c84290934b8b|assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'سحب الأرباح');
-docs/legal/evidence-notes.md|8cb050238d4890a1|backend/src/server.js:177|22aed71dd04e7e49|payoutsEnabled: parseBoolFlag(env.PAYOUTS_ENABLED, false),
-docs/legal/evidence-notes.md|8cb050238d4890a1|backend/src/server.js:184|f73153fcae274d99|agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
-docs/legal/evidence-notes.md|8cb050238d4890a1|backend/src/server.js:229|fe45e4d37448a94c|const MONEY_ROUTES = new Set([
 docs/legal/evidence-notes.md|8d5c06ebdf0fb9b9|app/src/main/res/xml/network_security_config.xml:3|09efb0989ac1b299|<base-config cleartextTrafficPermitted="false">
 docs/legal/evidence-notes.md|8df3f861a6ce86f3|app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:848-852|2f75c15d202d759c|isDarkTheme = isDarkTheme,
 docs/legal/evidence-notes.md|8df3f861a6ce86f3|app/src/main/java/com/example/util/AccountDeletionReauth.kt:28|37bee3b80f0efd75|object AccountDeletionReauth {
@@ -429,24 +424,24 @@ docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/ui/A
 docs/legal/evidence-notes.md|90aa0c8270ef659f|app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:418|9f4d8cdcd0b6a24c|val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/migrations/001_initial_schema.sql:12|765d70a1ad9ccb34|gender TEXT NOT NULL DEFAULT '',
 docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/migrations/001_initial_schema.sql:4|168fc54929cecaec|CREATE TABLE IF NOT EXISTS users (
-docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/src/routes/match.js:52|debeac8384aa539f|userGender: body.userGender || 'ANY',
+docs/legal/evidence-notes.md|90aa0c8270ef659f|backend/src/routes/match.js:57|debeac8384aa539f|userGender: body.userGender || 'ANY',
 docs/legal/evidence-notes.md|90aa0c8270ef659f|BackendPlatformDtos.kt:122|5a1cff92c679c17b|val adminLiveHostPickerEnabled: Boolean = false, val genderFieldEnabled: Boolean = false,
 docs/legal/evidence-notes.md|90aa0c8270ef659f|FirestoreChatService.kt:651|4ead3021a7c98a08|gender?.let { payload["gender"] = it.trim().uppercase() }
 docs/legal/evidence-notes.md|90aa0c8270ef659f|UserProfileScreen.kt:418|9f4d8cdcd0b6a24c|val featureFlags by viewModel.featureFlags.collectAsStateWithLifecycle()
 docs/legal/evidence-notes.md|92a41fda3f7a9b74|backend/migrations/004_wp4_identity_status_rbac_moderation.sql:25|df14fe25c81f8395|CREATE TABLE IF NOT EXISTS moderation_samples (
 docs/legal/evidence-notes.md|9393d0b3ad6d5593|backend/src/routes/moderation.js:54|fedb7f3e7d909051|if (method === 'POST' && pathname === '/api/reports') {
-docs/legal/evidence-notes.md|9393d0b3ad6d5593|firestore.rules:748-755|6cab5b2eb5999324|allow read: if isAuthenticated() && (resource.data.reporterId == request.auth.uid || isStaff());
+docs/legal/evidence-notes.md|9393d0b3ad6d5593|firestore.rules:788-795|6cab5b2eb5999324|allow read: if isAuthenticated() && (resource.data.reporterId == request.auth.uid || isStaff());
 docs/legal/evidence-notes.md|9a7d7f221159c9ca|backend/src/routes/billing.js:19|6ec208d036190381|const dispatch = async ({ activeLedger, method, pathname, req, res, user }) => {
 docs/legal/evidence-notes.md|9aa4cc6b2f73f9bc|backend/src/appCheck.js:38|14e5ce45577c722b|export function resolveAppCheckMode(env = process.env) {
 docs/legal/evidence-notes.md|9b937c6b340885f9|app/build.gradle.kts:348|5f05dc83a16b2930|// Uncomment ALL FOUR of the following dependencies together to use Firebase Auth and Google
 docs/legal/evidence-notes.md|9b937c6b340885f9|app/src/debug/AndroidManifest.xml:7|9a5e2ebc39ac4a11|android:name="firebase_crashlytics_collection_enabled"
 docs/legal/evidence-notes.md|9f1c5a075deb780c|firestore.rules:177|194b1fd6b4e0288b|function isStaff() { // adminRole, when present, is the whole answer: the legacy forms are read only
-docs/legal/evidence-notes.md|9f1c5a075deb780c|firestore.rules:344|d19f00460345308a|allow read, write: if isOwner(userId) || isStaff();
-docs/legal/evidence-notes.md|9f1c5a075deb780c|firestore.rules:437|0a040e4d53836841|allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isStaff())
+docs/legal/evidence-notes.md|9f1c5a075deb780c|firestore.rules:346|d19f00460345308a|allow read, write: if isOwner(userId) || isStaff();
+docs/legal/evidence-notes.md|9f1c5a075deb780c|firestore.rules:439|0a040e4d53836841|allow read: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isStaff())
 docs/legal/evidence-notes.md|a26e9909846a0ee0|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:142|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:210|6847d17aa332c20c|function profileHasNoNewPii() {
 docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:215|e0d70801c74ab1fe|function isSafeUserSelfCreate(data, userId) {
-docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:343-345|248a86c0ac4203f2|match /private_settings/{docId} {
+docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:345-347|248a86c0ac4203f2|match /private_settings/{docId} {
 docs/legal/evidence-notes.md|a376a9e2e88dd3f1|app/src/main/AndroidManifest.xml:26|b90a5c6f81fe6946|android:name="com.google.android.gms.permission.AD_ID"
 docs/legal/evidence-notes.md|a376a9e2e88dd3f1|app/src/main/AndroidManifest.xml:59|9f2eeb196e5a4b08|android:name="google_analytics_adid_collection_enabled"
 docs/legal/evidence-notes.md|a376a9e2e88dd3f1|app/src/main/AndroidManifest.xml:62|f572230d4888db45|android:name="google_analytics_default_allow_ad_personalization_signals"
@@ -458,10 +453,13 @@ docs/legal/evidence-notes.md|aae7d8b763afe6f7|backend/migrations/002_wp2_wp1_eco
 docs/legal/evidence-notes.md|aae7d8b763afe6f7|backend/migrations/004_wp4_identity_status_rbac_moderation.sql:17|f7438447ae178a82|CREATE TABLE IF NOT EXISTS underage_device_locks (
 docs/legal/evidence-notes.md|af4dd78153a32bba|deploy/docker-compose.prod.yml:10|087dd406d678dde2|# Nothing here is exposed except ports 80 and 443 (Caddy). The database and the
 docs/legal/evidence-notes.md|af8601dd0e6caaf7|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:76-81|12288e0f7284048f|val safeName = (account.displayName?.trim()?.takeIf { it.isNotBlank() }
-docs/legal/evidence-notes.md|af8601dd0e6caaf7|backend/src/routes/auth.js:56-57|651d4abd2209bbaf|displayName: body.displayName || user.name || '',
+docs/legal/evidence-notes.md|af8601dd0e6caaf7|backend/src/routes/auth.js:63|8863d81786a77ec8|displayName: requestedDisplayName || capDisplayName(user.name || ''),
 docs/legal/evidence-notes.md|b247e6819d4762a7|app/src/main/java/com/example/ui/screens/LoginScreen.kt:466|0ce30d6f1f6112ed|.signInWithCredential(GoogleAuthProvider.getCredential(token, null))
 docs/legal/evidence-notes.md|b774e0a7471fd2aa|backend/migrations/001_initial_schema.sql:47|bf94ed67b3829d40|CREATE TABLE IF NOT EXISTS ledger_entries (
 docs/legal/evidence-notes.md|b774e0a7471fd2aa|backend/migrations/001_initial_schema.sql:64|17d0242014f1f2b3|CREATE TABLE IF NOT EXISTS iap_transactions (
+docs/legal/evidence-notes.md|b9d47cfa18df1e10|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1151|8d3a74428792dfb8|.update("translatedTextFor.$authUid", translatedText)
+docs/legal/evidence-notes.md|b9d47cfa18df1e10|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:337|82f257d1c1bf08ae|data["translatedText"] = translatedText
+docs/legal/evidence-notes.md|b9d47cfa18df1e10|firestore.rules:545-549|a6d9db5345984e50|(request.resource.data.diff(resource.data).affectedKeys().hasOnly(['translatedTextFor']) &&
 docs/legal/evidence-notes.md|ba10a5dd43870878|backend/migrations/051_agency_invites.sql:18|a79b0a1ffd4a88ea|CREATE TABLE IF NOT EXISTS agency_invites (
 docs/legal/evidence-notes.md|ba10a5dd43870878|backend/migrations/051_agency_invites.sql:24|944884b8f87d004f|invitee_phone TEXT NOT NULL DEFAULT '',
 docs/legal/evidence-notes.md|ba10a5dd43870878|backend/migrations/051_agency_invites.sql:25|4e1af615ef5081ed|invitee_email TEXT NOT NULL DEFAULT '',
@@ -490,11 +488,15 @@ docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/routes/agency.js:77|e8
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:931|3d069f426a10d856|const deliverAgencyInvite = async ({ ledger, invite, inviterName = '' } = {}) => {
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:964|bd3af02d2aca508e|const inviteDeliveryOutcome = (result) => (result?.sent === true
 docs/legal/evidence-notes.md|e166c407e3ee618d|backend/migrations/008_gift_catalog_and_ranks.sql:26|023080fac5ed3f81|CREATE TABLE IF NOT EXISTS gift_events (
-docs/legal/evidence-notes.md|e166c407e3ee618d|firestore.rules:674-744|026f818dbc6ab57f|match /streams/{streamId} {
+docs/legal/evidence-notes.md|e166c407e3ee618d|firestore.rules:714-784|026f818dbc6ab57f|match /streams/{streamId} {
+docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/routes/transfers.js:16|26c5c84290934b8b|assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'سحب الأرباح');
+docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:177|22aed71dd04e7e49|payoutsEnabled: parseBoolFlag(env.PAYOUTS_ENABLED, false),
+docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:184|f73153fcae274d99|agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
+docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:236|6eb1dbc166d56b1e|'/api/payouts/request',
 docs/legal/evidence-notes.md|f14d811de90bdce1|backend/migrations/005_broadcast_badges.sql:4|26bd0c3d4343b8b7|ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number TEXT NOT NULL DEFAULT '';
 docs/legal/evidence-notes.md|f14d811de90bdce1|backend/src/ledger/postgresLedgerStore.js:1012|d14e0c167033b9d7|async getPublicProfile(uid, { viewerUid = null, viewerIsStaff = false } = {}) {
 docs/legal/evidence-notes.md|f14d811de90bdce1|backend/src/ledger/postgresLedgerStore.js:5986|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
-docs/legal/evidence-notes.md|f14d811de90bdce1|backend/src/routes/auth.js:52|b2f47f386ac9ed28|const verifiedPhone = user.phoneVerified === true && user.phoneNumber ? user.phoneNumber : '';
+docs/legal/evidence-notes.md|f14d811de90bdce1|backend/src/routes/auth.js:66|fa67b15106077a6e|phoneNumber: verifiedPhone || body.phoneNumber || '',
 docs/legal/evidence-notes.md|f1f75d94440f5b3c|backend/src/ledger/postgresLedgerStore.js:5986|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
 docs/legal/evidence-notes.md|f1f75d94440f5b3c|backend/src/ledgerStore.js:5632|5befc9f23cb1abc9|async deleteUserAccount({ uid }) {
 docs/legal/evidence-notes.md|f80d723d17ff23ad|backend/migrations/052_agency_invite_contact_retention.sql:19|ece68524e3d9608b|ALTER TABLE agency_invites ADD COLUMN IF NOT EXISTS contact_cleared_at TIMESTAMPTZ;
@@ -655,15 +657,15 @@ probe-client-table.md|031cf374306e5433|FirestoreChatService.kt:538-553|0e2603a3e
 probe-client-table.md|24de9018d77cb5bf|FirestoreChatService.kt:83-104|9c65b586425fe49f|val createPayload = hashMapOf<String, Any>(
 probe-client-table.md|2a8a165907fd8142|FirestoreCallSignalingService.kt:56-79|ddedfd8a6cfe6192|fs.collection("users").document(callerId).get()
 probe-client-table.md|469bf5fd75e7c830|FirestoreChatService.kt:448-469|003b90463116cc3c|val messageId = "smsg_${System.currentTimeMillis()}_${(100..999).random()}"
-probe-client-table.md|4e16331808f9e8df|FirestoreChatService.kt:1088-1093|9676d69eed874e9c|awaitAckOrQueue(
+probe-client-table.md|4e16331808f9e8df|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1083-1088|5463c2b2115f2204|message.mediaUri?.let { payload["mediaUri"] = it }
 probe-client-table.md|59d40bdff10cd88e|FirestoreChatService.kt:189-202|c08a6eeadc8f363a|val verificationPayload = hashMapOf<String, Any>(
 probe-client-table.md|60af7a82eddcf749|FirestoreChatService.kt:673-687|39d5f98813b15c73|val payload = hashMapOf<String, Any>(
 probe-client-table.md|66bf76952f1ee7dc|FirestoreChatService.kt:717-729|8a39e810c0008d59|fs.collection("users").document(uid)
 probe-client-table.md|7402011577eaacfb|FirestoreChatService.kt:576-590|88841af39e61018f|val reportData = hashMapOf<String, Any>(
-probe-client-table.md|7843bf1b2c8ee6af|FirestoreChatService.kt:1051-1077|f565a47912b20e0e|awaitAckOrQueue(
+probe-client-table.md|7843bf1b2c8ee6af|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1046-1072|8b751538337df0ea|"timestamp" to message.timestamp
 probe-client-table.md|8823abd6c43099d2|FirestoreChatService.kt:206-214|492a6a5ca7ce998e|val userSafeUpdate = hashMapOf<String, Any>(
-probe-client-table.md|a48cf20f88ae3afd|FirestoreChatService.kt:1044-1051|fd5a416743089076|message.text?.let { payload["text"] = it }
+probe-client-table.md|a48cf20f88ae3afd|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1039-1046|dfb43bfb845a5172|"mediaPriceCoins" to message.mediaPriceCoins,
 probe-client-table.md|c0e93abcce84cfd8|FirestoreChatService.kt:142-149|cdbcd79aada73e6b|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
-probe-client-table.md|c9de9c53670f953f|firestore.rules:697-699|ed36cdda9fd92352|allow update: if isAuthenticated() &&
+probe-client-table.md|c9de9c53670f953f|firestore.rules:737-739|ed36cdda9fd92352|allow update: if isAuthenticated() &&
 probe-client-table.md|e39218352fea4d15|FirestoreChatService.kt:708-715|19ea23d3fa7c0a75|fs.collection("users").document(uid).set(
 probe-client-table.md|f7a8b59be7da442c|FirestoreCallSignalingService.kt:91-104|105a9b578d2a0d45|fun updateCallSignalState(callId: String, state: CallLifecycleState, actorId: String) {
