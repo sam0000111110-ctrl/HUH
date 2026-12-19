@@ -204,6 +204,11 @@ function server({ state, env = {} } = {}) {
   if (state) fs.writeFileSync(path.join(remote, 'deploy', '.deploy-state'), state);
   const dockerLog = path.join(dir, 'docker.log');
   fs.writeFileSync(dockerLog, '');
+  // The cron install writes to /etc/cron.d/huh in production. A test must not touch the host, so the
+  // script takes the path as CRON_FILE and this points it at the temporary root: the test then reads
+  // the schedules back from the file the deploy actually wrote.
+  const cronDir = path.join(dir, 'cron.d');
+  fs.mkdirSync(cronDir, { recursive: true });
   return {
     dir,
     remote,
@@ -217,6 +222,7 @@ function server({ state, env = {} } = {}) {
       HUH_DRAIN_TIMEOUT: '2',
       DOCKER_LOG: dockerLog,
       SIM_DIR: dir,
+      HUH_CRON_FILE: path.join(cronDir, 'huh'),
       ...env
     },
     calls() {
@@ -270,6 +276,15 @@ test('a deploy builds the commit, migrates before the swap, drains, starts and r
   assert.match(state, /^PREVIOUS_TAG=old111$/m);
   assert.match(state, /^SCHEMA_MAX_VERSION=057$/m);
   assert.match(result.stdout, /backend is ready at https:\/\/api\.huhrollout\.net/);
+
+  // The schedules were installed into the path the deploy was given, and they are the three the
+  // crontab example documents. This is the assertion that used to reach /etc/cron.d and fail on a
+  // runner where cron is installed.
+  const cron = fs.readFileSync(path.join(s.dir, 'cron.d', 'huh'), 'utf8');
+  for (const schedule of ['15 3 * * *', '5 * * * *', '0 4 * * 1']) {
+    assert.ok(cron.includes(schedule), `the installed crontab is missing the "${schedule}" schedule`);
+  }
+  assert.match(cron, /deploy\/compose\.sh exec -T backend node scripts\/reconcile\.mjs/, 'the hourly reconcile does not carry the image tag');
 });
 
 test('the deploy waits for /ready and rides out a slow start instead of failing', () => {

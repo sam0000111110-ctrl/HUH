@@ -183,7 +183,15 @@ test('the deploy script checks the environment before it builds, and installs th
   const upAt = script.indexOf('up -d');
   assert.ok(checkAt > 0, 'scripts/deploy.sh never runs deploy/check-env.sh');
   assert.ok(upAt > 0 && checkAt < upAt, 'the environment check must run before the stack is started');
-  assert.ok(script.includes('compose --env-file .env -f docker-compose.prod.yml config -q'), 'the compose file is not validated before it is used');
+  // The validation goes through deploy/compose.sh, which is what carries the image tag the compose
+  // file now demands. Both halves are checked: the deploy asks for the validation, and the wrapper
+  // is the thing that names the project file and its env file.
+  assert.ok(script.includes('compose.sh config -q'), 'the compose file is not validated before it is used');
+  const wrapper = read(path.join(repoRoot, 'deploy', 'compose.sh'));
+  assert.ok(
+    wrapper.includes('compose --env-file .env -f docker-compose.prod.yml'),
+    'deploy/compose.sh does not name the production compose file and its env file'
+  );
   assert.ok(script.includes('/etc/cron.d/huh'), 'scripts/deploy.sh does not install the backup schedules');
   assert.ok(script.includes('HUH_BACKUP_OFFBOX_CMD'), 'scripts/deploy.sh never mentions the off-box copy, so its absence stays silent');
 });

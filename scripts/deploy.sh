@@ -152,6 +152,9 @@ if ! ssh "$TARGET" "cd '$REMOTE_DIR' && ./deploy/check-env.sh deploy/.env deploy
 	exit 1
 fi
 
+echo "==> validating the compose file with the values now in .env"
+ssh "$TARGET" "cd '$REMOTE_DIR/deploy' && ./compose.sh config -q"
+
 # What is serving right now, read from the container rather than from a file: the state file is
 # written after a successful swap, and a container someone started by hand is still the thing that
 # has to be replaced and rolled back to.
@@ -340,12 +343,14 @@ echo "    current huh-backend:$TAG, previous ${PREV:-none}, schema at ${SCHEMA:-
 STATE
 
 echo "==> installing the backup, reconcile and restore-drill schedules"
-ssh "$TARGET" "REMOTE_DIR='$REMOTE_DIR' bash -s" <<'REMOTE'
+ssh "$TARGET" "REMOTE_DIR='$REMOTE_DIR' CRON_FILE='${HUH_CRON_FILE:-}' bash -s" <<'REMOTE'
 set -euo pipefail
-CRON_FILE=/etc/cron.d/huh
+CRON_FILE="${CRON_FILE:-/etc/cron.d/huh}"
 # cron.d is read only when cron itself is installed; a minimal image can be missing it, and a
-# schedule that silently never runs is worse than one that says it is not installed.
-if ! command -v cron >/dev/null 2>&1 && ! systemctl is-active --quiet cron 2>/dev/null; then
+# schedule that silently never runs is worse than one that says it is not installed. The question is
+# asked only about the real path: an explicit CRON_FILE is someone else's file (a test's temporary
+# root, a container image, another scheduler) and whether cron runs there is not this script's call.
+if [ "$CRON_FILE" = "/etc/cron.d/huh" ] && ! command -v cron >/dev/null 2>&1 && ! systemctl is-active --quiet cron 2>/dev/null; then
 	echo "    cron is not installed on this server, so none of these schedules will run."
 	echo "    install it (apt-get install -y cron) and re-run this script, or add the lines from"
 	echo "    $REMOTE_DIR/deploy/crontab.example to a crontab by hand."
