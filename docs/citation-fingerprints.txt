@@ -11,8 +11,8 @@ docs/account-deletion.md|02072b8b59487490|AyerRepositoryAuthSession.kt:800|8d13a
 docs/account-deletion.md|05b46f3c80d456c4|backend/src/contentPurge.js:136-145|31e4a98d2fe1e1af|// A row that keeps failing would otherwise retry for ever. At this many attempts it stops
 docs/account-deletion.md|05b46f3c80d456c4|backend/src/contentPurge.js:243-248|77908aee51e9b55d|if (summary.needsHuman > 0) {
 docs/account-deletion.md|05b46f3c80d456c4|backend/src/contentPurge.js:277|24d7e02b9c1cdb33|async function markNeedsHuman({ adminBridge, path, attempts, lastError = '' }) {
-docs/account-deletion.md|05b46f3c80d456c4|backend/src/server.js:2117|6e8700b3f7ec269d|const purgeIntervalMs = Math.max(60_000, Number(env.CONTENT_PURGE_INTERVAL_MS || 10 * 60 * 1000));
-docs/account-deletion.md|05b46f3c80d456c4|backend/src/server.js:2120|9c7f12dc731701e0|const summary = await runContentPurgeNow({ limit: 50 });
+docs/account-deletion.md|05b46f3c80d456c4|backend/src/server.js:2146|6e8700b3f7ec269d|const purgeIntervalMs = Math.max(60_000, Number(env.CONTENT_PURGE_INTERVAL_MS || 10 * 60 * 1000));
+docs/account-deletion.md|05b46f3c80d456c4|backend/src/server.js:2149|9c7f12dc731701e0|const summary = await runContentPurgeNow({ limit: 50 });
 docs/account-deletion.md|090d56c5eb7436f1|backend/src/routes/account.js:33|0f3029dd5f286d57|accountGate.invalidate(user.uid);
 docs/account-deletion.md|231438a491c607b7|backend/src/routes/account.js:19|ce00fffc7df04d7c|if (method === 'DELETE' && pathname === '/api/account') {
 docs/account-deletion.md|294444bdf576b587|AyerRepositoryAuthSession.kt:744-748|f72f5a1f48ee5c53|internal suspend fun AyerRepository.deleteAccountPermanentlyImpl(): Result<Unit> {
@@ -60,7 +60,7 @@ docs/AGENT_REWARDS.md|2a9ee4e6911450c8|backend/src/ledgerStore.js:947|ca30810330
 docs/AGENT_REWARDS.md|3e04ac00e3dead25|backend/src/ledger/postgresLedgerStore.js:2229|910877907279a01c|async transferAgentGift({ uid, grantId, recipientUid, idempotencyKey }) {
 docs/AGENT_REWARDS.md|3e04ac00e3dead25|backend/src/ledgerStore.js:2032|91bc5b8c53f2bc53|async transferAgentGift({ uid, grantId, recipientUid, idempotencyKey }) {
 docs/AGENT_REWARDS.md|67bed836e28ad762|backend/src/ledgerStore.js:1813|a48ff63fb872ee6b|async issueAgentReward({ actorUid = '', uid, coins = 0, giftId = null, giftQuantity = 0, reasonCode,
-docs/AGENT_REWARDS.md|789a591af2f178b9|backend/src/server.js:189|29e433c265324e43|agentRewardsEnabled: parseBoolFlag(env.AGENT_REWARDS_ENABLED, false),
+docs/AGENT_REWARDS.md|789a591af2f178b9|backend/src/server.js:190|29e433c265324e43|agentRewardsEnabled: parseBoolFlag(env.AGENT_REWARDS_ENABLED, false),
 docs/AGENT_REWARDS.md|94b371feca3f16fd|backend/src/routes/adminRoutes.js:181|95c47b616c86eef3|assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.AGENT_REWARDS_ADMIN);
 docs/AGENT_REWARDS.md|9c33e3318f154770|backend/src/reconcileLedger.js:24|4304a5d667e7c127|export const MINT_ENTRY_TYPES = Object.freeze(new Set([
 docs/AGENT_REWARDS.md|d1e7f319b68395c3|backend/src/authMiddleware.js:71|446ca3adf63c1e2d|AGENT_REWARDS_ADMIN: 'AGENT_REWARDS_ADMIN'
@@ -79,7 +79,7 @@ docs/BACKEND_HARDENING.md|ab97687aab3026d0|backend/package.json:19|b6d509963bbca
 docs/BACKEND_HARDENING.md|d828dfa2aef6b7dd|backend/src/authMiddleware.js:507|2d8b8542d862fa37|if (!env.ADMIN_API_KEY || !timingSafeCompareStrings(adminKeyHeader, env.ADMIN_API_KEY)) {
 docs/BACKEND_HARDENING.md|dcbbb7b452cdcf0b|backend/src/authMiddleware.js:350|a3273ca0285ddb73|function timingSafeCompareStrings(a, b) {
 docs/BACKEND_HARDENING.md|dce9e72375fd680a|backend/src/cryptoFields.js:19|d82aff87b5392c6b|return crypto.createHash('sha256').update(raw, 'utf8').digest();
-docs/BACKEND_HARDENING.md|ea213c742ee2ef09|backend/src/server.js:1124|e8be44f55abfeebb|user = await authenticateRequest(req, env, tokenVerifier);
+docs/BACKEND_HARDENING.md|ea213c742ee2ef09|backend/src/server.js:1133|e8be44f55abfeebb|user = await authenticateRequest(req, env, tokenVerifier);
 docs/BACKUP_AND_RESTORE.md|e869205cb410d728|scripts/reconcile.mjs:5|d5a04cba688387cf|//
 docs/CACHE_AND_MONEY.md|011b1734b7aec71d|backend/src/firebaseAdminBridge.js:82|212c1567a808a8d5|this.customTransport = customTransport;
 docs/CACHE_AND_MONEY.md|1a62d1d2e57d8580|backend/src/ledgerStore.js:112|3d1b305531eaf9d2|export class MemoryLedgerStore {
@@ -92,12 +92,12 @@ docs/CACHE_AND_MONEY.md|9cb987209575497b|backend/src/callTelemetry.js:182|c1a0e7
 docs/CACHE_AND_MONEY.md|9cb987209575497b|callStateMachine.js:74-75|5803f5b1cd65f3b3|this.lastHeartbeatMs = new Map();
 docs/CACHE_AND_MONEY.md|9cb987209575497b|realtimeEngine.js:103-106|43eba04aeb1d0f73|this.matchQueue = new Map(); // uid -> queue entry
 docs/CACHE_AND_MONEY.md|c0fdfe1403294251|backend/src/accountGate.js:75-81|d6f6a8c357b72f7e|invalidate(uid) {
-docs/CACHE_AND_MONEY.md|c0fdfe1403294251|backend/src/server.js:658|db64433c443b365d|const accountGate = createAccountGate({
-docs/CACHE_AND_MONEY.md|c0fdfe1403294251|server.js:660|2097147d1349154b|ttlMs: Number(env.GATE_CACHE_TTL_MS ?? 10_000),
-docs/CACHE_AND_MONEY.md|c1d6cf32025ac656|server.js:1200|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
+docs/CACHE_AND_MONEY.md|c0fdfe1403294251|backend/src/server.js:662|db64433c443b365d|const accountGate = createAccountGate({
+docs/CACHE_AND_MONEY.md|c0fdfe1403294251|server.js:664|2097147d1349154b|ttlMs: Number(env.GATE_CACHE_TTL_MS ?? 10_000),
+docs/CACHE_AND_MONEY.md|c1d6cf32025ac656|server.js:1209|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
 docs/CACHE_AND_MONEY.md|c53ec303dcd8ff45|backend/src/hardening.js:107|493c77d7ed8becc6|export function createStrictMoneyRateLimiters(env = process.env) {
 docs/CACHE_AND_MONEY.md|c53ec303dcd8ff45|backend/src/hardening.js:48|d4b29803dea24cc3|this.hits = new Map();
-docs/CACHE_AND_MONEY.md|f831ab3a392c325b|backend/src/server.js:221|fe45e4d37448a94c|const MONEY_ROUTES = new Set([
+docs/CACHE_AND_MONEY.md|f831ab3a392c325b|backend/src/server.js:222|fe45e4d37448a94c|const MONEY_ROUTES = new Set([
 docs/CALL_RELIABILITY.md|0faad8c7ab5d0855|CallLiveKitEngine.kt:249-257|0c4469b3a51c1283|if (CallReliabilityRuntime.isOn { it.audioPriority } && !CallReliabilityRuntime.isOn { it.degradatio
 docs/CALL_RELIABILITY.md|181bc484fbd2ea9a|CallLiveKitEngine.kt:315-348|5cdacb9f423cda48|val ladderOn = CallReliabilityRuntime.isOn { it.degradationLadder }
 docs/CALL_RELIABILITY.md|63575ab89513c9ff|FirestoreCallSignalingService.kt:74|0e65b5e9aa104dcd|"callType" to callType.name,
@@ -121,12 +121,12 @@ docs/call-reliability/FLAG_AUDIT.md|caffdd5eccfe669e|backend/src/routes/webhooks
 docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|AyerFirebaseMessagingService.kt:84|d24c43de2118f21d|com.example.calls.CallPrewarm.warm(callId)
 docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|AyerViewModel.kt:2695|6d4b0e411d1ed674|val prewarmedToken = com.example.calls.CallPrewarm.cachedTokenFor(callId)
 docs/call-reliability/FLAG_AUDIT.md|df96084aa6fd029b|backend/src/callPrewarm.js:25|077e7bcd1059a34a|return Boolean(this.config?.flags?.startupSpeed);
-docs/call-reliability/FLAG_AUDIT.md|e3360537c0daddab|backend/src/server.js:767|868d62370b61ee4b|enabled: callReliabilityConfig.flags.admissionControl,
-docs/call-reliability/FLAG_AUDIT.md|ecfcf04a557b1c34|backend/src/server.js:812|386a56f370641662|maxAttempts: callReliabilityConfig.flags.incomingCallUi ? callReliabilityConfig.incoming.pushRetryCo
+docs/call-reliability/FLAG_AUDIT.md|e3360537c0daddab|backend/src/server.js:771|868d62370b61ee4b|enabled: callReliabilityConfig.flags.admissionControl,
+docs/call-reliability/FLAG_AUDIT.md|ecfcf04a557b1c34|backend/src/server.js:816|386a56f370641662|maxAttempts: callReliabilityConfig.flags.incomingCallUi ? callReliabilityConfig.incoming.pushRetryCo
 docs/call-reliability/FLAG_AUDIT.md|ecfcf04a557b1c34|CallReliabilityRuntime.kt:39|3a19f76fb800e047|val on = config.flags.incomingCallUi
 docs/CAPACITY_LIMITS.md|4e9419656376d577|backend/src/callEngine.js:335|352af07579fefcbe|setAdmission({ enabled = false, maxConcurrentCalls = 0 } = {}) {
 docs/CAPACITY_LIMITS.md|4e9419656376d577|backend/src/callEngine.js:843|35ea734f390ab976|if (this.admission.enabled && this.admission.maxConcurrentCalls > 0 &&
-docs/CAPACITY_LIMITS.md|4e9419656376d577|backend/src/server.js:773|cbe91fc34eb98497|const envMaxCalls = Number(env.MAX_CONCURRENT_CALLS || 0);
+docs/CAPACITY_LIMITS.md|4e9419656376d577|backend/src/server.js:777|cbe91fc34eb98497|const envMaxCalls = Number(env.MAX_CONCURRENT_CALLS || 0);
 docs/COIN_TRANSFER.md|171d6d17fe9073e7|backend/src/ledgerStore.js:1622-1623|45a2e14699e31afe|*/
 docs/COIN_TRANSFER.md|4a5e0469af6519ae|backend/src/routes/adminRoutes.js:158|e2a4ccffb085b364|const coinTransferSwitchMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/coin-transfer$/);
 docs/COIN_TRANSFER.md|7040e7cf903bf48e|backend/src/ledgerStore.js:1593|08a5434f2114fbea|throw new CallEngineError('COIN_TRANSFER_REASON_REQUIRED', 'تشغيل تحويل العملات يحتاج سبباً مسجلاً',
@@ -166,8 +166,8 @@ docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledgerStore.js:3986-3991|694
 docs/DEPLOY_RUNBOOK.md|70ea20760e0643d3|ledgerStore.js:3815|8259e90b6af04d0e|throw new CallEngineError('SELF_APPROVAL_FORBIDDEN', 'لا يمكن للمستخدم مراجعة أو اعتماد طلب السحب ال
 docs/DEPLOY_RUNBOOK.md|71c18ea4135f95cf|backend/src/hardening.js:125|741e0a72dcbb406a|export function validateProductionEnv(env = process.env) {
 docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/hardening.js:125-165|168065f7892911b4|export function validateProductionEnv(env = process.env) {
-docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1954|b0a16b38bfcd5fa4|const envProblems = validateProductionEnv(process.env);
-docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1955-1959|0d3d83db50caadc7|if (envProblems.length > 0) {
+docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1983|b0a16b38bfcd5fa4|const envProblems = validateProductionEnv(process.env);
+docs/DEPLOY_RUNBOOK.md|7ec74b7f1fc34ecc|backend/src/server.js:1984-1988|0d3d83db50caadc7|if (envProblems.length > 0) {
 docs/DEPLOY_RUNBOOK.md|93c295d4b5b17411|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
 docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/data/repository/AyerRepositoryAuthSession.kt:594|33556164134b653d|internal suspend fun AyerRepository.notifyServerSignOutImpl(): Result<Unit> {
 docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/ui/AyerViewModel.kt:3528|21fa5f7c51503e99|repository.notifyServerSignOut().getOrThrow()
@@ -181,17 +181,17 @@ docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/hardening.js:155-156|57e968a
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/routes/wallet.js:545|ede1281bf8f99797|const stagesAlreadyPaid = Number(inFlight?.exists ? inFlight.fields?.chargedStages || 0 : 0);
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
 docs/DEPLOY_RUNBOOK.md|c186a9c0eba29bcd|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
-docs/DESIGN_SCALE_OUT.md|01cddbf3fb36c7e6|backend/src/server.js:1604|1ed14af926c066b3|idempotencyKey: `call_${charge.callId}_m${charge.minuteIndex}`,
-docs/DESIGN_SCALE_OUT.md|1fcb36db83d180e9|backend/src/server.js:1592|a08bb4e0bef3e8a7|const charges = callEngine.tickBilling({ callId, minOverdueMs });
+docs/DESIGN_SCALE_OUT.md|01cddbf3fb36c7e6|backend/src/server.js:1613|1ed14af926c066b3|idempotencyKey: `call_${charge.callId}_m${charge.minuteIndex}`,
+docs/DESIGN_SCALE_OUT.md|1fcb36db83d180e9|backend/src/server.js:1601|a08bb4e0bef3e8a7|const charges = callEngine.tickBilling({ callId, minOverdueMs });
 docs/DESIGN_SCALE_OUT.md|395aa839059f4d27|realtimeEngine.js:103-105|9421aaec68a1a771|this.matchQueue = new Map(); // uid -> queue entry
 docs/DESIGN_SCALE_OUT.md|48a90c4c72376953|realtimeEngine.js:106|71de4aad94468ff5|this.streams = new Map(); // streamId -> stream object
-docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|backend/src/server.js:848-871|dfdf00dfb49a8561|const rateLimiter = createRateLimiter(env);
+docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|backend/src/server.js:852-875|dfdf00dfb49a8561|const rateLimiter = createRateLimiter(env);
 docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|hardening.js:47-78|f473273f61d76446|this.now = now;
-docs/DESIGN_SCALE_OUT.md|55a9e40d44a06400|backend/src/server.js:2009|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
+docs/DESIGN_SCALE_OUT.md|55a9e40d44a06400|backend/src/server.js:2038|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
 docs/DESIGN_SCALE_OUT.md|722ec82a53e25167|callEngine.js:183|3c03694e6258bf4d|this.reconnectWindows = {
-docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|backend/src/server.js:1946|e298ed27387c8719|if (String(process.env.REDIS_URL || '').trim()) {
+docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|backend/src/server.js:1975|e298ed27387c8719|if (String(process.env.REDIS_URL || '').trim()) {
 docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|pushService.js:106-107|196efde6fc565d63|this.env = env;
-docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:1947|33755dd26fb18785|console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits,
+docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:1976|33755dd26fb18785|console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits,
 docs/FIRESTORE_RULES_DIFF.md|06b6070ff7e98355|FirestoreChatService.kt:1205|f56d5cb09e4be829|internal fun senderVipField(claims: Map<String, Any?>?): Boolean? =
 docs/FIRESTORE_RULES_DIFF.md|09dfe8b90b7b054a|FirestoreChatService.kt:695|6be93c5059daf3b6|suspend fun updatePrivacySettings(
 docs/FIRESTORE_RULES_DIFF.md|1750ef2073fc7a0d|firestore.rules:341|b68868a09c5d0ee4|allow delete: if false;
@@ -225,10 +225,10 @@ docs/FIRESTORE_RULES_DIFF.md|d1f03f598ddd8e59|FirestoreChatService.kt:299|54cc7a
 docs/FIRESTORE_RULES_DIFF.md|f8b1c9b35a6b2d70|FirestoreChatService.kt:69|b6496159b3bcd853|open suspend fun syncUserOnSignIn(account: SignedInAccount): Result<FirestoreUserDoc> {
 docs/FIRESTORE_RULES_DIFF.md|fb019dcc52c8a17b|FirestoreChatService.kt:568|2642cf916cf6b0c3|suspend fun submitUserProfileReport(report: UserProfileReport): Result<Boolean> {
 docs/KNOWN-ISSUES.md|c8acf515036d2e3c|firestore.rules:724-738|d0fb25e789ee5ca5|(!('senderVip' in request.resource.data) || (
-docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|backend/src/server.js:194|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
+docs/legal/content-rating-and-declarations.md|c8b5537e23124f1a|backend/src/server.js:195|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/calls.js:276|4464508a6e503b02|assertFeatureEnabled(featureFlags.chatMediaModerationEnabled, 'CHAT_MEDIA_MODERATION_ENABLED', 'فحص
 docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
-docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/server.js:194|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
+docs/legal/data-safety-answer-sheet.md|003677a9060030d1|backend/src/server.js:195|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/data-safety-answer-sheet.md|1dc0f5d70db364e1|app/src/main/java/com/example/ui/screens/LoginScreen.kt:466|0ce30d6f1f6112ed|.signInWithCredential(GoogleAuthProvider.getCredential(token, null))
 docs/legal/data-safety-answer-sheet.md|2297aa553081621c|app/build.gradle.kts:364|3a8fe4e87206d25c|// implementation(libs.play.services.location)
 docs/legal/data-safety-answer-sheet.md|2297aa553081621c|app/src/main/AndroidManifest.xml:5-16|627fc333c808ff1f|<uses-permission android:name="android.permission.INTERNET" />
@@ -300,9 +300,9 @@ docs/legal/evidence-notes.md|422bfd277bf51f2c|backend/src/routes/calls.js:296|e3
 docs/legal/evidence-notes.md|422bfd277bf51f2c|backend/src/routes/moderationSamples.js:13-22|eddae96873dbbf3c|if (method === 'POST' && pathname === '/api/moderation/samples') {
 docs/legal/evidence-notes.md|422bfd277bf51f2c|backend/src/routes/moderationSamples.js:22-23|5b37814d3bd7369a|const requestedSampleType = callerSampleTypeFor(body.sampleType, sampleStream);
 docs/legal/evidence-notes.md|422bfd277bf51f2c|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
-docs/legal/evidence-notes.md|422bfd277bf51f2c|backend/src/server.js:194|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
+docs/legal/evidence-notes.md|422bfd277bf51f2c|backend/src/server.js:195|685147d3c9f56f7d|chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
 docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|backend/src/routes/wallet.js:402|cf20e37b73e83eff|'POST /api/wallet/gift': async ({ req, res, user, activeLedger }) => {
-docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|backend/src/server.js:223|9ea2a0a6ffcb2edf|'/api/wallet/gift',
+docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|backend/src/server.js:224|9ea2a0a6ffcb2edf|'/api/wallet/gift',
 docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/boost.js:6|251d597f3e7c4ae6|export const BOOST_PRICE_COINS = 100;
 docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/boost.js:7|21c630f7d711fa43|export const BOOST_DURATION_MS = 24 * 60 * 60 * 1000;
 docs/legal/evidence-notes.md|4afc0afa90bead70|backend/src/routes/wallet.js:368|8b947b19e359b2fc|error: 'BOOST_ALREADY_ACTIVE',
@@ -350,7 +350,7 @@ docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/accountAuthDeletion.js
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/firebaseAdminBridge.js:698|2c623365c7ce50ef|async deleteUser({ uid } = {}) {
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/firebaseAdminBridge.js:706|b272947b92594971|return this.customTransport('accounts:delete', payload);
 docs/legal/evidence-notes.md|7480ef83e15107a4|backend/src/routes/account.js:39|16e808b746c6e644|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(()
-docs/legal/evidence-notes.md|7840d0aac10a12ba|backend/src/server.js:176|4a7d9afe542f7dbb|export function resolveFeatureFlags(env = process.env) {
+docs/legal/evidence-notes.md|7840d0aac10a12ba|backend/src/server.js:177|4a7d9afe542f7dbb|export function resolveFeatureFlags(env = process.env) {
 docs/legal/evidence-notes.md|8346a18922c5e0fb|backend/migrations/001_initial_schema.sql:172|3f555a7a7f5d4a7d|CREATE TABLE IF NOT EXISTS user_blocks (
 docs/legal/evidence-notes.md|8346a18922c5e0fb|firestore.rules:747-756|ebac94860a85f3e5|match /reports/{reportId} {
 docs/legal/evidence-notes.md|83fcd81ad82ea250|backend/migrations/001_initial_schema.sql:118|bd0b9384149bb379|CREATE TABLE IF NOT EXISTS age_verifications (
@@ -429,14 +429,14 @@ docs/legal/evidence-notes.md|e02a6a7f1f387f7e|app/src/main/res/values-en/strings
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/ledger/postgresLedgerStore.js:5050|72cf105640fa2626|async listMySubAgentInvites({ uid }) {
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/pushService.js:601|ff5b42a44223f05a|async notifyAgencyInvite({ inviteId, recipientUid, inviterName = '', commissionPercent = null } = {}
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/routes/agency.js:77|e89a28af2a7498da|return sendJson(res, 201, { ...created, delivery: inviteDeliveryOutcome(delivery) });
-docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:888|3d069f426a10d856|const deliverAgencyInvite = async ({ ledger, invite, inviterName = '' } = {}) => {
-docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:921|bd3af02d2aca508e|const inviteDeliveryOutcome = (result) => (result?.sent === true
+docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:892|3d069f426a10d856|const deliverAgencyInvite = async ({ ledger, invite, inviterName = '' } = {}) => {
+docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:925|bd3af02d2aca508e|const inviteDeliveryOutcome = (result) => (result?.sent === true
 docs/legal/evidence-notes.md|e166c407e3ee618d|backend/migrations/008_gift_catalog_and_ranks.sql:26|023080fac5ed3f81|CREATE TABLE IF NOT EXISTS gift_events (
 docs/legal/evidence-notes.md|e166c407e3ee618d|firestore.rules:674-744|026f818dbc6ab57f|match /streams/{streamId} {
 docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/routes/transfers.js:16|26c5c84290934b8b|assertFeatureEnabled(featureFlags.payoutsEnabled, 'PAYOUTS_ENABLED', 'سحب الأرباح');
-docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:178|22aed71dd04e7e49|payoutsEnabled: parseBoolFlag(env.PAYOUTS_ENABLED, false),
-docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:185|f73153fcae274d99|agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
-docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:228|6eb1dbc166d56b1e|'/api/payouts/request',
+docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:179|22aed71dd04e7e49|payoutsEnabled: parseBoolFlag(env.PAYOUTS_ENABLED, false),
+docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:186|f73153fcae274d99|agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
+docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:229|6eb1dbc166d56b1e|'/api/payouts/request',
 docs/legal/evidence-notes.md|f14d811de90bdce1|backend/migrations/005_broadcast_badges.sql:4|26bd0c3d4343b8b7|ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number TEXT NOT NULL DEFAULT '';
 docs/legal/evidence-notes.md|f14d811de90bdce1|backend/src/ledger/postgresLedgerStore.js:1004|d14e0c167033b9d7|async getPublicProfile(uid, { viewerUid = null, viewerIsStaff = false } = {}) {
 docs/legal/evidence-notes.md|f14d811de90bdce1|backend/src/ledger/postgresLedgerStore.js:5978|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
@@ -487,7 +487,7 @@ docs/PLAY_CONSOLE_FACTS.md|7560961897cb0e3f|backend/src/routes/account.js:19-24|
 docs/PLAY_CONSOLE_FACTS.md|808b159f7ecec88b|app/build.gradle.kts:146|ac4e3b42815b1e77|applicationId = "com.aistudio.ayer.live"
 docs/PLAY_CONSOLE_FACTS.md|8ed383ea5e4319f5|app/build.gradle.kts:139|a86c56251db3eea7|val appVersionCode = appVersionMajor * 1_000_000 + appVersionMinor * 1_000 + appVersionPatch
 docs/PLAY_CONSOLE_FACTS.md|a8d57aaeb7f06215|app/build.gradle.kts:148|a9b14e58e46095bc|targetSdk = 36
-docs/PLAY_CONSOLE_FACTS.md|c66d2c9da64aae26|backend/src/server.js:176-189|4460ce198e4176be|export function resolveFeatureFlags(env = process.env) {
+docs/PLAY_CONSOLE_FACTS.md|c66d2c9da64aae26|backend/src/server.js:177-190|4460ce198e4176be|export function resolveFeatureFlags(env = process.env) {
 docs/PLAY_CONSOLE_FACTS.md|f2f6185f04084218|app/build.gradle.kts:143|622e744d7f722eca|compileSdk { version = release(36) { minorApiLevel = 1 } }
 docs/play-internal-track.md|54e2c7b602cbe880|app/build.gradle.kts:146|ac4e3b42815b1e77|applicationId = "com.aistudio.ayer.live"
 docs/play-internal-track.md|7a7cb6ee6e20d346|backend/src/playBillingVerifier.js:135|662b5611b55c029c|const expectedPkgName = env.ANDROID_PACKAGE_NAME || 'com.aistudio.ayer.live';
@@ -501,7 +501,7 @@ docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/routes/adminRoutes.js:
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/routes/wallet.js:248-249|af01a0f6c05e9d48|'POST /api/paid-media/refund': serializePurchase(async ({ res, user, activeLedger }, body) => {
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/routes/wallet.js:545|ede1281bf8f99797|const stagesAlreadyPaid = Number(inFlight?.exists ? inFlight.fields?.chargedStages || 0 : 0);
 docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/routes/wallet.js:548|c9723f7c25b72bcd|error: 'PAID_VIDEO_NOT_MODERATED',
-docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/server.js:182|32886a4afaac96ab|takedownRefundEnabled: parseBoolFlag(env.PAID_MEDIA_TAKEDOWN_REFUND_ENABLED, false),
+docs/PRODUCTION_READINESS.md|4b1596ef28d092d1|backend/src/server.js:183|32886a4afaac96ab|takedownRefundEnabled: parseBoolFlag(env.PAID_MEDIA_TAKEDOWN_REFUND_ENABLED, false),
 docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|GiftCatalogMapper.kt:57-61|2924bf71f188d76b|fun animationResourceName(gift: GiftItem): String? {
 docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|GiftSoundPlayer.kt:21|9bb813b3f83678ae|val resId = context.resources.getIdentifier(name, "raw", context.packageName)
 docs/RELEASE_BUILD_CONFIG.md|092db7bbf6c4f804|LiveGiftAnimationOverlay.kt:348-350|cfc2201174ff8be5|val animRes = remember(gift.id, gift.animationKey) {
@@ -521,9 +521,10 @@ docs/RELEASE_DEVICE_CHECKS.md|61288ec1eaac3114|CallForegroundService.kt:221-225|
 docs/RELEASE_GAP_ANALYSIS.md|96ea55a7d9fcd8b1|backend/src/routes/transfers.js:55|73cc8e3d1d2ce983|return sendJson(res, created.duplicate ? 200 : 201, created);
 docs/RESTART_STATE.md|0e19a820f58214ef|realtimeEngine.js:106|71de4aad94468ff5|this.streams = new Map(); // streamId -> stream object
 docs/RESTART_STATE.md|c0e8d64b1041dd6e|realtimeEngine.js:103|9de0ed4b4587f150|this.matchQueue = new Map(); // uid -> queue entry
-docs/RESTART_STATE.md|cd44f2ba47b22c55|backend/src/server.js:667|29135c080fa98da8|const getCallStoreAndHydrate = async () => {
+docs/RESTART_STATE.md|cd44f2ba47b22c55|backend/src/server.js:671|29135c080fa98da8|const getCallStoreAndHydrate = async () => {
 docs/RESTART_STATE.md|d3020b17f58e3d88|realtimeEngine.js:104-105|9bb91e6714257e33|this.activeMatches = new Map(); // matchId -> match object
 docs/VETERAN_PRACTICES_AUDIT.md|00469ab3bf1bce8b|leaderboardSnapshot.js:384|841cffa7b3274738|intervalTimer = setInterval(() => {
+docs/VETERAN_PRACTICES_AUDIT.md|00f63acb202c05cc|server.js:2308-2330|8979cc1f211af314|shutdown.onBegin(() => {
 docs/VETERAN_PRACTICES_AUDIT.md|015e05371caff840|chatMediaClearance.js:1-20|a3fe52b675292491|// Scoring a paid image at upload, before it can be sold.
 docs/VETERAN_PRACTICES_AUDIT.md|08a423e872a17aa9|reconcileLedger.js:1-20|6ec06c891984e542|/**
 docs/VETERAN_PRACTICES_AUDIT.md|14e61227f05c14c8|leaderboardSnapshot.js:1-40|46b15679d547bf28|/**
@@ -531,16 +532,15 @@ docs/VETERAN_PRACTICES_AUDIT.md|14e61227f05c14c8|leaderboardSnapshot.js:3-9|11ce
 docs/VETERAN_PRACTICES_AUDIT.md|14e61227f05c14c8|leaderboardSnapshot.js:384|841cffa7b3274738|intervalTimer = setInterval(() => {
 docs/VETERAN_PRACTICES_AUDIT.md|1ab4aa3ad0a04776|contentRetention.js:329-344|fcbee752e5220f8e|* Whether a path is this message's own object: `private_chats/{chatId}/{sender}/{messageId}` plus
 docs/VETERAN_PRACTICES_AUDIT.md|1ab4aa3ad0a04776|mediaQuota.js:17|42791fe236728c55|export const MEDIA_QUOTA_PREFIXES = ['private_chats/', 'paid_media/', 'delivered_paid/'];
-docs/VETERAN_PRACTICES_AUDIT.md|228e999472e37963|server.js:2275-2287|c41560c39fccd31d|const shutdown = (signal) => {
 docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|realtimeEngine.js:210-222|3585c2d2b4f4dc93|_pruneStaleQueue(ttlMs = 90_000) {
 docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|realtimeEngine.js:253-272|5b0c4a7db15dc460|_areCompatible(a, b) {
 docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|realtimeEngine.js:276-390|768f4af6c6eeaab4|joinMatchQueue({
 docs/VETERAN_PRACTICES_AUDIT.md|26e19aa907aaaf24|pgResilience.js:53|cc1a3ced2f9ac45f|const max = envIntOr(env, 'PG_POOL_MAX', 20, 1);
-docs/VETERAN_PRACTICES_AUDIT.md|3778f9ff16861ce6|server.js:2009|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
+docs/VETERAN_PRACTICES_AUDIT.md|3778f9ff16861ce6|server.js:2038|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
 docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|AyerViewModel.kt:643-644|510ac2241913a969|private val _giftCatalog = MutableStateFlow<List<GiftItem>>(emptyList())
 docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|leaderboardSnapshot.js:1-40|46b15679d547bf28|/**
-docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|server.js:1200|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
-docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|server.js:657-660|bd797868199813bf|// write transaction per request. GATE_CACHE_TTL_MS is how long a ban or role change can lag.
+docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|server.js:1209|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
+docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|server.js:661-664|bd797868199813bf|// write transaction per request. GATE_CACHE_TTL_MS is how long a ban or role change can lag.
 docs/VETERAN_PRACTICES_AUDIT.md|43ae9ea62af4ea6d|CallLiveKitEngine.kt:48-50|be07c80f0e79424d|options = RoomOptions(
 docs/VETERAN_PRACTICES_AUDIT.md|43ae9ea62af4ea6d|CallNetworkPolicy.kt:22-25|b84df8b756b2d038|fun videoBitrateKbps(onMobileData: Boolean, relayed: Boolean): Int {
 docs/VETERAN_PRACTICES_AUDIT.md|43ae9ea62af4ea6d|callReliability.js:220|7233cabf4728a995|videoBitrateMobileKbps: 600,
@@ -549,9 +549,8 @@ docs/VETERAN_PRACTICES_AUDIT.md|463e0420ede558e2|MediaImageHelper.kt:31|ab21ebc9
 docs/VETERAN_PRACTICES_AUDIT.md|463e0420ede558e2|MediaRenditionHelper.kt:22-24|ca21c5b71bc1ad35|private val TIER_DIVISORS = intArrayOf(16, 8, 4, 1)
 docs/VETERAN_PRACTICES_AUDIT.md|481f86de0dfebcef|realtimeEngine.js:253-390|83b3fe5952a0b65d|_areCompatible(a, b) {
 docs/VETERAN_PRACTICES_AUDIT.md|5a305c96739c9628|moderationService.js:457-500|a0405639ae4c6d84|fallbackReason = budgetExceeded
-docs/VETERAN_PRACTICES_AUDIT.md|5b0056211143ca73|server.js:2275-2287|c41560c39fccd31d|const shutdown = (signal) => {
 docs/VETERAN_PRACTICES_AUDIT.md|691d2ef1dde876c4|leaderboardSnapshot.js:1-10|9336be9ebd071d5e|/**
-docs/VETERAN_PRACTICES_AUDIT.md|6c019036815e22c3|server.js:1059-1071|4edb7f14e9a47f6b|if (method === 'GET' && pathname === '/ready') {
+docs/VETERAN_PRACTICES_AUDIT.md|6c019036815e22c3|server.js:1068-1080|4edb7f14e9a47f6b|if (method === 'GET' && pathname === '/ready') {
 docs/VETERAN_PRACTICES_AUDIT.md|6ce212e351e3654e|routes/calls.js:103|1c4b2595631f4be2|await push.notifyIncomingCall({ call: result.call }).catch(() => {});
 docs/VETERAN_PRACTICES_AUDIT.md|6d5c9b7d7257ee57|hardening.js:42-98|4e7e3c76908dc79c|export class RateLimiter {
 docs/VETERAN_PRACTICES_AUDIT.md|6f6661af8adce23c|pushService.js:174-177|074a624e6b61dbae|const controller = new AbortController();
@@ -560,7 +559,7 @@ docs/VETERAN_PRACTICES_AUDIT.md|6f6661af8adce23c|routes/push.js:135|7d6e82564289
 docs/VETERAN_PRACTICES_AUDIT.md|78e02cc9074ccde5|realtimeEngine.js:705-717|a4cb38499ed85d3f|listLiveStreams({ category = null, blockedUids = [] } = {}) {
 docs/VETERAN_PRACTICES_AUDIT.md|7b8805c20a96bf6f|realtimeEngine.js:705-717|a4cb38499ed85d3f|listLiveStreams({ category = null, blockedUids = [] } = {}) {
 docs/VETERAN_PRACTICES_AUDIT.md|8ea8ca3910178588|contentPurge.js:1-20|2725cb19c6bfc98c|// The durable half of content retention: a queue of work the deletion could not finish, and a
-docs/VETERAN_PRACTICES_AUDIT.md|8ea8ca3910178588|server.js:2009|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
+docs/VETERAN_PRACTICES_AUDIT.md|8ea8ca3910178588|server.js:2038|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
 docs/VETERAN_PRACTICES_AUDIT.md|8f97cbd51220e993|outboundHttp.js:179-181|899e11f0a74efb35|export function installOutboundFetchGuard({ env = process.env, target = globalThis, fetchImpl = null
 docs/VETERAN_PRACTICES_AUDIT.md|8f97cbd51220e993|outboundHttp.js:238|25b03ded47db6447|export async function withOutboundRetry(
 docs/VETERAN_PRACTICES_AUDIT.md|9162041ba56fa5c6|postgresLedgerStore.js:539-556|86de5ac50a90ab49|async getGiftCatalog({ includeInactive = false, discountPercent = 0 } = {}) {
@@ -570,6 +569,7 @@ docs/VETERAN_PRACTICES_AUDIT.md|ad365e0adbd13d92|postgresLedgerStore.js:655-700|
 docs/VETERAN_PRACTICES_AUDIT.md|af55f335666a92c8|leaderboardSnapshot.js:1-10|9336be9ebd071d5e|/**
 docs/VETERAN_PRACTICES_AUDIT.md|afbc06e4915f49f4|hardening.js:42-98|4e7e3c76908dc79c|export class RateLimiter {
 docs/VETERAN_PRACTICES_AUDIT.md|afbc06e4915f49f4|paymentsMonitor.js:29|2869c0b973471ff6|export function analyzeLedgerForAbuse(entries, config = resolveMonitorConfig()) {
+docs/VETERAN_PRACTICES_AUDIT.md|b2b2c92e464b2eb5|server.js:2308-2330|8979cc1f211af314|shutdown.onBegin(() => {
 docs/VETERAN_PRACTICES_AUDIT.md|b50412140290db4d|app/build.gradle.kts:348|f52334d976a724e8|implementation(libs.firebase.crashlytics)
 docs/VETERAN_PRACTICES_AUDIT.md|b7c1fe0f31b2ce8c|postgresLedgerStore.js:539-540|88b1ea693e2d1359|async getGiftCatalog({ includeInactive = false, discountPercent = 0 } = {}) {
 docs/VETERAN_PRACTICES_AUDIT.md|bc62ca31ed7f64b8|callEngine.js:843-849|5e2783dd4c93464f|if (this.admission.enabled && this.admission.maxConcurrentCalls > 0 &&
@@ -578,18 +578,18 @@ docs/VETERAN_PRACTICES_AUDIT.md|bdb35e8b91e1e495|reconcileLedger.js:1-20|6ec06c8
 docs/VETERAN_PRACTICES_AUDIT.md|bde8ba0e416df32a|alertDelivery.js:27|b4a8dc6f47fe6791|webhookUrl: String(env.ALERT_WEBHOOK_URL || '').trim(),
 docs/VETERAN_PRACTICES_AUDIT.md|be6b897628422d9e|realtimeEngine.js:705-717|a4cb38499ed85d3f|listLiveStreams({ category = null, blockedUids = [] } = {}) {
 docs/VETERAN_PRACTICES_AUDIT.md|bff68de5ae19c777|observability.js:1-16|744a619b58a4924c|/**
-docs/VETERAN_PRACTICES_AUDIT.md|bff68de5ae19c777|server.js:1007|18540f804161e2e8|if (method === 'GET' && pathname === '/metrics') {
+docs/VETERAN_PRACTICES_AUDIT.md|bff68de5ae19c777|server.js:1016|18540f804161e2e8|if (method === 'GET' && pathname === '/metrics') {
 docs/VETERAN_PRACTICES_AUDIT.md|c851d6fcf8ac4b17|MediaImageHelper.kt:28-99|2fc22ba33999d6a6|suspend fun decodeScaledBitmap(
 docs/VETERAN_PRACTICES_AUDIT.md|c95c4b0ee4d1d704|moderationService.js:457-500|a0405639ae4c6d84|fallbackReason = budgetExceeded
 docs/VETERAN_PRACTICES_AUDIT.md|c95c4b0ee4d1d704|realtimeEngine.js:183-205|04d5afa1e93ed76c|_mintToken({ identity, name, roomName, canPublish, canSubscribe = true, metadata = {} }) {
-docs/VETERAN_PRACTICES_AUDIT.md|cc95713c8ff47458|server.js:2065-2225|e5139f483b761ecd|playReconcileTimer = setInterval(runPlayReconcile, playReconcileIntervalMs);
+docs/VETERAN_PRACTICES_AUDIT.md|cc95713c8ff47458|server.js:2094-2254|e5139f483b761ecd|playReconcileTimer = setInterval(runPlayReconcile, playReconcileIntervalMs);
 docs/VETERAN_PRACTICES_AUDIT.md|cdb8cee58a88c20a|AyerViewModel.kt:643-644|510ac2241913a969|private val _giftCatalog = MutableStateFlow<List<GiftItem>>(emptyList())
 docs/VETERAN_PRACTICES_AUDIT.md|d160a642444bc120|imageNormalise.js:9-33|808c9c191570a892|// This is a structural pass, not a decode. The backend has one dependency (`pg`) and no image codec
 docs/VETERAN_PRACTICES_AUDIT.md|da4ef216f970d232|AyerViewModel.kt:1434|8ce132cb41360a4a|delay(MatchPollSchedule.intervalMs(_matchWaitSeconds.value, featureFlags.value.matchPollBackoffEnabl
-docs/VETERAN_PRACTICES_AUDIT.md|dfcb336c23728d95|server.js:1200|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
-docs/VETERAN_PRACTICES_AUDIT.md|e28bcaf88dd882a9|server.js:657-660|bd797868199813bf|// write transaction per request. GATE_CACHE_TTL_MS is how long a ban or role change can lag.
+docs/VETERAN_PRACTICES_AUDIT.md|dfcb336c23728d95|server.js:1209|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
+docs/VETERAN_PRACTICES_AUDIT.md|e28bcaf88dd882a9|server.js:661-664|bd797868199813bf|// write transaction per request. GATE_CACHE_TTL_MS is how long a ban or role change can lag.
 docs/VETERAN_PRACTICES_AUDIT.md|e34f0fea9fc1c0ba|routes/catalog.js:24-40|8687a5e24d745bb7|// flags flip with the environment.
-docs/VETERAN_PRACTICES_AUDIT.md|e34f0fea9fc1c0ba|server.js:140|35ce3461e763cec1|// JSON responses are compressed for clients that accept gzip and answered with a
+docs/VETERAN_PRACTICES_AUDIT.md|e34f0fea9fc1c0ba|server.js:141|35ce3461e763cec1|// JSON responses are compressed for clients that accept gzip and answered with a
 docs/VETERAN_PRACTICES_AUDIT.md|f67ba3b00ed74c29|postgresLedgerStore.js:1286|562181dec26b47dc|`SELECT uid, status, deleted_at FROM users WHERE uid <> $1 ORDER BY uid LIMIT $2 OFFSET $3`,
 docs/VETERAN_PRACTICES_AUDIT.md|f67ba3b00ed74c29|postgresLedgerStore.js:1308|e591f2d1529eda64|LIMIT $2 OFFSET $3`,
 docs/VETERAN_PRACTICES_AUDIT.md|f67ba3b00ed74c29|postgresLedgerStore.js:606-640|183e477e0b7a5d9b|async listGiftFeedPage({ limit = 20, streamId = null, before = null } = {}) {

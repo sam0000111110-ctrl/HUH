@@ -19,6 +19,7 @@ import { entitlementClaimsFrom } from './entitlementClaims.js';
 import { ModerationService } from './moderationService.js';
 import { buildPostgresSsl, postgresSslWarning } from './postgresSsl.js';
 import { buildPoolConfig } from './pgResilience.js';
+import { createGracefulShutdown } from './gracefulShutdown.js';
 import { reconcileVoidedPurchases, playReconciliationConfigured } from './playReconciliation.js';
 import { PushService } from './pushService.js';
 import {
@@ -262,7 +263,10 @@ export function createCallServer({
   ageVerificationProvider = null,
   appCopyStore = null,
   fetchImpl = globalThis.fetch,
-  paidMediaDeliverer = deliverPaidMediaToChat
+  paidMediaDeliverer = deliverPaidMediaToChat,
+  // Where the drain sends its exit code. Null means the process, which is what production uses; a
+  // test that drives the drain in-process has to observe the code instead of ending the runner.
+  shutdownExit = null
 } = {}) {
 
   // Every outbound call this process makes gets a deadline, from one place. Each module defaults its
@@ -1000,6 +1004,11 @@ export function createCallServer({
       const parsedUrl = new URL(req.url || '/', 'http://localhost');
       const pathname = parsedUrl.pathname;
       const method = req.method || 'GET';
+
+      // A drain in progress: refuse new work and answer /ready, and let the two probes through. This
+      // sits below the security headers and the request log on purpose, so a refused request is
+      // still logged and still counted. See src/gracefulShutdown.js for why the listener stays open.
+      if (shutdown.refuse(req, res)) return;
 
       if (method === 'GET' && pathname === '/live') {
         return sendJson(res, 200, { status: 'alive' });
@@ -1875,8 +1884,28 @@ export function createCallServer({
     nowProvider: () => Date.now()
   });
 
+  // Graceful shutdown, created here so the request handler above and a test that drives this server
+  // in-process reach the same object. The signals are wired in main(), which is the only place that
+  // owns the process. The pool is resolved lazily, so this closes whatever pool exists when the drain
+  // ends, and nothing when the deployment is in-memory. See src/gracefulShutdown.js for what the
+  // drain does and what it deliberately leaves alone.
+  const shutdown = createGracefulShutdown({
+    server,
+    env,
+    logger,
+    metrics,
+    ...(shutdownExit ? { exit: shutdownExit } : {}),
+    closeResources: async () => {
+      const pool = sharedPool || (poolPromise ? await poolPromise.catch(() => null) : null);
+      if (pool && typeof pool.end === 'function') await pool.end();
+    }
+  });
+
   return {
     server,
+    // The drain, the readiness answer and the exit code. main() wires the signals to it; a test can
+    // drive it without one.
+    shutdown,
     callEngine,
     realtimeEngine,
     // The board's background pass, so an operator or a test can run one on demand.
@@ -1963,7 +1992,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     DATA_FILE: env.DATABASE_URL ? '' : (env.DATA_FILE || './data/calls-store.json')
   };
   const {
-    server, realtimeEngine, adminBridge, logger, metrics, getLedger, getCallStore,
+    server, shutdown, realtimeEngine, adminBridge, logger, metrics, getLedger, getCallStore,
     runSweeperTick, runContentPurgeNow, runRetentionPurgeNow, leaderboardSnapshotScheduler
   } = createCallServer({ env: envWithDefaultStore });
   // A store that cannot initialise leaves the process listening with every data route answering 500.
@@ -2272,24 +2301,31 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`[ayer-calls-backend] Listening on port ${server.address()?.port ?? port}`);
   });
 
-  const shutdown = (signal) => {
-    console.log(`[ayer-calls-backend] ${signal} received, shutting down`);
+  // Everything that keeps running after the signal. The sweeper bills and ends calls, the Play
+  // reconcile asks Google, the purge loops delete content and the media-quota sweep deletes objects:
+  // each one is work that must not start against a process that is leaving. The leaderboard
+  // snapshot is the same shape and stops through its own scheduler.
+  shutdown.onBegin(() => {
     clearInterval(sweepTimer);
+    clearInterval(moderationWatchTimer);
     if (playReconcileTimer) clearInterval(playReconcileTimer);
     if (contentPurgeTimer) clearInterval(contentPurgeTimer);
     if (retentionPurgeTimer) clearInterval(retentionPurgeTimer);
     if (unlockRevokeSweepTimer) clearInterval(unlockRevokeSweepTimer);
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(1), 10_000).unref();
-  };
+    if (mediaQuotaTimer) clearInterval(mediaQuotaTimer);
+    leaderboardSnapshotScheduler.stop();
+  });
+  // SIGTERM and SIGINT drain and exit 0; a crash does not drain and exits non-zero. The process state
+  // after an uncaught exception is not trusted, and an exit code of 0 from a crash is a stop that a
+  // supervisor cannot tell apart from a deploy.
   process.on('unhandledRejection', (reason) => {
     console.error(JSON.stringify({ level: 'error', msg: 'unhandled_rejection', error: String(reason?.message || reason) }));
   });
   process.on('uncaughtException', (err) => {
     console.error(JSON.stringify({ level: 'fatal', msg: 'uncaught_exception', error: err?.message }));
-    shutdown('uncaughtException');
+    shutdown.begin('uncaughtException', { drain: false });
   });
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown.begin('SIGTERM'));
+  process.on('SIGINT', () => shutdown.begin('SIGINT'));
 }
 
