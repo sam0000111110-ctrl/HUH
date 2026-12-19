@@ -17,7 +17,7 @@ docs/account-deletion.md|090d56c5eb7436f1|backend/src/routes/account.js:33|0f302
 docs/account-deletion.md|231438a491c607b7|backend/src/routes/account.js:19|ce00fffc7df04d7c|if (method === 'DELETE' && pathname === '/api/account') {
 docs/account-deletion.md|294444bdf576b587|AyerRepositoryAuthSession.kt:750-754|f72f5a1f48ee5c53|internal suspend fun AyerRepository.deleteAccountPermanentlyImpl(): Result<Unit> {
 docs/account-deletion.md|294444bdf576b587|BackendPlatformApi.kt:304-306|c6fbe2be481259b6|@DELETE("api/account")
-docs/account-deletion.md|3d6caf3fc2ad9e32|UserProfileSettingsCards.kt:612-635|f9d43fff0959f454|Text(
+docs/account-deletion.md|3d6caf3fc2ad9e32|UserProfileSettingsCards.kt:612-635|7c5a2abb74da2f0b|text = {
 docs/account-deletion.md|3f7ef44714a055bb|backend/src/routes/account.js:63|cf29851cb8c4946a|const contentCleanup = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: user.uid })
 docs/account-deletion.md|4ff128500e0ac7ae|backend/src/routes/account.js:23|b7d80670b66e73b6|const moneyLeftBehind = await Promise.resolve(activeLedger.getAccountDeletionMoneySummary({ uid: use
 docs/account-deletion.md|5f9e2adacc2eaa98|AyerRepositoryAuthSession.kt:571|bb87c929fbd7d391|}
@@ -38,7 +38,7 @@ docs/account-deletion.md|79ad117dd2efe6a8|postgresLedgerStore.js:5949|d9f7aacf56
 docs/account-deletion.md|7fed6266b8df47c7|UserProfileScreen.kt:848-849|4f6fd753437c5361|isDarkTheme = isDarkTheme,
 docs/account-deletion.md|a3c516d40cf6860d|backend/src/routes/account.js:24|821379a57c281ea0|await terminateAllUserRealtimeSessions({ uid: user.uid, activeLedger, reason: 'ACCOUNT_DELETED' });
 docs/account-deletion.md|c84402b45598f387|backend/src/routes/account.js:51|2de002576dd684a4|const accountDocuments = await deleteAccountScopedDocuments({ adminBridge, uid: user.uid }).catch(()
-docs/account-deletion.md|d657be3f3a94c9a6|UserProfileSettingsCards.kt:543-553|8241e3dbdca0b3f4|.fillMaxWidth()
+docs/account-deletion.md|d657be3f3a94c9a6|UserProfileSettingsCards.kt:543-553|17787e003b6371ec|tint = Color(0xFFEF4444),
 docs/account-deletion.md|da6262d518c5b1df|AyerRepository.kt:1104|685465f450b3c41a|suspend fun deleteAccountPermanently(): Result<Unit> =
 docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:2313-2317|77af8fcbcd9b4aed|_uiNotice.value = if (res.isSuccess) {
 docs/account-deletion.md|da6262d518c5b1df|AyerViewModel.kt:74|d888a2167ef59b9c|import com.example.data.repository.AyerRepository
