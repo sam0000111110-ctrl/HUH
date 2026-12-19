@@ -526,22 +526,20 @@ docs/RESTART_STATE.md|d3020b17f58e3d88|realtimeEngine.js:104-105|9bb91e6714257e3
 docs/VETERAN_PRACTICES_AUDIT.md|00469ab3bf1bce8b|leaderboardSnapshot.js:384|841cffa7b3274738|intervalTimer = setInterval(() => {
 docs/VETERAN_PRACTICES_AUDIT.md|015e05371caff840|chatMediaClearance.js:1-20|a3fe52b675292491|// Scoring a paid image at upload, before it can be sold.
 docs/VETERAN_PRACTICES_AUDIT.md|08a423e872a17aa9|reconcileLedger.js:1-20|6ec06c891984e542|/**
-docs/VETERAN_PRACTICES_AUDIT.md|0c3c54c14c3fcdc9|observability.js:1-16|744a619b58a4924c|/**
-docs/VETERAN_PRACTICES_AUDIT.md|0c3c54c14c3fcdc9|server.js:1002|18540f804161e2e8|if (method === 'GET' && pathname === '/metrics') {
 docs/VETERAN_PRACTICES_AUDIT.md|14e61227f05c14c8|leaderboardSnapshot.js:1-40|46b15679d547bf28|/**
 docs/VETERAN_PRACTICES_AUDIT.md|14e61227f05c14c8|leaderboardSnapshot.js:3-9|11ced761b5358770|*
 docs/VETERAN_PRACTICES_AUDIT.md|14e61227f05c14c8|leaderboardSnapshot.js:384|841cffa7b3274738|intervalTimer = setInterval(() => {
 docs/VETERAN_PRACTICES_AUDIT.md|1ab4aa3ad0a04776|contentRetention.js:329-344|fcbee752e5220f8e|* Whether a path is this message's own object: `private_chats/{chatId}/{sender}/{messageId}` plus
 docs/VETERAN_PRACTICES_AUDIT.md|1ab4aa3ad0a04776|mediaQuota.js:17|42791fe236728c55|export const MEDIA_QUOTA_PREFIXES = ['private_chats/', 'paid_media/', 'delivered_paid/'];
-docs/VETERAN_PRACTICES_AUDIT.md|228e999472e37963|server.js:2270-2282|c41560c39fccd31d|const shutdown = (signal) => {
+docs/VETERAN_PRACTICES_AUDIT.md|228e999472e37963|server.js:2275-2287|c41560c39fccd31d|const shutdown = (signal) => {
 docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|realtimeEngine.js:210-222|3585c2d2b4f4dc93|_pruneStaleQueue(ttlMs = 90_000) {
 docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|realtimeEngine.js:253-272|5b0c4a7db15dc460|_areCompatible(a, b) {
 docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|realtimeEngine.js:276-390|768f4af6c6eeaab4|joinMatchQueue({
 docs/VETERAN_PRACTICES_AUDIT.md|26e19aa907aaaf24|pgResilience.js:53|cc1a3ced2f9ac45f|const max = envIntOr(env, 'PG_POOL_MAX', 20, 1);
-docs/VETERAN_PRACTICES_AUDIT.md|3778f9ff16861ce6|server.js:2004|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
+docs/VETERAN_PRACTICES_AUDIT.md|3778f9ff16861ce6|server.js:2009|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
 docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|AyerViewModel.kt:643-644|510ac2241913a969|private val _giftCatalog = MutableStateFlow<List<GiftItem>>(emptyList())
 docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|leaderboardSnapshot.js:1-40|46b15679d547bf28|/**
-docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|server.js:1195|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
+docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|server.js:1200|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
 docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|server.js:657-660|bd797868199813bf|// write transaction per request. GATE_CACHE_TTL_MS is how long a ban or role change can lag.
 docs/VETERAN_PRACTICES_AUDIT.md|43ae9ea62af4ea6d|CallLiveKitEngine.kt:48-50|be07c80f0e79424d|options = RoomOptions(
 docs/VETERAN_PRACTICES_AUDIT.md|43ae9ea62af4ea6d|CallNetworkPolicy.kt:22-25|b84df8b756b2d038|fun videoBitrateKbps(onMobileData: Boolean, relayed: Boolean): Int {
@@ -551,18 +549,18 @@ docs/VETERAN_PRACTICES_AUDIT.md|463e0420ede558e2|MediaImageHelper.kt:31|ab21ebc9
 docs/VETERAN_PRACTICES_AUDIT.md|463e0420ede558e2|MediaRenditionHelper.kt:22-24|ca21c5b71bc1ad35|private val TIER_DIVISORS = intArrayOf(16, 8, 4, 1)
 docs/VETERAN_PRACTICES_AUDIT.md|481f86de0dfebcef|realtimeEngine.js:253-390|83b3fe5952a0b65d|_areCompatible(a, b) {
 docs/VETERAN_PRACTICES_AUDIT.md|5a305c96739c9628|moderationService.js:457-500|a0405639ae4c6d84|fallbackReason = budgetExceeded
-docs/VETERAN_PRACTICES_AUDIT.md|5b0056211143ca73|server.js:2270-2282|c41560c39fccd31d|const shutdown = (signal) => {
+docs/VETERAN_PRACTICES_AUDIT.md|5b0056211143ca73|server.js:2275-2287|c41560c39fccd31d|const shutdown = (signal) => {
 docs/VETERAN_PRACTICES_AUDIT.md|691d2ef1dde876c4|leaderboardSnapshot.js:1-10|9336be9ebd071d5e|/**
-docs/VETERAN_PRACTICES_AUDIT.md|6c019036815e22c3|server.js:1054-1066|4edb7f14e9a47f6b|if (method === 'GET' && pathname === '/ready') {
+docs/VETERAN_PRACTICES_AUDIT.md|6c019036815e22c3|server.js:1059-1071|4edb7f14e9a47f6b|if (method === 'GET' && pathname === '/ready') {
 docs/VETERAN_PRACTICES_AUDIT.md|6ce212e351e3654e|routes/calls.js:103|1c4b2595631f4be2|await push.notifyIncomingCall({ call: result.call }).catch(() => {});
 docs/VETERAN_PRACTICES_AUDIT.md|6d5c9b7d7257ee57|hardening.js:42-98|4e7e3c76908dc79c|export class RateLimiter {
-docs/VETERAN_PRACTICES_AUDIT.md|6f6661af8adce23c|pushService.js:151-154|074a624e6b61dbae|const controller = new AbortController();
+docs/VETERAN_PRACTICES_AUDIT.md|6f6661af8adce23c|pushService.js:174-177|074a624e6b61dbae|const controller = new AbortController();
 docs/VETERAN_PRACTICES_AUDIT.md|6f6661af8adce23c|routes/calls.js:103|1c4b2595631f4be2|await push.notifyIncomingCall({ call: result.call }).catch(() => {});
 docs/VETERAN_PRACTICES_AUDIT.md|6f6661af8adce23c|routes/push.js:135|7d6e8256428946ea|const result = await push.notifyChatMessage({
-docs/VETERAN_PRACTICES_AUDIT.md|75675724f8cb286f|contentPurge.js:1-20|2725cb19c6bfc98c|// The durable half of content retention: a queue of work the deletion could not finish, and a
-docs/VETERAN_PRACTICES_AUDIT.md|75675724f8cb286f|server.js:2004|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
 docs/VETERAN_PRACTICES_AUDIT.md|78e02cc9074ccde5|realtimeEngine.js:705-717|a4cb38499ed85d3f|listLiveStreams({ category = null, blockedUids = [] } = {}) {
 docs/VETERAN_PRACTICES_AUDIT.md|7b8805c20a96bf6f|realtimeEngine.js:705-717|a4cb38499ed85d3f|listLiveStreams({ category = null, blockedUids = [] } = {}) {
+docs/VETERAN_PRACTICES_AUDIT.md|8ea8ca3910178588|contentPurge.js:1-20|2725cb19c6bfc98c|// The durable half of content retention: a queue of work the deletion could not finish, and a
+docs/VETERAN_PRACTICES_AUDIT.md|8ea8ca3910178588|server.js:2009|f892ac2c30df83f0|const sweepTimer = setInterval(async () => {
 docs/VETERAN_PRACTICES_AUDIT.md|8f97cbd51220e993|outboundHttp.js:179-181|899e11f0a74efb35|export function installOutboundFetchGuard({ env = process.env, target = globalThis, fetchImpl = null
 docs/VETERAN_PRACTICES_AUDIT.md|8f97cbd51220e993|outboundHttp.js:238|25b03ded47db6447|export async function withOutboundRetry(
 docs/VETERAN_PRACTICES_AUDIT.md|9162041ba56fa5c6|postgresLedgerStore.js:539-556|86de5ac50a90ab49|async getGiftCatalog({ includeInactive = false, discountPercent = 0 } = {}) {
@@ -579,14 +577,16 @@ docs/VETERAN_PRACTICES_AUDIT.md|bc62ca31ed7f64b8|realtimeEngine.js:144-180|e01dc
 docs/VETERAN_PRACTICES_AUDIT.md|bdb35e8b91e1e495|reconcileLedger.js:1-20|6ec06c891984e542|/**
 docs/VETERAN_PRACTICES_AUDIT.md|bde8ba0e416df32a|alertDelivery.js:27|b4a8dc6f47fe6791|webhookUrl: String(env.ALERT_WEBHOOK_URL || '').trim(),
 docs/VETERAN_PRACTICES_AUDIT.md|be6b897628422d9e|realtimeEngine.js:705-717|a4cb38499ed85d3f|listLiveStreams({ category = null, blockedUids = [] } = {}) {
+docs/VETERAN_PRACTICES_AUDIT.md|bff68de5ae19c777|observability.js:1-16|744a619b58a4924c|/**
+docs/VETERAN_PRACTICES_AUDIT.md|bff68de5ae19c777|server.js:1007|18540f804161e2e8|if (method === 'GET' && pathname === '/metrics') {
 docs/VETERAN_PRACTICES_AUDIT.md|c851d6fcf8ac4b17|MediaImageHelper.kt:28-99|2fc22ba33999d6a6|suspend fun decodeScaledBitmap(
 docs/VETERAN_PRACTICES_AUDIT.md|c95c4b0ee4d1d704|moderationService.js:457-500|a0405639ae4c6d84|fallbackReason = budgetExceeded
 docs/VETERAN_PRACTICES_AUDIT.md|c95c4b0ee4d1d704|realtimeEngine.js:183-205|04d5afa1e93ed76c|_mintToken({ identity, name, roomName, canPublish, canSubscribe = true, metadata = {} }) {
-docs/VETERAN_PRACTICES_AUDIT.md|cc95713c8ff47458|server.js:2060-2220|e5139f483b761ecd|playReconcileTimer = setInterval(runPlayReconcile, playReconcileIntervalMs);
+docs/VETERAN_PRACTICES_AUDIT.md|cc95713c8ff47458|server.js:2065-2225|e5139f483b761ecd|playReconcileTimer = setInterval(runPlayReconcile, playReconcileIntervalMs);
 docs/VETERAN_PRACTICES_AUDIT.md|cdb8cee58a88c20a|AyerViewModel.kt:643-644|510ac2241913a969|private val _giftCatalog = MutableStateFlow<List<GiftItem>>(emptyList())
 docs/VETERAN_PRACTICES_AUDIT.md|d160a642444bc120|imageNormalise.js:9-33|808c9c191570a892|// This is a structural pass, not a decode. The backend has one dependency (`pg`) and no image codec
 docs/VETERAN_PRACTICES_AUDIT.md|da4ef216f970d232|AyerViewModel.kt:1434|4ca336ffe5d62136|delay(2000)
-docs/VETERAN_PRACTICES_AUDIT.md|dfcb336c23728d95|server.js:1195|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
+docs/VETERAN_PRACTICES_AUDIT.md|dfcb336c23728d95|server.js:1200|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
 docs/VETERAN_PRACTICES_AUDIT.md|e28bcaf88dd882a9|server.js:657-660|bd797868199813bf|// write transaction per request. GATE_CACHE_TTL_MS is how long a ban or role change can lag.
 docs/VETERAN_PRACTICES_AUDIT.md|e34f0fea9fc1c0ba|routes/catalog.js:24-40|8687a5e24d745bb7|// flags flip with the environment.
 docs/VETERAN_PRACTICES_AUDIT.md|e34f0fea9fc1c0ba|server.js:140|35ce3461e763cec1|// JSON responses are compressed for clients that accept gzip and answered with a

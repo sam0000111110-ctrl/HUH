@@ -123,7 +123,10 @@ export const TRACKED_FLAGS = Object.freeze([
   'PG_STATEMENT_TIMEOUT_MS',
   'PG_LOCK_TIMEOUT_MS',
   'GATE_CACHE_TTL_MS',
-  'RATE_LIMIT_PER_IP_AUTH_PER_MINUTE'
+  'RATE_LIMIT_PER_IP_AUTH_PER_MINUTE',
+  // Registered on the launch page on 19 December; a run that does not record it cannot say whether
+  // the pushes it triggered were sent inside the request or behind it.
+  'PUSH_ASYNC_SEND_ENABLED'
 ]);
 
 /** The tracked flags as they stand in `env`, with anything unset named as unset rather than dropped. */

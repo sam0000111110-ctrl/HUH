@@ -19,6 +19,19 @@ import { PushService } from '../src/pushService.js';
 const FCM_HOST = 'fcm.googleapis.com';
 const FIRESTORE_HOST = 'firestore.googleapis.com';
 
+/**
+ * The host of a URL, parsed rather than matched as a substring: a substring test on a URL is the
+ * "incomplete URL substring sanitization" pattern, and `https://example.com/?fcm.googleapis.com`
+ * would satisfy it.
+ */
+function hostOf(url) {
+  try {
+    return new URL(String(url)).hostname;
+  } catch {
+    return '';
+  }
+}
+
 function jsonResponse(status, body) {
   return {
     ok: status >= 200 && status < 300,
@@ -47,11 +60,11 @@ function stubGoogleFetch({ delayMs = 0, fcmStatuses = [200], deviceToken = 'devi
   const fetchImpl = async (url, options = {}) => {
     requests.push({ url, method: options.method || 'GET' });
     if (delayMs > 0) await sleep(delayMs);
-    if (url.includes(FIRESTORE_HOST)) {
+    if (hostOf(url) === FIRESTORE_HOST) {
       if (options.method === 'PATCH') return jsonResponse(200, { name: 'users/x/private_settings/notifications' });
       return jsonResponse(200, { fields: deviceToken ? { fcmToken: { stringValue: deviceToken } } : {} });
     }
-    if (url.includes(FCM_HOST)) {
+    if (hostOf(url) === FCM_HOST) {
       const status = fcmStatuses[Math.min(fcmAttempts, fcmStatuses.length - 1)];
       fcmAttempts += 1;
       if (status !== 200) return jsonResponse(status, { error: { status: 'UNAVAILABLE' } });
