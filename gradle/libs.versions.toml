@@ -40,7 +40,7 @@ googleServices = "4.6.0"
 crashlyticsPlugin = "3.0.8"
 credentials = "1.5.0"
 googleid = "1.1.1"
-zxingCore = "3.5.3"
+zxingCore = "3.5.4"
 detekt = "1.23.8"
 # Baseline Profiles. The Gradle plugin and the macrobenchmark library ship as one release train
 # (androidx.benchmark), so they carry the same version. 1.5.0 is the first stable release whose
