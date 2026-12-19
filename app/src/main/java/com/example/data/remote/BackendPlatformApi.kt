@@ -667,6 +667,31 @@ suspend fun setSubAgentCommission(
         @Body body: AdminPermissionsUpdateDto
     ): Response<AdminUserPermissionsDto>
 
+    /**
+     * The signed URL for one chat image, or for one of the server's derivatives of it.
+     *
+     * `200` carries `url`, and carries `variant` only when the derivative that was asked for is the
+     * object being signed. No `variant` means this is the original - the pipeline is off, the
+     * derivative was never made, or the message predates it - so a caller falls back to the URI it
+     * already has rather than treating the answer as a failure.
+     */
+    @POST("api/chat/media-url")
+    suspend fun postChatMediaUrl(
+        @Header("Authorization") bearerToken: String,
+        @Body body: ChatMediaUrlRequestDto
+    ): Response<ChatMediaUrlResponseDto>
+
+    /**
+     * Asks the server to make the derivatives for an image that was just uploaded: a 512 px
+     * thumbnail and a re-encoded full copy. Best effort - `200 {derived: false}` carries the code
+     * for why nothing was made, and the upload is untouched either way.
+     */
+    @POST("api/chat/media-finalize")
+    suspend fun postChatMediaFinalize(
+        @Header("Authorization") bearerToken: String,
+        @Body body: ChatMediaFinalizeRequestDto
+    ): Response<ChatMediaFinalizeResponseDto>
+
 }
 
 /**

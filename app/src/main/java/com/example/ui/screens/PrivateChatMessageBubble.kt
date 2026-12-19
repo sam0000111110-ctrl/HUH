@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.data.ChatMediaThumbnails
 import com.example.data.model.FriendItem
 import com.example.data.model.PrivateChatMessage
 import com.example.ui.AyerViewModel
@@ -143,7 +144,10 @@ fun ChatMessageBubble(
     // The seller deleted this content: the server refuses every unlock with a 410 and never
     // changes the message, so the bubble shows it as gone instead of offering an unlock that
     // cannot succeed.
-    mediaGone: Boolean = false
+    mediaGone: Boolean = false,
+    // The signed thumbnail for this image, asked for once per message. Null means "no thumbnail":
+    // the bubble then renders the URI it already has, exactly as before the pipeline existed.
+    loadMediaThumb: (suspend () -> String?)? = null
 ) {
     val isMe = message.senderId == "me" ||
         (currentUserUid.isNotBlank() && message.senderId == currentUserUid)
@@ -265,8 +269,22 @@ fun ChatMessageBubble(
                 // anything reaches the image loader, so a refresh or a restart cannot serve the
                 // pixels back out of the disk cache. The seller's own copy is untouched.
                 val paidRevoked = showsRevokedPaidMedia(isMe = isMe, unlockRevoked = message.unlockRevoked)
+                // The server's 512 px thumbnail, when it made one for this image. Asked once per
+                // message and kept for the life of its signature; a paid image is excluded by
+                // ChatMediaThumbnails.eligible, so the paid gate below stays the only thing that
+                // decides what a buyer may see.
+                var thumbUrl by remember(message.id) { mutableStateOf<String?>(null) }
+                LaunchedEffect(message.id, message.mediaThumbPath) {
+                    val load = loadMediaThumb ?: return@LaunchedEffect
+                    thumbUrl = ChatMediaThumbnails.urlFor(
+                        key = message.id,
+                        thumbPath = message.mediaThumbPath,
+                        mediaPriceCoins = message.mediaPriceCoins,
+                        mediaKind = message.mediaKind
+                    ) { load() }
+                }
                 val mediaModel: Any? =
-                    if (paidRevoked) null else MediaImageHelper.toCoilModel(message.mediaUri, message.mediaResId)
+                    if (paidRevoked) null else MediaImageHelper.toCoilModel(thumbUrl ?: message.mediaUri, message.mediaResId)
                 // A paid image is withheld from the buyer until the server charges them:
                 // the message carries only the price, so the bubble must still render.
                 val paidLocked = !isMe && !message.isUnlocked && message.mediaPriceCoins > 0

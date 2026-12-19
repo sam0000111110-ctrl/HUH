@@ -3991,6 +3991,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             if (res.isSuccess && !finalUri.isNullOrBlank()) {
                 sentPaidMediaCache[newMsg.id] = finalUri
             }
+            // The image pipeline runs on the upload: one request, after the message exists, and only
+            // for bytes that actually went to Storage. A data URI has no object to process, and with
+            // the server's flag off nothing is asked at all.
+            if (res.isSuccess && !StorageMediaHelper.isDataUri(newMsg.mediaUri)) {
+                requestImageDerivatives(chatId, newMsg.id, paid = paidPath != null)
+            }
             // The server scores a paid image before anyone can buy it, and only while its own flag is
             // on: with the flag off this answers NotAsked without a request, so the send behaves as it
             // did before this existed. A refusal means the object was deleted and no clearance was
@@ -4785,6 +4791,32 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    /**
+     * The signed thumbnail URL for one chat image, or null when the server has none.
+     *
+     * Asked from the bubble, once per message, and only for a free image the server recorded a
+     * thumbnail for. Every answer that is not a thumbnail is null and the bubble keeps the original,
+     * so this can never be the reason an image does not appear.
+     */
+    suspend fun chatMediaThumbUrl(friendId: String, messageId: String): String? {
+        val myUid = currentUserUid()
+        if (myUid.isBlank() || friendId.isBlank() || messageId.isBlank()) return null
+        if (!featureFlags.value.imagePipelineEnabled) return null
+        val chatId = repository.privateChatId(myUid, friendId)
+        return repository.chatMediaThumbUrl(chatId, messageId)
+    }
+
+    /**
+     * Asks the server to make the derivatives for an image that was just uploaded.
+     *
+     * Fire and forget on purpose: the upload is already the message, and this only decides whether a
+     * smaller copy exists beside it. With the server's flag off nothing is asked at all.
+     */
+    private suspend fun requestImageDerivatives(chatId: String, messageId: String, paid: Boolean) {
+        if (!featureFlags.value.imagePipelineEnabled) return
+        repository.finalizeChatMedia(chatId, messageId, paid)
     }
 }
 

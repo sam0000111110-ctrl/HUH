@@ -437,6 +437,7 @@ fun PrivateChatScreen(
                                 mediaGone = paidMediaGoneMessages.contains(msg.id),
                                 priceCoinsOverride = paidMediaPriceOverrides[msg.id],
                                 currentUserUid = currentUserUid,
+                                loadMediaThumb = { viewModel.chatMediaThumbUrl(friend.id, msg.id) },
                                 isPlayingVoice = playingVoiceMsgId == msg.id,
                                 onToggleVoicePlay = {
                                     voiceHelper.togglePlayback(

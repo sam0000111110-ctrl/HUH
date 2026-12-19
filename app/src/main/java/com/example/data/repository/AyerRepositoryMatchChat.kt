@@ -257,3 +257,62 @@ internal suspend fun AyerRepository.verifyPaidChatUploadImpl(
             com.example.data.ChatMediaVerification.Answer.Failed(t.message ?: t::class.java.simpleName)
         }
     }
+
+/**
+ * The signed thumbnail URL for one chat image, or null when the server has none.
+ *
+ * The server signs the derivative only when it exists, and says which object it signed in `variant`:
+ * no `variant` means the answer is the original, which is what a caller with the pipeline off, an
+ * unprocessed image or an old message gets. Null is the ordinary answer and never an error - the
+ * bubble keeps the URI it already has.
+ *
+ * Appended at the end of the file for the same reason `verifyPaidChatUploadImpl` is: docs cite this
+ * file by line number.
+ */
+internal suspend fun AyerRepository.chatMediaThumbUrlImpl(chatId: String, messageId: String): String? {
+    if (chatId.isBlank() || messageId.isBlank()) return null
+    val api = platformApi ?: return null
+    val bearer = getBearerHeader() ?: return null
+    return try {
+        val res = api.postChatMediaUrl(
+            bearer,
+            com.example.data.remote.ChatMediaUrlRequestDto(chatId = chatId, messageId = messageId, variant = "thumb")
+        )
+        if (!res.isSuccessful) return null
+        val body = res.body() ?: return null
+        if (body.variant != "thumb") null else body.url?.takeIf { it.isNotBlank() }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Throwable) {
+        null
+    }
+}
+
+/**
+ * Asks the server to process an image that was just uploaded.
+ *
+ * Called once, after the message exists, and only while the server publishes the flag as on: with it
+ * off the route answers 503 and there is nothing to ask for. Every answer is ignored - a refusal, a
+ * processing failure and a lost request all leave the image exactly as uploaded, and the bubble falls
+ * back to the original.
+ */
+internal suspend fun AyerRepository.finalizeChatMediaImpl(chatId: String, messageId: String, paid: Boolean): Boolean {
+    if (chatId.isBlank() || messageId.isBlank()) return false
+    val api = platformApi ?: return false
+    val bearer = getBearerHeader() ?: return false
+    return try {
+        val res = api.postChatMediaFinalize(
+            bearer,
+            com.example.data.remote.ChatMediaFinalizeRequestDto(
+                chatId = chatId,
+                messageId = messageId,
+                kind = if (paid) "paid" else "chat"
+            )
+        )
+        res.isSuccessful && res.body()?.derived == true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Throwable) {
+        false
+    }
+}
