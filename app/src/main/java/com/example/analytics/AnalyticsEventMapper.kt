@@ -33,9 +33,18 @@ object AnalyticsEventMapper {
    *
    * A null answer is not an error and is never surfaced: analytics is a side channel, and a call
    * site that could not produce a representable event carries on exactly as before.
+   *
+   * THE CONTRACT, written down because a nullable one caller assumes non-null is a bug waiting:
+   * null means "send nothing", and it has exactly two causes - an event neither half of the
+   * vocabulary handles, and an event whose name is not in [AnalyticsVocabulary.eventNames]. Both are
+   * normal. Every caller handles it: [ProductAnalytics.track] is the only production caller and it
+   * drops the null, and the tests read the record through `?.` or `mapNotNull`. Nothing may call this
+   * and assume a record came back.
    */
-  fun map(event: AnalyticsEvent): AnalyticsRecord? =
-    sanitize(EngagementEventMapper.map(event) ?: PurchaseEventMapper.map(event))
+  fun map(event: AnalyticsEvent): AnalyticsRecord? {
+    val mapped = EngagementEventMapper.map(event) ?: PurchaseEventMapper.map(event)
+    return mapped?.let { sanitize(it) }
+  }
 
   /**
    * Drops an event whose name is not in the vocabulary, and drops any parameter that is not on that
