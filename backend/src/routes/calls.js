@@ -14,10 +14,14 @@
  */
 
 import { CLIENT_END_STATUSES, CallEngineError } from '../callEngine.js';
-import { CHAT_MEDIA_TTL_SECONDS, resolveChatMediaUrl } from '../chatMediaAccess.js';
+import { CHAT_MEDIA_TTL_SECONDS, resolveChatMediaUrl, resolveChatMembership } from '../chatMediaAccess.js';
 import { CHAT_MEDIA_REFUSAL_MESSAGES, verifyChatMediaUpload } from '../chatMediaClearance.js';
+import { loadImageEncoder } from '../imagePipeline.js';
+import { derivativeObjectPath, deriveImageDerivatives, storageObjectExists } from '../mediaDerivatives.js';
+import { paidTierObjectPath, resolvePaidMediaObject } from '../paidMediaDelivery.js';
+import { chatScopedMediaPath } from '../signedMediaUrl.js';
 
-export function createCallsRoutes({ adminBridge, apiKey, apiSecret, assertFeatureEnabled, billingScheduler, callEngine, callPrewarm, callStateSweeper, callTelemetry, featureFlags, fetchImpl, getCallStoreAndHydrate, livekitUrl, logger, modService, persistCallMutation, persistedCallIds, push, readJsonBody, ringRetry, sendJson }) {
+export function createCallsRoutes({ adminBridge, apiKey, apiSecret, assertFeatureEnabled, billingScheduler, callEngine, callPrewarm, callStateSweeper, callTelemetry, featureFlags, fetchImpl, getCallStoreAndHydrate, livekitUrl, logger, metrics, modService, persistCallMutation, persistedCallIds, push, readJsonBody, ringRetry, sendJson }) {
   const dispatch = async ({ activeLedger, method, pathname, req, res, user }) => {
     if (pathname.startsWith('/api/calls/')) {
       await getCallStoreAndHydrate();
@@ -241,12 +245,26 @@ export function createCallsRoutes({ adminBridge, apiKey, apiSecret, assertFeatur
     // the chat and could not be taken back.
     if (method === 'POST' && pathname === '/api/chat/media-url') {
       const body = await readJsonBody(req);
+      // A variant is only ever asked for with the image pipeline on. Off, this is the call it has
+      // always been: the original object, signed, whatever the body carried.
+      const variant = featureFlags.imagePipelineEnabled ? String(body.variant || '') : '';
       const resolved = await resolveChatMediaUrl({
         adminBridge,
         uid: user.uid,
         chatId: body.chatId,
         messageId: body.messageId,
         ttlSeconds: CHAT_MEDIA_TTL_SECONDS,
+        variant,
+        // Asked only when a derivative was named: the metadata read is one round trip and a
+        // request for the original must not pay for it.
+        objectExists: variant
+          ? (path) => storageObjectExists({
+            adminBridge,
+            fetchImpl,
+            bucket: typeof adminBridge.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : '',
+            objectPath: path
+          })
+          : null,
         // The block relationship is the app's own, read from the ledger the block routes write.
         isBlocked: (a, b) => activeLedger.hasBlockBetween({ a, b })
       });
@@ -265,8 +283,150 @@ export function createCallsRoutes({ adminBridge, apiKey, apiSecret, assertFeatur
       return sendJson(res, 200, {
         url: resolved.url,
         expiresAt: new Date(resolved.expiresAtMs).toISOString(),
-        expiresInSeconds: resolved.ttlSeconds
+        expiresInSeconds: resolved.ttlSeconds,
+        // Present only when the derivative that was asked for is the one being handed back. Absent
+        // means this is the original - either the variant was never asked for or no derivative was
+        // ever made - so a client can fall back without reading a status code.
+        ...(resolved.variant ? { variant: resolved.variant } : {})
       });
+    }
+
+    // After an upload finishes, the client asks for the derivatives: one thumbnail the bubble and a
+    // list can afford, and one re-encoded full image smaller than the file it uploaded. Off by
+    // default, and off is exactly the behaviour that existed before this route did - it answers
+    // 503 and no object is read or written.
+    if (method === 'POST' && pathname === '/api/chat/media-finalize') {
+      assertFeatureEnabled(featureFlags.imagePipelineEnabled, 'IMAGE_PIPELINE_ENABLED', 'معالجة الصور');
+      const body = await readJsonBody(req);
+      const chatId = String(body.chatId || '').trim();
+      const messageId = String(body.messageId || '').trim();
+      const scope = String(body.kind || 'chat').trim().toLowerCase();
+      if (!chatId || !messageId || chatId.includes('/') || messageId.includes('/')) {
+        return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'معرّف المحادثة والرسالة مطلوبان' });
+      }
+      if (scope !== 'chat' && scope !== 'paid') {
+        return sendJson(res, 400, { error: 'INVALID_REQUEST', message: 'نوع المحتوى غير معروف' });
+      }
+      // Null when this build cannot decode pixels - a platform with no prebuilt binary for the
+      // optional dependency. Counted and answered, never thrown: the original is untouched and the
+      // client keeps using it.
+      const encoder = await loadImageEncoder();
+      const countDerivative = (labels) => {
+        if (metrics && typeof metrics.inc === 'function') metrics.inc('media_derivatives_total', labels);
+      };
+      if (!encoder) {
+        countDerivative({ outcome: 'encoder_unavailable' });
+        logger.warn('chat_media_finalize_unavailable', { chatId, messageId, scope });
+        return sendJson(res, 503, { error: 'IMAGE_PIPELINE_UNAVAILABLE' });
+      }
+      const bucket = typeof adminBridge.getStorageBucket === 'function' ? adminBridge.getStorageBucket() : '';
+      const documentPath = scope === 'paid'
+        ? `private_chats/${chatId}/protected/${messageId}`
+        : `private_chats/${chatId}/messages/${messageId}`;
+
+      // Which object this message may have derivatives of, and whether the caller may ask.
+      let objectPath;
+      if (scope === 'paid') {
+        // The seller's own priced upload, exactly as /api/chat/media-verify reads it: the object's
+        // path comes from the protected document, so a caller cannot point this at someone else's
+        // file, and only the seller of this chat may ask for its thumbnail.
+        const protectedRes = await adminBridge.getDocument({ path: documentPath });
+        if (!protectedRes || !protectedRes.exists) {
+          return sendJson(res, 404, { error: 'MEDIA_NOT_FOUND', message: 'المحتوى المدفوع غير موجود' });
+        }
+        const protectedFields = protectedRes.fields || {};
+        const sellerUid = String(protectedFields.senderId || '');
+        const expectedChatId = [String(user.uid), String(protectedFields.recipientId || '')].sort().join('_');
+        if (!sellerUid || sellerUid !== String(user.uid) || chatId !== expectedChatId) {
+          return sendJson(res, 403, { error: 'NOT_THE_SELLER', message: 'هذا المحتوى ليس لك' });
+        }
+        if (protectedFields.mediaRemovedByModeration === true) {
+          return sendJson(res, 410, { error: 'CHAT_MEDIA_REMOVED' });
+        }
+        const paidObject = resolvePaidMediaObject({
+          mediaUri: protectedFields.mediaUri,
+          mediaStoragePath: protectedFields.mediaStoragePath
+        });
+        if (!paidObject || !paidTierObjectPath({ chatId, senderUid: sellerUid, messageId, objectPath: paidObject.objectPath })) {
+          return sendJson(res, 400, { error: 'CHAT_MEDIA_INVALID_PATH' });
+        }
+        objectPath = paidObject.objectPath;
+      } else {
+        const membership = await resolveChatMembership({
+          adminBridge,
+          uid: user.uid,
+          chatId,
+          isBlocked: (a, b) => activeLedger.hasBlockBetween({ a, b })
+        });
+        if (!membership.ok) {
+          logger.warn('chat_media_finalize_refused', {
+            uid: String(user.uid),
+            chatId,
+            messageId,
+            code: membership.code
+          });
+          return sendJson(res, membership.status, { error: membership.code });
+        }
+        const messageRes = await adminBridge.getDocument({ path: documentPath });
+        if (!messageRes || !messageRes.exists) {
+          return sendJson(res, 404, { error: 'MEDIA_NOT_FOUND', message: 'المحتوى غير موجود' });
+        }
+        const messageFields = messageRes.fields || {};
+        if (messageFields.mediaRemovedByModeration === true || messageFields.deleted === true) {
+          return sendJson(res, 410, { error: 'CHAT_MEDIA_REMOVED' });
+        }
+        const storedPath = String(messageFields.mediaStoragePath || '').trim();
+        // Free chat media only. A priced object sits on the gated prefix and is finalised as one, so
+        // this route never reads bytes a client may not.
+        if (!storedPath.startsWith('private_chats/') || !chatScopedMediaPath({ chatId, messageId, objectPath: storedPath })) {
+          return sendJson(res, 400, { error: 'CHAT_MEDIA_PATH_NOT_IN_CHAT' });
+        }
+        objectPath = storedPath;
+      }
+
+      // Already derived and still there: answer with what is stored instead of decoding the same
+      // bytes again. The client calls this after every upload, so a retry after a lost response
+      // has to be cheap rather than a second full decode.
+      const thumbPath = derivativeObjectPath({ chatId, messageId, objectPath, variant: 'thumb' });
+      if (thumbPath && (await storageObjectExists({ adminBridge, fetchImpl, bucket, objectPath: thumbPath }))) {
+        const documentRes = await adminBridge.getDocument({ path: documentPath }).catch(() => null);
+        const storedVariants = documentRes?.fields?.mediaVariants || null;
+        if (storedVariants && storedVariants.thumb && storedVariants.thumb.path === thumbPath) {
+          return sendJson(res, 200, { derived: true, cached: true, variants: storedVariants });
+        }
+      }
+
+      const derived = await deriveImageDerivatives({
+        adminBridge,
+        fetchImpl,
+        encoder,
+        chatId,
+        messageId,
+        objectPath,
+        scope,
+        bucket,
+        count: countDerivative,
+        logger
+      });
+      if (!derived.ok) {
+        // A processing failure is not a lost image: nothing was removed or replaced, and the client
+        // keeps the original it already uploaded. Counted, logged, and answered 200 because the
+        // request itself succeeded - there is simply nothing extra to hand back.
+        logger.warn('chat_media_finalize_failed', { chatId, messageId, scope, code: derived.code, detail: derived.detail || null });
+        return sendJson(res, 200, { derived: false, code: derived.code });
+      }
+      let metadataStored = false;
+      if (typeof adminBridge.setDocument === 'function') {
+        try {
+          await adminBridge.setDocument({ path: documentPath, fields: { mediaVariants: derived.metadata }, merge: true });
+          metadataStored = true;
+        } catch (err) {
+          // The objects are written and correct; only the pointer to them is missing. The next call
+          // rewrites it, and until then a client that asks for a variant is handed the original.
+          logger.warn('chat_media_finalize_metadata_failed', { chatId, messageId, scope, error: String(err?.message || err) });
+        }
+      }
+      return sendJson(res, 200, { derived: true, metadataStored, variants: derived.metadata });
     }
 
     // A seller's paid upload is scored before it can be sold. The clearance document this writes

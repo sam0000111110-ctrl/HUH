@@ -510,6 +510,9 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
       // Chat image moderation. Off until the owner sets a budget: every scored image is a paid
       // provider call.
       chatMediaModerationEnabled: false,
+      // Server-side image derivatives. Off, so no upload is decoded and /api/chat/media-url answers
+      // with the original exactly as it does today.
+      imagePipelineEnabled: false,
       // The profile control that lets a person declare a gender. Off, so the app behaves as it
       // does today: no control, and the match request carries the same userGender.
       genderFieldEnabled: false,

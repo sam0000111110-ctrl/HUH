@@ -191,6 +191,10 @@ export function resolveFeatureFlags(env = process.env) {
     // Chat images are scored only when this is on: every scored image is a provider call the owner
     // pays for, so the pipeline ships off until he sets a budget.
     chatMediaModerationEnabled: parseBoolFlag(env.CHAT_MEDIA_MODERATION_ENABLED, false),
+    // Server-side image derivatives: a 512 px WebP thumbnail and a re-encoded full image, written
+    // beside the upload after it completes. Off is exactly today's behaviour - no object is read,
+    // nothing is written, and /api/chat/media-url answers with the original whatever the body names.
+    imagePipelineEnabled: parseBoolFlag(env.IMAGE_PIPELINE_ENABLED, false),
     // Off until the Play Console subscription SKU exists: the app hides the card rather than
     // showing a button that fails at the Play sheet.
     subscriptionsEnabled: parseBoolFlag(env.SUBSCRIPTIONS_ENABLED, false),
@@ -1913,7 +1917,7 @@ export function createCallServer({
   const friendsRoutes = createFriendsRoutes({ adminBridge, logger, readJsonBody, sendJson });
   const matchRoutes = createMatchRoutes({ adminBridge, logger, pendingMatchSettlements, readJsonBody, realtimeEngine, releaseExpiredQueueHolds, releaseHoldSafely, sendJson });
   const streamsRoutes = createStreamsRoutes({ auditEngineStreamEnd, callReliabilityConfig, consumeEmergencyStopBudget, endStreamForModeration, logger, metrics, publishStreamChatRow, readJsonBody, realtimeEngine, sendJson, streamTokenLimiter });
-  const callsRoutes = createCallsRoutes({ adminBridge, apiKey, apiSecret, assertFeatureEnabled, billingScheduler, callEngine, callPrewarm, callStateSweeper, callTelemetry, featureFlags, fetchImpl, getCallStoreAndHydrate, livekitUrl, logger, modService, persistCallMutation, persistedCallIds, push, readJsonBody, ringRetry, sendJson });
+  const callsRoutes = createCallsRoutes({ adminBridge, apiKey, apiSecret, assertFeatureEnabled, billingScheduler, callEngine, callPrewarm, callStateSweeper, callTelemetry, featureFlags, fetchImpl, getCallStoreAndHydrate, livekitUrl, logger, metrics, modService, persistCallMutation, persistedCallIds, push, readJsonBody, ringRetry, sendJson });
   const pushRoutes = createPushRoutes({ adminBridge, chatNotifyDedupe, logger, push, readJsonBody, sendJson });
 
   // The leaderboard's scheduled snapshot. Off unless LEADERBOARD_SNAPSHOT_ENABLED is set, and the
