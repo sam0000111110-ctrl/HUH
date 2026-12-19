@@ -6,6 +6,10 @@ const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore';
 const MAX_PREVIEW_CHARS = 120;
 const CHAT_RATE_WINDOW_MS = 60_000;
 const DEDUPE_PRUNE_AT = 2_000;
+// How many background sends may be in flight at once when PUSH_ASYNC_SEND_ENABLED is on. Small on
+// purpose: a push is one HTTP call, and the queue exists to keep Firebase off the request path, not
+// to send a thousand messages at the same instant from one process.
+const DEFAULT_ASYNC_CONCURRENCY = 4;
 
 /**
  * Data message types the Android client already understands
@@ -29,6 +33,11 @@ function parsePositiveInt(value, defaultValue) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : defaultValue;
 }
 
+function parseNonNegativeInt(value, defaultValue) {
+  const parsed = Number.parseInt(String(value ?? '').trim(), 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : defaultValue;
+}
+
 export function resolvePushConfig(env = process.env) {
   return {
     enabled: parseBoolFlag(env.PUSH_ENABLED, true),
@@ -44,7 +53,16 @@ export function resolvePushConfig(env = process.env) {
     // An offer stands for fourteen days (AGENCY_INVITE_TTL_DAYS in ledgerStore.js). The delivery
     // window is the same length, because a phone that was off for a day has not been told yet and
     // the offer it would be told about still stands.
-    inviteTtlSeconds: parsePositiveInt(env.PUSH_INVITE_TTL_SECONDS, 14 * 24 * 60 * 60)
+    inviteTtlSeconds: parsePositiveInt(env.PUSH_INVITE_TTL_SECONDS, 14 * 24 * 60 * 60),
+    // Send push off the request path. Off by default: with it on, the request that caused a
+    // notification answers before Firebase has answered, a failed send is retried once in the
+    // background, and every failure is counted and logged with its notification kind.
+    asyncSend: parseBoolFlag(env.PUSH_ASYNC_SEND_ENABLED, false),
+    asyncConcurrency: parsePositiveInt(env.PUSH_ASYNC_CONCURRENCY, DEFAULT_ASYNC_CONCURRENCY),
+    // Bounded, because an unbounded queue in one process is a memory leak with a schedule. A push
+    // that arrives with the queue full is counted and logged, never waited on.
+    asyncQueueMax: parsePositiveInt(env.PUSH_ASYNC_QUEUE_MAX, 5_000),
+    retryDelayMs: parseNonNegativeInt(env.PUSH_RETRY_DELAY_MS, 250)
   };
 }
 
@@ -102,6 +120,11 @@ export class PushService {
     this._tokenCacheMissTtlMs = Number(env.PUSH_TOKEN_CACHE_MISS_TTL_MS ?? 60_000);
     this._tokenCacheMax = Number(env.PUSH_TOKEN_CACHE_MAX ?? 20_000);
     this.stats = { sent: 0, skipped: 0, failed: 0, deduped: 0, rateLimited: 0, tokensCleared: 0 };
+    // Background delivery state (PUSH_ASYNC_SEND_ENABLED). Empty and unused with the flag off.
+    this.metrics = null;
+    this._queue = [];
+    this._inflight = 0;
+    this._idleWaiters = [];
   }
 
   get projectId() {
@@ -320,6 +343,10 @@ export class PushService {
   /**
    * Sends one data-only push to a user. Never throws: callers are request paths
    * where a failed notification must not fail the call or the message.
+   *
+   * With PUSH_ASYNC_SEND_ENABLED on, the Firebase work is handed to a background queue and this
+   * returns before Firebase answers, so the request that caused the notification does not wait on
+   * it. Off, the send is awaited here exactly as it always was.
    */
   async sendToUser(uid, { type, data = {}, ttlSeconds = 0, collapseKey = null, dedupeKey = null, dedupeWindowMs = 0 } = {}) {
     if (!this.isEnabled()) return this._skip('DISABLED');
@@ -332,12 +359,38 @@ export class PushService {
       return { sent: false, skipped: true, reason: 'DUPLICATE' };
     }
 
+    const payload = { type, data, ttlSeconds, collapseKey };
+    if (this.config.asyncSend) {
+      if (!this._enqueueDelivery(targetUid, payload)) {
+        // A full queue is a notification that will not be sent. It is counted and logged rather
+        // than dropped in silence, which is the defect this flag exists to remove.
+        this._metric('push_notification_dropped_total', { type: String(type) });
+        this._log('push_notification_dropped', {
+          type: String(type),
+          reason: 'QUEUE_FULL',
+          queued: this._queue.length,
+          queueMax: this.config.asyncQueueMax
+        });
+        return { sent: false, failed: true, reason: 'QUEUE_FULL' };
+      }
+      return { sent: false, queued: true, reason: 'QUEUED' };
+    }
+    return this._deliver(targetUid, payload);
+  }
+
+  /**
+   * The send itself: device-token lookup, one FCM call, and the results this service has always
+   * returned. `detail`, when given, is filled with why a failure happened - the FCM code, the HTTP
+   * status, or TIMEOUT - so the background path can name the reason in a counter and a log line.
+   */
+  async _deliver(targetUid, { type, data = {}, ttlSeconds = 0, collapseKey = null } = {}, detail = null) {
     let deviceToken = null;
     try {
       deviceToken = await this.fetchDeviceToken(targetUid);
     } catch (err) {
       this.stats.failed += 1;
       this._log('push_token_lookup_error', { message: String(err?.message || err).slice(0, 200) });
+      if (detail) this._fillFailure(detail, err, 'TOKEN_LOOKUP_FAILED');
       return { sent: false, failed: true, reason: 'TOKEN_LOOKUP_FAILED' };
     }
     if (!deviceToken) return this._skip('NO_DEVICE_TOKEN');
@@ -358,8 +411,137 @@ export class PushService {
       }
       this.stats.failed += 1;
       this._log('push_send_failed', { type, status: err?.status ?? null, code: err?.code ?? null });
+      if (detail) this._fillFailure(detail, err, 'SEND_FAILED');
       return { sent: false, failed: true, reason: 'SEND_FAILED' };
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Background delivery (PUSH_ASYNC_SEND_ENABLED)
+  // ---------------------------------------------------------------------------
+
+  /** Wires the process metrics registry in. Without it the log line is the only trace. */
+  attachObservability({ metrics = null } = {}) {
+    if (metrics) this.metrics = metrics;
+    return this;
+  }
+
+  _metric(name, labels = {}) {
+    try {
+      this.metrics?.inc?.(name, labels, 1);
+    } catch {
+      // a metrics registry must never break a send
+    }
+  }
+
+  /**
+   * Names a failure the way the alert rules and a person reading the log both need it: the kind of
+   * notification and the reason, not just "it failed". A timeout and a 503 and an unregistered
+   * token are three different problems, and the counter label keeps them apart.
+   */
+  _fillFailure(detail, err, fallback) {
+    if (!detail) return;
+    const suffix = err?.name === 'AbortError'
+      ? 'TIMEOUT'
+      : String(err?.code || err?.cause?.code || (err?.status ? `HTTP_${err.status}` : '')).trim();
+    detail.reason = suffix ? `${fallback}_${suffix}` : fallback;
+    detail.status = err?.status ?? null;
+    detail.code = err?.code ?? null;
+  }
+
+  _enqueueDelivery(targetUid, payload) {
+    if (this._queue.length >= this.config.asyncQueueMax) return false;
+    this._queue.push({ type: String(payload.type || 'unknown'), run: () => this._deliverWithRetry(targetUid, payload) });
+    this._pump();
+    return true;
+  }
+
+  _pump() {
+    while (this._inflight < this.config.asyncConcurrency && this._queue.length > 0) {
+      const job = this._queue.shift();
+      this._inflight += 1;
+      Promise.resolve()
+        .then(job.run)
+        .catch((err) => {
+          // A throw here is a bug in the delivery path, not an answer from Firebase. Still visible.
+          this._metric('push_notification_failed_total', { type: job.type, reason: 'UNEXPECTED_ERROR' });
+          this._log('push_notification_failed', {
+            type: job.type,
+            reason: 'UNEXPECTED_ERROR',
+            message: String(err?.message || err).slice(0, 200)
+          });
+        })
+        .finally(() => {
+          this._inflight -= 1;
+          this._pump();
+          this._settleIdle();
+        });
+    }
+  }
+
+  /** Resolves when every queued send has finished. Used by tests and by a drain before exit. */
+  drain() {
+    if (this._inflight === 0 && this._queue.length === 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      this._idleWaiters.push(resolve);
+    });
+  }
+
+  _settleIdle() {
+    if (this._inflight > 0 || this._queue.length > 0) return;
+    const waiters = this._idleWaiters;
+    this._idleWaiters = [];
+    for (const resolve of waiters) resolve();
+  }
+
+  /**
+   * One send, and on a failure one retry. A notification that fails both times is counted and
+   * logged with its kind and its reason: a missed call alert that leaves no trace anywhere is the
+   * defect this path exists to remove, so the retry path may not be the quiet one.
+   */
+  async _deliverWithRetry(targetUid, payload) {
+    const detail = {};
+    let result = await this._deliver(targetUid, payload, detail);
+    if (!result?.failed) return this._observeDelivery(payload.type, result);
+
+    const firstReason = detail.reason || result.reason;
+    this._metric('push_notification_retried_total', { type: String(payload.type), reason: firstReason });
+    this._log('push_notification_retry', { type: String(payload.type), reason: firstReason, attempt: 2 });
+    if (this.config.retryDelayMs > 0) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, this.config.retryDelayMs);
+      });
+    }
+    delete detail.reason;
+    delete detail.status;
+    delete detail.code;
+    result = await this._deliver(targetUid, payload, detail);
+    if (result?.failed) {
+      const reason = detail.reason || result.reason;
+      this._metric('push_notification_failed_total', { type: String(payload.type), reason });
+      this._log('push_notification_failed', {
+        type: String(payload.type),
+        reason,
+        attempts: 2,
+        status: detail.status ?? null,
+        code: detail.code ?? null
+      });
+      return result;
+    }
+    return this._observeDelivery(payload.type, result);
+  }
+
+  /**
+   * A skip is a person who was not told: no device registered, or a token Firebase says is dead.
+   * Counted and logged, because for a call that is the difference between hearing about it and
+   * never knowing it happened.
+   */
+  _observeDelivery(type, result) {
+    if (result?.skipped && result?.reason && result.reason !== 'DUPLICATE') {
+      this._metric('push_notification_skipped_total', { type: String(type), reason: String(result.reason) });
+      this._log('push_notification_skipped', { type: String(type), reason: String(result.reason) });
+    }
+    return result;
   }
 
   /**

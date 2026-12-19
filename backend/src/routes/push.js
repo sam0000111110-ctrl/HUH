@@ -141,7 +141,9 @@ export function createPushRoutes({ adminBridge, chatNotifyDedupe, logger, push, 
         chatId
       });
       return sendJson(res, 200, {
-        notified: Boolean(result?.sent),
+        // `queued` is the background send (PUSH_ASYNC_SEND_ENABLED): accepted and not yet sent. With
+        // the flag off it is never set, so this answers exactly what it always did.
+        notified: Boolean(result?.sent || result?.queued),
         reason: result?.reason || null
       });
     }
