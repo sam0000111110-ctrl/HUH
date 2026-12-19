@@ -136,6 +136,15 @@ docs/COIN_TRANSFER.md|84d413b91ff6c8ae|backend/src/routes/transfers.js:62|9b2311
 docs/COIN_TRANSFER.md|988477813c6dc7bb|backend/src/ledgerStore.js:1610-1615|ccd60d291a11ef19|}
 docs/COIN_TRANSFER.md|e00db06af39980cf|backend/src/ledgerStore.js:999-1022|b179e6ad90ba8a44|uid: user.uid,
 docs/COIN_TRANSFER.md|f8bad79397e9a4d0|backend/sql/schema.sql:59-61|5fbdbc817f8286e6|updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+docs/DEPLOY_ROLLOUT.md|05184c0d29072466|backend/src/routes/streams.js:196|459f99f71c23662b|throw new CallEngineError('STREAM_NOT_FOUND', 'البث غير موجود', 404);
+docs/DEPLOY_ROLLOUT.md|0acfdb9efb5d0ca9|backend/src/realtimeEngine.js:131|71de4aad94468ff5|this.streams = new Map(); // streamId -> stream object
+docs/DEPLOY_ROLLOUT.md|1003d3cdf313ac42|backend/src/migrator.js:83|d378b83633d3f1ea|if (existing.checksum !== m.checksum) {
+docs/DEPLOY_ROLLOUT.md|97280f65c0026d2b|backend/src/gracefulShutdown.js:123|98f12c994302842e|const isReady = () => !draining;
+docs/DEPLOY_ROLLOUT.md|99937eb19fe401e4|backend/src/realtimeEngine.js:128|9de0ed4b4587f150|this.matchQueue = new Map(); // uid -> queue entry
+docs/DEPLOY_ROLLOUT.md|bac05830347fb254|backend/src/realtimeEngine.js:131|71de4aad94468ff5|this.streams = new Map(); // streamId -> stream object
+docs/DEPLOY_ROLLOUT.md|c437b0f93a6e5a4c|backend/src/gracefulShutdown.js:145|1598b36a6ffbd718|res.setHeader('Retry-After', '5');
+docs/DEPLOY_ROLLOUT.md|e339bbaa9063c51d|backend/src/hardening.js:162|80b7c10de27fdda5|problems.push('INSTANCE_COUNT > 1 is not supported: rate limits, the match queue and call state are
+docs/DEPLOY_ROLLOUT.md|fe9a09766987b0f0|backend/src/server.js:1108|eb646893b5f20173|if (method === 'GET' && pathname === '/ready') {
 docs/DEPLOY_RUNBOOK.md|0ce1fa452851b556|backend/src/hardening.js:158-163|8fb0fe03f9d63b3d|// Everything that must not be duplicated lives in process memory: rate limits, the
 docs/DEPLOY_RUNBOOK.md|0f0134ffdc0fd89e|backend/src/hardening.js:125|741e0a72dcbb406a|export function validateProductionEnv(env = process.env) {
 docs/DEPLOY_RUNBOOK.md|118f5598b9c3a0f7|backend/src/hardening.js:134|129fea031ac8a9d4|if (url && !/^wss:\/\//i.test(url)) problems.push('LIVEKIT_URL must use wss://');

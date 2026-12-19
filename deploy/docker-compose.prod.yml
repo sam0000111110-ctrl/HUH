@@ -37,6 +37,10 @@ services:
 
   migrate:
     build: ../backend
+    # The same image as the backend, and the same tag: the migrations that run are the ones this
+    # commit carries, not the ones the last deploy left behind. Compose builds the context once per
+    # service; the second build is a cache hit that retags the same layers.
+    image: huh-backend:${HUH_IMAGE_TAG:?HUH_IMAGE_TAG must be set: the commit this image was built from}
     container_name: huh-prod-migrate
     depends_on:
       db:
@@ -59,6 +63,11 @@ services:
 
   backend:
     build: ../backend
+    # Tagged with the commit, never `latest`: what is on this machine is what runs, the previous tag
+    # stays on disk for a rollback, and nothing has to be rebuilt to go back. scripts/deploy.sh sets
+    # this from git and records it in deploy/.deploy-state; deploy/compose.sh reads that file so a
+    # by-hand `compose.sh ps` names the same version the deploy does.
+    image: huh-backend:${HUH_IMAGE_TAG:?HUH_IMAGE_TAG must be set: the commit this image was built from}
     container_name: huh-prod-backend
     depends_on:
       db:

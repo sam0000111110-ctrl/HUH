@@ -221,7 +221,14 @@ test('scripts/deploy.sh waits on /ready, not /live', () => {
   const script = read('scripts/deploy.sh');
   const waits = [...script.matchAll(/curl -fsS --max-time 5 "https:\/\/\$DOMAIN\/([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(waits, ['ready']);
-  assert.doesNotMatch(script, /https:\/\/\$DOMAIN\/live/);
+  // /live may still be *asked*, as one line of the failure diagnostics: "the process answers, so the
+  // problem is behind it". What it must never be is a gate, so no failing (`-f`) request may go
+  // there - a 200 from /live says nothing about the ledger, which is the defect this test was
+  // written for.
+  const liveRequests = [...script.matchAll(/curl ([^"\n]*)"https:\/\/\$DOMAIN\/live"/g)].map((m) => m[1]);
+  for (const flags of liveRequests) {
+    assert.doesNotMatch(flags, /(^|\s)-[a-zA-Z]*f/, `deploy.sh gates on /live: curl ${flags.trim()} /live`);
+  }
 });
 
 // ---------------------------------------------------------------------------
