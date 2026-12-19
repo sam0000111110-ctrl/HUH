@@ -122,7 +122,13 @@ data class FeatureFlagsDto(
     val adminLiveHostPickerEnabled: Boolean = false, val genderFieldEnabled: Boolean = false,
     // Paid chat images are scored at upload when this is on, images only: a priced video is never
     // scored, and each score is a provider call the owner pays for, so it ships off with no request.
-    val chatMediaModerationEnabled: Boolean = false
+    val chatMediaModerationEnabled: Boolean = false,
+    // The match screen's poll cadence. Off is what the app has always done: one poll every two
+    // seconds for as long as the user waits. On, it keeps that interval for the first eight seconds
+    // of a wait and then backs off to five, which is roughly half the requests per waiting user
+    // (docs/FLAG_REGISTER.md). A server that predates this flag publishes no field and the default
+    // below is off, so an app on a newer build against an older backend behaves as it does today.
+    val matchPollBackoffEnabled: Boolean = false
 )
 
 /**
