@@ -178,3 +178,19 @@ test('a client that invents an id per account is still served, which is what att
     await srv.close();
   }
 });
+
+test('a double-tapped mission claim with a device id pays once and refuses the rest', async () => {
+  // The same scenario the Postgres money suite runs, on the store this machine can execute: the
+  // ceiling now needs the id, so the double tap has to send one, and the id must not change what the
+  // double tap does - one payment, and MISSION_ALREADY_CLAIMED for the rest.
+  const ledger = new MemoryLedgerStore({ nowProvider: () => 1_750_000_000_000 });
+  ledger._ensureUserSync({ uid: 'mission_racer' });
+  await ledger.recordServerActivity({ uid: 'mission_racer', activityType: 'STREAM_WATCHED', count: 5 });
+  const results = await Promise.allSettled(Array.from({ length: 6 }, () => ledger.claimMissionReward({
+    uid: 'mission_racer', missionId: 'mission_stream', deviceId: sha('race-phone')
+  })));
+  const fulfilled = results.filter((r) => r.status === 'fulfilled');
+  const rejected = results.filter((r) => r.status === 'rejected');
+  assert.equal(fulfilled.length, 1, 'exactly one claim pays');
+  assert.ok(rejected.every((r) => r.reason?.code === 'MISSION_ALREADY_CLAIMED'), `unexpected: ${rejected.map((r) => r.reason?.code).join(',')}`);
+});
