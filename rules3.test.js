@@ -66,9 +66,11 @@ test("the fields the old rule did name are still refused", async () => {
   await assertFails(updateDoc(doc(db(BOB), ...MSG), { hasPaidMedia: false }));
 });
 
-test("the translation is the author's to write, and nobody else's", async () => {
+test("a translation is written by its own side: the author's field, or the reader's own key", async () => {
   await assertFails(updateDoc(doc(db(BOB), ...MSG), { translatedText: "bonjour" }));
   await assertSucceeds(updateDoc(doc(db(ALICE), ...MSG), { translatedText: "bonjour" }));
+  await assertSucceeds(updateDoc(doc(db(BOB), ...MSG), { ["translatedTextFor." + BOB]: "bonjour" }));
+  await assertFails(updateDoc(doc(db(BOB), ...MSG), { ["translatedTextFor." + ALICE]: "bonjour" }));
 });
 
 test("the server-only documents refuse client writes", async () => {
