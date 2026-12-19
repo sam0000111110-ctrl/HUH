@@ -20,6 +20,35 @@ Status: **drafts for the owner's review. Nothing here is published or hosted, an
 3. One copy of each document: `docs/privacy-policy.md`, `docs/data-safety.md` and `docs/PLAY_DATA_SAFETY.md` are gone, `web/privacy.html` and `web/delete-account.html` are pointer pages, and the docs that linked to the old paths were updated.
 4. The content rating answers sexual content as Yes, names the report and block paths that exist, and states the unmoderated private chat image gap in the open questions.
 
+## Revision 3, 19 December 2026: usage analytics
+
+Product analytics landed in the app on 19 Dec 2026 behind `PRODUCT_ANALYTICS_ENABLED`, off by
+default (`docs/PRODUCT_ANALYTICS.md`). The policy was then rewritten end to end as a complete
+document rather than patched, on Sam's instruction that Instinct write the wording rather than him
+("I want something written by a whole team, not just something simple and done"):
+
+- `privacy-policy.md` is now sixteen sections with a data-inventory table as its spine (section 3):
+one row per kind of data the app holds, what exactly is stored, which system holds it, why, who can
+see it, how long, and whether it is required. Then collection, purpose and legal basis, who can see
+it inside the product, the processors, storage and the security measures that are actually
+implemented, retention with the source of each number, usage analytics, rights and how to exercise
+each one in the app, deletion, children, cookies and permissions, changes, contact.
+- The false sentences are gone: "no advertising or analytics software other than crash reporting",
+"we do not work out where you are from your IP address", and the claim that administrators only see
+what the policy listed. The administrator read access to private chats and to the private part of a
+profile is stated, because the security rules grant it.
+- `data-safety-answer-sheet.md` declares Approximate location and App interactions, adds Analytics to
+the Device or other IDs purposes, narrows the do-not-declare list to precise location, and says at
+the top that every category the form asks about is answered somewhere in it.
+- `evidence-notes.md` gains the rows behind the new statements, and the rows the rewrite made stale
+are corrected.
+- The placeholders for the legal entity, contact email, jurisdiction and domain are untouched.
+- The policy is English only. The app's own privacy strings are short in-app summaries in the app's
+languages, not this document; no Arabic policy exists and none was created.
+- The wording is a good-faith technical disclosure written by Instinct, not legal advice.
+`docs/PRODUCT_ANALYTICS.md` sections 9 and 10 record that and carry the Arabic instructions for the
+Data safety form.
+
 ## What changed in this pass, and why
 
 Read from `main` at `a78350e`. The code won wherever it disagreed with the earlier drafts.
