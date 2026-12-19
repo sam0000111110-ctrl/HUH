@@ -877,6 +877,38 @@ CREATE TABLE IF NOT EXISTS leaderboard_snapshot_meta (
     duration_ms INT NOT NULL DEFAULT 0 CHECK (duration_ms >= 0)
 );
 
+-- The durable background-job queue (migration 061). Five recurring passes run as rows here instead
+-- of as setInterval calls in the API process: a claim is one UPDATE over SELECT ... FOR UPDATE SKIP
+-- LOCKED, a crashed worker's lease expires and the row is claimable again, a failure backs off and
+-- finally dead-letters, and a live dedupe key keeps a recurring pass from queueing behind itself.
+-- docs/BACKGROUND_JOBS.md carries the contract and what a second run of each job does.
+CREATE TABLE IF NOT EXISTS background_jobs (
+    id BIGSERIAL PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (length(kind) > 0),
+    payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'succeeded', 'dead')),
+    run_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    attempts INT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    max_attempts INT NOT NULL DEFAULT 5 CHECK (max_attempts >= 1),
+    locked_until TIMESTAMPTZ,
+    locked_by TEXT,
+    last_error TEXT,
+    dedupe_key TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    finished_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_background_jobs_due ON background_jobs (run_at, id) WHERE status = 'pending';
+
+CREATE INDEX IF NOT EXISTS idx_background_jobs_expired ON background_jobs (locked_until) WHERE status = 'running';
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_background_jobs_live_dedupe ON background_jobs (dedupe_key) WHERE dedupe_key IS NOT NULL AND status IN ('pending', 'running');
+
+CREATE INDEX IF NOT EXISTS idx_background_jobs_dead ON background_jobs (kind, finished_at DESC) WHERE status = 'dead';
+
+CREATE INDEX IF NOT EXISTS idx_background_jobs_finished ON background_jobs (finished_at) WHERE status IN ('succeeded', 'dead');
+
 -- The treasury total, materialised from the ledger (migration 059).
 CREATE TABLE IF NOT EXISTS platform_revenue_totals (
     id TEXT PRIMARY KEY DEFAULT 'treasury' CHECK (id = 'treasury'),

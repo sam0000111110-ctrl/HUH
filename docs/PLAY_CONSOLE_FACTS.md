@@ -68,7 +68,7 @@ Coins are consumable products bought through Play Billing. The server verifies e
 
 ## Feature switches at submission time
 
-All of these default to off and are set in the deployment environment (`backend/src/server.js:177-190`): `PAYOUTS_ENABLED`, `AGENCIES_ENABLED`, `PAID_MEDIA_ENABLED`, `PAID_VIDEO_ENABLED`, `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED`, `MISSION_REWARDS_ENABLED`, `SUBSCRIPTIONS_ENABLED`, `OFFLINE_WRITE_QUEUE_ENABLED`, `ADMIN_LIVE_HOST_PICKER_ENABLED`. The Data safety answers assume they stay off; `legal/data-safety-answer-sheet.md` section 4 says what changes if one is turned on.
+All of these default to off and are set in the deployment environment (`backend/src/server.js:174-187`): `PAYOUTS_ENABLED`, `AGENCIES_ENABLED`, `PAID_MEDIA_ENABLED`, `PAID_VIDEO_ENABLED`, `PAID_MEDIA_TAKEDOWN_REFUND_ENABLED`, `MISSION_REWARDS_ENABLED`, `SUBSCRIPTIONS_ENABLED`, `OFFLINE_WRITE_QUEUE_ENABLED`, `ADMIN_LIVE_HOST_PICKER_ENABLED`. The Data safety answers assume they stay off; `legal/data-safety-answer-sheet.md` section 4 says what changes if one is turned on.
 
 ## Audience, ads and content
 

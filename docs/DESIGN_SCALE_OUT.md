@@ -11,7 +11,7 @@ Original status: design, not implemented. Target load, from Sam: 1,000 concurren
 
 Today the backend can only run as one instance, and it says so itself at boot: with `REDIS_URL` set
 it warns that this build has no Redis client and that rate limits, the match queue and call state
-stay per process (`backend/src/server.js:2016`). This document says exactly what has to leave the process, what
+stay per process (`backend/src/server.js:2030`). This document says exactly what has to leave the process, what
 happens when the shared store is unavailable, and how billing gets off the event loop. It does not
 provision anything: Sam wires the Redis instance.
 
@@ -23,7 +23,7 @@ provision anything: Sam wires the Redis instance.
 | Call billing clock, per call minute | `callEngine.js` tick state, driven by the sweeper | Two instances must not both bill the same minute | Per minute |
 | Match queue, active matches, user's active match | `realtimeEngine.js:128-130` | A waiting user and the matching instance differ | Seconds to minutes |
 | Live streams (`streamId -> stream`) | `realtimeEngine.js:131` | Viewer on instance B must see a stream started on A | Minutes |
-| Rate limits (global IP, authed IP, per user, money, strict money) | `hardening.js:47-78`, `backend/src/server.js:863-886` | Each instance would give every caller a fresh budget | 60 s windows |
+| Rate limits (global IP, authed IP, per user, money, strict money) | `hardening.js:47-78`, `backend/src/server.js:865-888` | Each instance would give every caller a fresh budget | 60 s windows |
 | Account gate cache | `accountGate.js` (added in #290) | A ban on instance A must apply on B within the TTL | 10 s |
 | Push dedupe and chat windows | `pushService.js:106-107` | Two instances each send the same notification | 5 min |
 | Call persistence | `callStore.js` (`MemoryCallStore`, `PostgresCallStore`) | Already shared when Postgres is configured | Durable |
@@ -105,9 +105,9 @@ say what a degraded instance looks like.
 
 ## 5. Billing out of the event loop
 
-Today a 15 s `setInterval` (`backend/src/server.js:2079`) calls `billActiveCallMinutes`, which asks
+Today a 15 s timer (`backend/src/backgroundWork.js:109`, `runSweeperTick`) calls `billActiveCallMinutes`, which asks
 `callEngine.tickBilling()` for every due minute across every active call and charges them in one
-serial loop on the main thread (`backend/src/server.js:1641`). At 1,000 calls that is ~250 charges in one burst
+serial loop on the main thread (`backend/src/server.js:1643`). At 1,000 calls that is ~250 charges in one burst
 every 15 s, competing with request handling.
 
 Design: **one timer per call, not a sweep over all calls.**
@@ -115,7 +115,7 @@ Design: **one timer per call, not a sweep over all calls.**
 - When a call becomes billable, the owning instance schedules `setTimeout` for the next minute
   boundary, capped so a long call re-arms after each minute.
 - Each charge keeps the idempotency key it already has (`call_<callId>_m<minuteIndex>`,
-  `backend/src/server.js:1640`), so a retry, a double timer or a second instance cannot bill the same minute
+  `backend/src/server.js:1642`), so a retry, a double timer or a second instance cannot bill the same minute
   twice. The ledger's advisory lock on the idempotency key (added in #284) makes the loser of a race
   return the original result instead of a 500.
 - Before charging, the instance claims `huh:bill:<callId>:<minute>` with `SET NX PX`. The claim is

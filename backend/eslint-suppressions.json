@@ -92,7 +92,7 @@
       "count": 2
     },
     "no-useless-assignment": {
-      "count": 2
+      "count": 1
     }
   },
   "test/adminPermissionsGrants.test.js": {
