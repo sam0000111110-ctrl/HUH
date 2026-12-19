@@ -3,6 +3,8 @@ package com.example.data.repository
 import android.content.Context
 import android.util.Log
 import com.example.R
+import com.example.analytics.AnalyticsEvent
+import com.example.analytics.ProductAnalytics
 import com.example.billing.PlayBillingManager
 import com.example.data.AyerError
 import com.example.data.SecurityErrorState
@@ -383,7 +385,7 @@ internal suspend fun AyerRepository.syncSignedInAccountImpl(account: SignedInAcc
             )
             if (res.isSuccessful && res.body() != null) {
                 val body = res.body()!!
-                _featureFlags.value = body.featureFlags
+                publishFeatureFlags(body.featureFlags)
                 _subscriptionStatus.value = body.subscription
                 _profileShareUrl.value = body.profileShareUrl?.trim()?.takeIf { it.isNotBlank() }
                 _agentRewards.value = body.agentRewards
@@ -392,6 +394,10 @@ internal suspend fun AyerRepository.syncSignedInAccountImpl(account: SignedInAcc
                 // finds out on the call every account makes rather than by opening a screen they
                 // have no reason to know about yet.
                 surfaceSignInInvites(body.pendingAgencyInvites)
+                // The ledger created this account on this call, so this is a sign-up and not a
+                // return: the server decides it and the app only reports it
+                // (docs/PRODUCT_ANALYTICS.md, `signup_completed`).
+                if (body.accountCreated) ProductAnalytics.track(AnalyticsEvent.SignUpCompleted)
             } else {
                 // The error body can be read once, so the code and the sentence come from one read.
                 val (code, sentence) = BackendPlatformApi.extractErrorInfo(res) { context.getString(R.string.err_account_sync_failed) }

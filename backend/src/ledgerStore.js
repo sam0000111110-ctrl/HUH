@@ -227,7 +227,9 @@ export class MemoryLedgerStore {
       throw new CallEngineError('INVALID_UID', 'معرف المستخدم مطلوب', 400);
     }
     let user = this.users.get(safeUid);
+    let created = false;
     if (!user) {
+      created = true;
       const isTreasury = safeUid === PLATFORM_TREASURY_UID;
       user = {
         uid: safeUid,
@@ -336,7 +338,10 @@ export class MemoryLedgerStore {
         updatedAtMs: this.now()
       });
     }
-    return { user: this.users.get(safeUid), wallet: this.wallets.get(safeUid) };
+    // `created` is the only way a caller can tell a first sign-in from a return: the row it just
+    // wrote looks the same either way. It is reported, never acted on (docs/PRODUCT_ANALYTICS.md,
+    // `signup_completed`).
+    return { user: this.users.get(safeUid), wallet: this.wallets.get(safeUid), created };
   }
 
   _appendLedgerSync({ uid, entryType, bucket = 'POINTS', delta, balanceAfter, idempotencyKey, referenceId = null, description, metadata = {} }) {
@@ -1207,8 +1212,8 @@ export class MemoryLedgerStore {
 
   async ensureUser(input) {
     return this._withLock(() => {
-      const { user, wallet } = this._ensureUserSync(input);
-      return { user: this._publicUser(user), wallet: { ...wallet } };
+      const { user, wallet, created } = this._ensureUserSync(input);
+      return { user: this._publicUser(user), wallet: { ...wallet }, created };
     });
   }
 

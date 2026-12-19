@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.example.BuildConfig
 import com.example.R
+import com.example.analytics.ProductAnalytics
 import com.example.data.AyerError
 import com.example.data.AgentTransferUnanswered
 import com.example.data.agentTransferFailure
@@ -406,6 +407,19 @@ open class AyerRepository(
     val featureFlags = _featureFlags.asStateFlow()
 
     /**
+     * Publishes a flag set that came from the server.
+     *
+     * Every route that answers with flags goes through here rather than assigning the flow, so the
+     * one flag that is not about what a screen shows - product analytics - cannot be skipped by the
+     * next route somebody adds. The analytics switch remembers the answer itself; see
+     * `docs/PRODUCT_ANALYTICS.md`.
+     */
+    internal fun publishFeatureFlags(flags: FeatureFlagsDto) {
+        _featureFlags.value = flags
+        ProductAnalytics.applyRemoteFlag(flags.productAnalyticsEnabled)
+    }
+
+    /**
      * Turns the agency feature on for a test, and only for a test.
      *
      * It exists because a gate that cannot be turned on in a test is a gate nobody has seen pass:
@@ -460,7 +474,7 @@ open class AyerRepository(
         val api = platformApi ?: return _featureFlags.value
         val res = runCatching { api.getFeatureFlags() }.getOrNull()
         if (res != null && res.isSuccessful && res.body() != null) {
-            _featureFlags.value = res.body()!!
+            publishFeatureFlags(res.body()!!)
         }
         return _featureFlags.value
     }
@@ -719,7 +733,7 @@ open class AyerRepository(
             val res = api.getWalletSummary(bearer, WALLET_LEDGER_LIMIT)
             if (res.isSuccessful && res.body() != null) {
                 val body = res.body()!!
-                _featureFlags.value = body.featureFlags
+                publishFeatureFlags(body.featureFlags)
                 _subscriptionStatus.value = body.subscription
                 applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
                 _earningsAvailability.value = body.earningsAvailability

@@ -1804,4 +1804,6 @@
     <string name="agent_transfer_err_amount">Эта сумма неверная.</string>
     <string name="agent_transfer_err_retry">Повтор шёл с другой суммой. Откройте экран заново.</string>
     <string name="agent_transfer_err_generic">Перевод не прошёл. Попробуйте ещё раз.</string>
+    <string name="up_analytics_sharing">Делиться данными об использовании, чтобы улучшить приложение</string>
+    <string name="up_analytics_sharing_desc">Помогает нам видеть, какие функции работают, а какие нет. Ваши сообщения, имя и номер телефона никогда не отправляются, а если выключить этот переключатель, отправка сразу прекратится</string>
 </resources>

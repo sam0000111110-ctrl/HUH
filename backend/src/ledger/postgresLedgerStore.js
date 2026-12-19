@@ -112,7 +112,13 @@ export class PostgresLedgerStore {
     // name kept the one from the first sync. $8 is the name this call actually supplied, and a blank
     // one never overwrites a real name - the insert still falls back to the default for a new row.
     const providedName = isTreasury ? 'خزينة المنصة' : String(displayName || '').trim();
-    await client.query(
+    // `xmax = 0` is true only for a row this statement inserted: an upsert that hit an existing row
+    // reports the id of the transaction that last wrote it, which is never 0. That is the honest
+    // answer to "did this call create the account", and the memory ledger reports the same fact from
+    // its own map, so the two implementations agree because both are right
+    // (docs/PRODUCT_ANALYTICS.md, `signup_completed`). It is null on the read-only path below, where
+    // the DO UPDATE can match nothing, and null is read as "not created".
+    const upsert = await client.query(
       `INSERT INTO users (uid, display_name, email, email_verified, phone_number, phone_verified, referral_code, is_admin, admin_role)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (uid) DO UPDATE SET
@@ -141,7 +147,8 @@ export class PostgresLedgerStore {
           OR users.email IS DISTINCT FROM EXCLUDED.email
           OR users.email_verified IS DISTINCT FROM EXCLUDED.email_verified
           OR users.phone_number IS DISTINCT FROM EXCLUDED.phone_number
-          OR users.phone_verified IS DISTINCT FROM EXCLUDED.phone_verified` : ''}`,
+          OR users.phone_verified IS DISTINCT FROM EXCLUDED.phone_verified` : ''}
+       RETURNING (xmax = 0) AS inserted`,
       [
         safeUid,
         providedName || 'مستخدم HUH',
@@ -161,7 +168,8 @@ export class PostgresLedgerStore {
     );
     const userRes = await client.query(`SELECT * FROM users WHERE uid = $1 FOR UPDATE`, [safeUid]);
     const walletRes = await client.query(`SELECT * FROM wallet_accounts WHERE uid = $1 FOR UPDATE`, [safeUid]);
-    return { user: this._mapUser(userRes.rows[0]), wallet: this._mapWallet(walletRes.rows[0]) };
+    const created = upsert.rows[0]?.inserted === true;
+    return { user: this._mapUser(userRes.rows[0]), wallet: this._mapWallet(walletRes.rows[0]), created };
   }
 
   /**

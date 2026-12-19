@@ -56,15 +56,15 @@ Prices are the vendors' published rates on 19 December 2026; Appendix A lists th
 | # | Practice | HUH today | Evidence | Value (basis) | Effort | Risk | Verdict |
 |---|---|---|---|---|---|---|---|
 | 1 | Cache in front of the database | Partial: 10 s account-gate cache, leaderboard served from a snapshot table, call prewarm, app-copy cache. No Redis, and nothing imports the parked `stateStore.js`. | `server.js:661-664`, `server.js:1236`, `leaderboardSnapshot.js:1-40`, `stateStore.js` (no importers) | Low at 1,000: the gift catalog is cached in the app for the session (`AyerViewModel.kt:643-644`) and the leaderboard is already off the hot path. A cache would save a few hundred cheap queries a day. (calculated) | 4-8 | Low | Not worth it before launch |
-| 2 | HTTP caching for public config | `Cache-Control: private, max-age=0, must-revalidate` on flags, catalog and pricing; gzip on JSON. | `routes/catalog.js:24-40`, `server.js:141` | A revalidation per app start, ~1 KB. Nothing. (calculated) | 1 | Low | Not worth it |
-| 3 | Background job queue (durable, retried) | Absent. Eight `setInterval` loops in `server.js` plus the leaderboard recompute run inside the API process; the only durable queue is the Firestore content-purge queue. | `server.js:2065,2030,2065,2107,2128,2161,2200,2225`, `contentPurge.js:1-20` | A heavy pass (ledger reconcile over 600k entries, retention purge) competes with request handling on the same 2 vCPU. No way to run work off-box. (measured seed size: `LOAD_TEST_2026-12-18.md`) | 16-24 | Medium | After launch |
+| 2 | HTTP caching for public config | `Cache-Control: private, max-age=0, must-revalidate` on flags, catalog and pricing; gzip on JSON. | `routes/catalog.js:24-40`, `server.js:142` | A revalidation per app start, ~1 KB. Nothing. (calculated) | 1 | Low | Not worth it |
+| 3 | Background job queue (durable, retried) | Absent. Eight `setInterval` loops in `server.js` plus the leaderboard recompute run inside the API process; the only durable queue is the Firestore content-purge queue. | `server.js:2079,2030,2065,2107,2128,2161,2200,2225`, `contentPurge.js:1-20` | A heavy pass (ledger reconcile over 600k entries, retention purge) competes with request handling on the same 2 vCPU. No way to run work off-box. (measured seed size: `LOAD_TEST_2026-12-18.md`) | 16-24 | Medium | After launch |
 | 4 | Push notifications off the request path | Absent. The call and chat routes `await` the FCM send with a 5 s timeout and swallow every failure. | `routes/calls.js:103,111,196,357`, `pushService.js:174-177`, `routes/push.js:135` | A slow FCM adds up to 5 s to "call someone"; a failed push is lost with no retry. At 1,000 users that is minutes of added latency a day and silent missed calls. (calculated) | 4-6 | Low | Before launch |
 | 5 | Server-side image re-encode / thumbnails | Absent. The client downscales to 720 px JPEG (`MediaImageHelper.kt:31`), builds the four paid tiers itself (`MediaRenditionHelper.kt:22-24`), and the server only strips metadata and rebuilds the EXIF orientation tag (`imageNormalise.js:9-24`). | same | **~$1/month** for 1,000 paid photos plus 20k chat images, storage and egress (calculated, Appendix A). The value is UX (avatar lists load 720 px images) and moderation input size, not cost. | 8-16 | Medium | After launch |
 | 6 | Media lifecycle rules | No bucket lifecycle policy. Objects are deleted on message deletion, account deletion and takedown, and never otherwise. Per-user media quota exists. | `paidMediaRetention.js`, `contentRetention.js:329-344`, `mediaQuota.js:17` | Chat media grows forever: at 20k images/month × 120 KB it is 29 GB/year ≈ $0.75/month. (calculated) | 2-4 | Low | After launch |
 | 7 | Indexes for the hot queries | 58 indexes across 60 migrations, including partial and unique ones for payouts, moderation and idempotency. The one pathological query (creator leaderboard, 950 ms CPU) was measured and moved to a snapshot. | `migrations/007_hot_path_indexes.sql`, `056`, `leaderboardSnapshot.js:1-10` | Nothing to add before launch. The remaining per-request aggregate (`getStreamGiftTotals`) is only called on a stream summary screen. (read from callers) | 0 | - | Done |
 | 8 | Pagination | Keyset on the gift feed and admin lists (`(created_at, id)` cursor); offset only in two admin queries. | `postgresLedgerStore.js:606-640`, `:1286,:1308` | Offset in an admin list of 20k rows is fine. (calculated) | 0 | - | Done |
 | 9 | Connection pool, timeouts, transaction hygiene | Pool size from `PG_POOL_MAX`, connect/statement/lock/idle-in-transaction timeouts, reads outside transactions, no nested transactions. | `pgResilience.js:53`, `POSTGRES_POOL.md` | A measured deadlock at 50 concurrent was fixed by removing nested checkouts, not by a bigger pool. (measured) | 0 | - | Done |
-| 10 | N+1 queries | None found in the wallet, gift, catalog, match or stream paths. The catalog read opens a transaction it does not need (`_withTx` at `postgresLedgerStore.js:540`). | `postgresLedgerStore.js:539-556` | One wasted BEGIN/COMMIT per catalog read, and the client caches the result anyway. (calculated) | 1 | Low | Optional |
+| 10 | N+1 queries | None found in the wallet, gift, catalog, match or stream paths. The catalog read opens a transaction it does not need (`_withTx` at `postgresLedgerStore.js:47`). | `postgresLedgerStore.js:539-556` | One wasted BEGIN/COMMIT per catalog read, and the client caches the result anyway. (calculated) | 1 | Low | Optional |
 | 11 | Matching algorithm | First-come-first-served with paid boosts ahead of the queue, hard gender/country filters, block list, 90 s heartbeat expiry. No recent-partner memory, no language preference, no wait-time aging. Queue is a process Map. | `realtimeEngine.js:404-427` (`_areCompatible`), `:401-632` (`joinMatchQueue`), `:300-312` (`_pruneStaleQueue`) | The same two users can be paired twice in a row; a restart drops everyone waiting (holds are released by the sweeper). Rematch avoidance is the one change users feel. (read from code) | 4-8 | Low | Rematch avoidance before launch |
 | 12 | Stream discovery ranking | Sorted by viewer count, then start time. No personalization, no freshness decay, no follow signal. | `realtimeEngine.js:889-901` | At launch there may be 5-30 live streams; sorting by viewers is the right answer at that size. (estimated) | 0 | - | Not worth it |
 | 13 | Leaderboard | Weighted score over activity + spend, recomputed every 30 s into a table, served by index scan, with a max-age fallback to the live query. | `leaderboardSnapshot.js:1-40`, `:384`, `migrations/056` | Turned a 4 s p95 into an index scan; the aggregate no longer runs on requests. (measured, `leaderboardSnapshot.js:3-9`) | 0 | - | Done |
@@ -98,7 +98,7 @@ would hold it (`backend/src/stateStore.js`) is parked and imported by nothing.
 What is already cached, and why it is enough at this size:
 
 - **Account gate** (`server.js:661-664`): 10 s TTL on profile status, role and a wallet snapshot. Every
-  money POST and every admin request bypasses it (`server.js:1236`, `freshGate`), so a stale row can
+  money POST and every admin request bypasses it (`server.js:1249`, `freshGate`), so a stale row can
   refuse work but never authorise a spend. `docs/CACHE_AND_MONEY.md` proves this cache by cache.
 - **Leaderboard** (`leaderboardSnapshot.js`): the expensive aggregate moved off the request path into a
   table refreshed every 30 s, with a max-age guard that falls back to the live query rather than serving
@@ -126,7 +126,7 @@ put on a queue runs in one of three ways here:
 
 | Work | Where it runs today | If the process restarts mid-way |
 |---|---|---|
-| Call billing sweep | `setInterval` in the API process (`server.js:2065`) | Rehydrates open calls from Postgres and bills the missing minutes (`RESTART_STATE.md`) |
+| Call billing sweep | `setInterval` in the API process (`server.js:2079`) | Rehydrates open calls from Postgres and bills the missing minutes (`RESTART_STATE.md`) |
 | Push notifications | **Inside the request**, awaited, 5 s timeout, failures swallowed (`routes/calls.js:103`) | Lost. No retry, no record |
 | Paid-image moderation | **Inside the upload request**, 60 s outbound budget (`chatMediaClearance.js:1-20`) | The seller sees an error; the object may be orphaned |
 | Play purchase verification | Inside the request (correct: the buyer must see the result) | Idempotent by purchase token |
@@ -206,7 +206,7 @@ Read from the SQL and the index list, not from `EXPLAIN` (no server available in
   lock and idle-in-transaction timeouts are set on every connection. A pool deadlock found at 50
   concurrent was fixed by removing nested checkouts, not by growing the pool (`POSTGRES_POOL.md`).
 - **What I would still change:** `getGiftCatalog` opens a transaction for a read
-  (`postgresLedgerStore.js:539-540`).
+  (`postgresLedgerStore.js:547-547`).
   `getStreamGiftTotals` runs three aggregates per call (`postgresLedgerStore.js:655-700`) but is
   only called from a summary screen; nothing else in the paths I read is a scan.
 

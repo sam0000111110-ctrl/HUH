@@ -1804,4 +1804,6 @@
     <string name="agent_transfer_err_amount">Esse valor não é válido.</string>
     <string name="agent_transfer_err_retry">A nova tentativa tinha outro valor. Abra a tela de novo.</string>
     <string name="agent_transfer_err_generic">A transferência não foi feita. Tente de novo.</string>
+    <string name="up_analytics_sharing">Partilhar dados de utilização para melhorar a app</string>
+    <string name="up_analytics_sharing_desc">Ajuda-nos a ver que funcionalidades funcionam e quais não. As suas mensagens, o seu nome e o seu número de telefone nunca são enviados, e desativar isto para imediatamente</string>
 </resources>

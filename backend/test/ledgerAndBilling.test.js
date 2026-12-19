@@ -518,7 +518,11 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
       matchPollBackoffEnabled: false,
       // Matching quality: recent-partner memory and wait-time aging. Off, so the queue pairs
       // exactly as it does today.
-      matchQualityEnabled: false
+      matchQualityEnabled: false,
+      // Product analytics. Off, so the app collects nothing and the backend writes no product
+      // event: the privacy policy and the Data safety form as they stand are true
+      // (docs/PRODUCT_ANALYTICS.md).
+      productAnalyticsEnabled: false
     });
 
     const syncRes = await api(srv.baseUrl, 'POST', '/api/auth/sync', 'u:flag_user_1', {

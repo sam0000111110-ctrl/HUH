@@ -328,6 +328,11 @@ dependencies {
   implementation(libs.lottie.compose)
   implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
+  // Google Analytics for Firebase: the client side of product analytics
+  // (docs/PRODUCT_ANALYTICS.md). Collection is off until the owner turns it on: the manifest sets
+  // firebase_analytics_collection_enabled to false and ProductAnalytics only enables it when the
+  // server's flag says so, so this dependency ships dark.
+  implementation(libs.firebase.analytics)
   // Firestore for real-time random chat messaging:
   implementation(libs.firebase.firestore)
   // Firebase Storage holds private-chat images and voice notes (a URL in the document,

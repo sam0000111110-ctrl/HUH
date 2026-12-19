@@ -128,7 +128,12 @@ data class FeatureFlagsDto(
     // of a wait and then backs off to five, which is roughly half the requests per waiting user
     // (docs/FLAG_REGISTER.md). A server that predates this flag publishes no field and the default
     // below is off, so an app on a newer build against an older backend behaves as it does today.
-    val matchPollBackoffEnabled: Boolean = false
+    val matchPollBackoffEnabled: Boolean = false,
+    // Product analytics (docs/PRODUCT_ANALYTICS.md). Off is the shipped state and off means the app
+    // sends no analytics event at all: the manifest disables collection, and this field is the only
+    // thing that turns it back on. A server that predates the flag publishes no field and the
+    // default is off, so an older backend leaves the app collecting nothing.
+    val productAnalyticsEnabled: Boolean = false
 )
 
 /**
@@ -200,7 +205,16 @@ data class WalletSummaryResponseDto(
      * What this account may pass on, and what it holds. Null on a server build that predates the
      * program; the transfer screen is unreachable without it.
      */
-    val agentRewards: AgentRewardsDto? = null
+    val agentRewards: AgentRewardsDto? = null,
+    /**
+     * True only on the sign-in answer (`POST /api/auth/sync`), and only when that call created the
+     * account. It is how the app knows a sign-up completed instead of guessing from a profile that
+     * looks new: the ledger decides, the client reports (docs/PRODUCT_ANALYTICS.md, `signup_completed`).
+     *
+     * False on every other answer, and false on a server build that predates the field, so an older
+     * backend reports no sign-ups rather than reporting every sign-in as one.
+     */
+    val accountCreated: Boolean = false
 )
 
 /**

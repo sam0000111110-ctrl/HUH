@@ -1,3 +1,4 @@
+import { createProductAnalytics } from './productAnalytics.js';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { AuthoritativeCallEngine, CallEngineError } from './callEngine.js';
@@ -198,7 +199,12 @@ export function resolveFeatureFlags(env = process.env) {
     subscriptionsEnabled: parseBoolFlag(env.SUBSCRIPTIONS_ENABLED, false),
     // The admin live-host picker only, not the flag beside it: it lists the hosts who are live
     // now, with their viewer counts, so an admin can choose one and open that broadcast.
-    adminLiveHostPickerEnabled: parseBoolFlag(env.ADMIN_LIVE_HOST_PICKER_ENABLED, false), genderFieldEnabled: parseBoolFlag(env.GENDER_FIELD_ENABLED, false), matchPollBackoffEnabled: parseBoolFlag(env.MATCH_POLL_BACKOFF_ENABLED, false), matchQualityEnabled: parseBoolFlag(env.MATCH_QUALITY_ENABLED, false)
+    adminLiveHostPickerEnabled: parseBoolFlag(env.ADMIN_LIVE_HOST_PICKER_ENABLED, false), genderFieldEnabled: parseBoolFlag(env.GENDER_FIELD_ENABLED, false), matchPollBackoffEnabled: parseBoolFlag(env.MATCH_POLL_BACKOFF_ENABLED, false), matchQualityEnabled: parseBoolFlag(env.MATCH_QUALITY_ENABLED, false),
+    // Product analytics (docs/PRODUCT_ANALYTICS.md). Off is the shipped state: with it off the app
+    // collects nothing and the backend writes no product event, so the privacy policy and the Data
+    // safety form as they stand today stay true. Turning it on is a disclosure change, not a
+    // deploy setting, and the doc lists the two documents that have to change with it.
+    productAnalyticsEnabled: parseBoolFlag(env.PRODUCT_ANALYTICS_ENABLED, false)
   };
 }
 
@@ -977,11 +983,18 @@ export function createCallServer({
         'sampled frame is recorded as unverified_key_unset and no live room counts as moderated'
     );
   }
+  // One recorder for the whole process. Off writes nothing at all (backend/src/productAnalytics.js),
+  // which is why the routes can call it unconditionally.
+  const productAnalytics = createProductAnalytics({
+    logger,
+    enabled: featureFlags.productAnalyticsEnabled
+  });
   const pubsubOidc = createPubsubOidcVerifier({ env, fetchImpl });
   const moneyAppCheckMode = resolveAppCheckMode({ APP_CHECK_MODE: env.APP_CHECK_MONEY_MODE });
   // The admin surface, built once per server like the wallet and copy routers above. It is built here
   // and not beside them because it takes `logger` and `metrics`, which are created further down.
   const handleAdminRoutes = createAdminRoutes({
+    productAnalytics,
     sendJson,
     readJsonBody,
     assertFeatureEnabled,
@@ -1886,7 +1899,8 @@ export function createCallServer({
   const webhooksRoutes = createWebhooksRoutes({ apiSecret, callEngine, callReliabilityConfig, callTelemetry, env, livekitCost, metrics, fetchImpl, getCallStoreAndHydrate, getLedger, parseBoolFlag, persistCallMutation, playBillingSubscriptionVerifier, pubsubOidc, readJsonBody, readRawBody, realtimeEngine, secretsMatch, sendJson, syncEntitlementClaims });
   const authRoutes = createAuthRoutes({ accountGate, env, featureFlags, logger, readJsonBody, realtimeEngine, sendJson, tokenRevocationEnabled });
   const ranksRoutes = createRanksRoutes({ sendJson });
-  const billingRoutes = createBillingRoutes({ assertFeatureEnabled, env, featureFlags, fetchImpl, playBillingConsumer, playBillingSubscriptionVerifier, playBillingVerifier, readJsonBody, sendJson, syncEntitlementClaims });
+  const billingRoutes = createBillingRoutes({
+    productAnalytics, assertFeatureEnabled, env, featureFlags, fetchImpl, playBillingConsumer, playBillingSubscriptionVerifier, playBillingVerifier, readJsonBody, sendJson, syncEntitlementClaims });
   const ageVerificationRoutes = createAgeVerificationRoutes({ applyClaimsWrite, mirrorUnderageLock, readJsonBody, sendJson });
   const agencyRoutes = createAgencyRoutes({ assertFeatureEnabled, deliverAgencyInvite, featureFlags, inviteDeliveryOutcome, readJsonBody, sendJson });
   const transfersRoutes = createTransfersRoutes({ assertFeatureEnabled, featureFlags, readJsonBody, sendJson });

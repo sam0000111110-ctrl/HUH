@@ -1804,4 +1804,6 @@
     <string name="agent_transfer_err_amount">Bu tutar geçersiz.</string>
     <string name="agent_transfer_err_retry">Tekrar farklı bir tutar taşıyordu. Ekranı yeniden aç.</string>
     <string name="agent_transfer_err_generic">Transfer gerçekleşmedi. Tekrar deneyin.</string>
+    <string name="up_analytics_sharing">Uygulamayı geliştirmeye yardımcı olmak için kullanım verilerini paylaş</string>
+    <string name="up_analytics_sharing_desc">Hangi özelliklerin çalıştığını, hangilerinin çalışmadığını görmemize yardımcı olur. Mesajlarınız, adınız ve telefon numaranız asla gönderilmez ve bunu kapattığınızda gönderim hemen durur</string>
 </resources>

@@ -1804,4 +1804,6 @@
     <string name="agent_transfer_err_amount">यह राशि मान्य नहीं है।</string>
     <string name="agent_transfer_err_retry">पुनः प्रयास में अलग राशि थी। स्क्रीन फिर खोलें।</string>
     <string name="agent_transfer_err_generic">स्थानांतरण नहीं हुआ। फिर कोशिश करें।</string>
+    <string name="up_analytics_sharing">ऐप को बेहतर बनाने के लिए उपयोग डेटा साझा करें</string>
+    <string name="up_analytics_sharing_desc">इससे हमें देखने में मदद मिलती है कि कौन-से फ़ीचर काम करते हैं और कौन-से नहीं। आपके संदेश, नाम और फ़ोन नंबर कभी नहीं भेजे जाते, और इसे बंद करने पर भेजना तुरंत रुक जाता है</string>
 </resources>

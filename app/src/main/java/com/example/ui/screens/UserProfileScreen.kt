@@ -430,6 +430,7 @@ fun UserProfileScreen(
     val directMessagePermission by viewModel.directMessagePermission.collectAsStateWithLifecycle()
     val showOnlineStatus by viewModel.showOnlineStatus.collectAsStateWithLifecycle()
     val hideLocationInMatch by viewModel.hideLocationInMatch.collectAsStateWithLifecycle()
+    val analyticsSharingEnabled by viewModel.analyticsSharingEnabled.collectAsStateWithLifecycle()
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val blockedUserIds by viewModel.blockedUserIds.collectAsStateWithLifecycle()
     val uiNotice by viewModel.uiNotice.collectAsStateWithLifecycle()
@@ -808,14 +809,20 @@ fun UserProfileScreen(
             item {
                 AnimatedEntranceCard(index = 10) {
                     PrivacySettingsCard(
-                        profileVisibility = profileVisibility,
-                        onSelectVisibility = { viewModel.setProfileVisibility(it) },
-                        directMessagePermission = directMessagePermission,
-                        onSelectMessagePermission = { viewModel.setDirectMessagePermission(it) },
-                        showOnlineStatus = showOnlineStatus,
-                        onToggleOnlineStatus = { viewModel.setShowOnlineStatus(it) },
-                        hideLocationInMatch = hideLocationInMatch,
-                        onToggleHideLocation = { viewModel.setHideLocationInMatch(it) }
+                        state = PrivacySettingsState(
+                            profileVisibility = profileVisibility,
+                            directMessagePermission = directMessagePermission,
+                            showOnlineStatus = showOnlineStatus,
+                            hideLocationInMatch = hideLocationInMatch,
+                            analyticsSharingEnabled = analyticsSharingEnabled
+                        ),
+                        actions = PrivacySettingsActions(
+                            onSelectVisibility = { viewModel.setProfileVisibility(it) },
+                            onSelectMessagePermission = { viewModel.setDirectMessagePermission(it) },
+                            onToggleOnlineStatus = { viewModel.setShowOnlineStatus(it) },
+                            onToggleHideLocation = { viewModel.setHideLocationInMatch(it) },
+                            onToggleAnalyticsSharing = { viewModel.setAnalyticsSharing(it) }
+                        )
                     )
                 }
             }

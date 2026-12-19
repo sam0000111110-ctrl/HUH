@@ -13,8 +13,9 @@
 import crypto from 'node:crypto';
 import { CallEngineError } from '../callEngine.js';
 import { acknowledgeAndConsumeGooglePlayPurchase, acknowledgeGooglePlaySubscription, verifyGooglePlayProductPurchase, verifyGooglePlaySubscription } from '../playBillingVerifier.js';
+import { PRODUCT_ANALYTICS_EVENTS, coinsBucket } from '../productAnalytics.js';
 
-export function createBillingRoutes({ assertFeatureEnabled, env, featureFlags, fetchImpl, playBillingConsumer, playBillingSubscriptionVerifier, playBillingVerifier, readJsonBody, sendJson, syncEntitlementClaims }) {
+export function createBillingRoutes({ assertFeatureEnabled, env, featureFlags, fetchImpl, playBillingConsumer, playBillingSubscriptionVerifier, playBillingVerifier, productAnalytics, readJsonBody, sendJson, syncEntitlementClaims }) {
   const dispatch = async ({ activeLedger, method, pathname, req, res, user }) => {
     if (method === 'POST' && pathname === '/api/billing/verify-play-purchase') {
       const body = await readJsonBody(req);
@@ -107,6 +108,15 @@ export function createBillingRoutes({ assertFeatureEnabled, env, featureFlags, f
       if (ackResult?.acknowledged && !verified.acknowledged) {
         await activeLedger.markIapAcknowledged(body.purchaseToken).catch(() => {});
       }
+
+      // A sale the server verified, counted where the client cannot lie about it and does not have
+      // to be running analytics to report it. The pack and the size of the pack only: the amount
+      // paid and who paid it are in the ledger, which is the record that matters
+      // (docs/PRODUCT_ANALYTICS.md, `purchase_verified`).
+      productAnalytics?.record(PRODUCT_ANALYTICS_EVENTS.PURCHASE_VERIFIED, {
+        product_id: verified.catalogEntry.productId,
+        coins_bucket: coinsBucket(verified.catalogEntry.totalCoins)
+      });
 
       return sendJson(res, 200, credited);
     }

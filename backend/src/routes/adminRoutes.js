@@ -30,6 +30,7 @@
 // helpers this surface calls. The request-scoped values (the authenticated user, the effective user,
 // the resolved path, the active ledger) arrive per call. Everything else is imported from the module
 // that owns it, exactly as `server.js` imported it.
+import { PRODUCT_ANALYTICS_EVENTS, usdCentsBucket } from '../productAnalytics.js';
 import { ADMIN_PERMISSIONS, assertAdminPermission, hasAdminPermission } from '../authMiddleware.js';
 import { CallEngineError } from '../callEngine.js';
 import { analyzeLedgerForAbuse, MONITORED_ENTRY_TYPES, resolveMonitorConfig } from '../paymentsMonitor.js';
@@ -43,6 +44,7 @@ import { reconcileLedgerFrom } from '../reconcileLedger.js';
 import { handleAdminPermissionRoutes } from './adminPermissions.js';
 
 export function createAdminRoutes({
+  productAnalytics,
   sendJson,
   readJsonBody,
   assertFeatureEnabled,
@@ -148,6 +150,13 @@ export function createAdminRoutes({
         decision: body.decision,
         note: body.note || null,
         paymentReference: body.paymentReference || null
+      });
+      // A payout decision, which happens on a screen the host never sees, so no client of theirs
+      // could report it. The decision and the size only: the person, the bank and the reference stay
+      // in the ledger (docs/PRODUCT_ANALYTICS.md, `payout_reviewed`).
+      productAnalytics?.record(PRODUCT_ANALYTICS_EVENTS.PAYOUT_REVIEWED, {
+        decision: String(result?.request?.status || '').toLowerCase(),
+        amount_bucket: usdCentsBucket(result?.request?.usdEquivalentCents)
       });
       return sendJson(res, 200, result);
     }

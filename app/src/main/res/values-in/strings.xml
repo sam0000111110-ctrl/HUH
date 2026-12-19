@@ -1804,4 +1804,6 @@
     <string name="agent_transfer_err_amount">Jumlah itu tidak valid.</string>
     <string name="agent_transfer_err_retry">Percobaan ulang membawa jumlah berbeda. Buka ulang layar.</string>
     <string name="agent_transfer_err_generic">Transfer tidak berhasil. Coba lagi.</string>
+    <string name="up_analytics_sharing">Bagikan data penggunaan untuk membantu meningkatkan aplikasi</string>
+    <string name="up_analytics_sharing_desc">Membantu kami melihat fitur mana yang berfungsi dan mana yang tidak. Pesan, nama, dan nomor telepon Anda tidak pernah dikirim, dan mematikan ini langsung menghentikannya</string>
 </resources>

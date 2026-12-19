@@ -11,6 +11,9 @@ import androidx.credentials.CredentialManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
+import com.example.analytics.AnalyticsEvent
+import com.example.analytics.CallDirection
+import com.example.analytics.ProductAnalytics
 import com.example.billing.PlayBillingManager
 import com.example.calls.CallAdminAlertEntity
 import com.example.calls.CallAudioFocusChange
@@ -806,6 +809,33 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
     private var candidateIndex = 0
 
+    /**
+     * When this device started the broadcast it is hosting, in epoch millis, or 0 when it is not
+     * hosting one. Used only to report how long the stream lasted; nothing about the stream itself
+     * reads it.
+     */
+    private var hostedStreamStartedAtMs = 0L
+
+    /**
+     * The person's own analytics switch, as the privacy settings show it.
+     *
+     * It reflects the choice, not whether anything is actually being collected: collection also
+     * needs the server's flag, and a switch that went dark because the owner had not turned the
+     * feature on would read as "you cannot choose". Off here means the app sends nothing whatever
+     * the server says, which is the promise the row makes (docs/PRODUCT_ANALYTICS.md).
+     */
+    private val _analyticsSharingEnabled = MutableStateFlow(!ProductAnalytics.isOptedOut())
+    val analyticsSharingEnabled = _analyticsSharingEnabled.asStateFlow()
+
+    /**
+     * Records the person's choice and applies it at once. [ProductAnalytics.setOptOut] switches
+     * collection off in the same call, so an opt-out does not wait for a restart.
+     */
+    fun setAnalyticsSharing(enabled: Boolean) {
+        ProductAnalytics.setOptOut(!enabled)
+        _analyticsSharingEnabled.value = !ProductAnalytics.isOptedOut()
+    }
+
     init {
         val db = AyerDatabase.getDatabase(application)
         repository = AyerRepository(
@@ -845,6 +875,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         val credited = credit?.creditedCoins ?: 0
                         val bonus = credit?.firstPurchaseBonusCoins ?: 0
                         val debtSettled = credit?.debtSettled ?: 0
+                        // The server verified the receipt and credited the coins, which is the only
+                        // honest moment a sale exists. `alreadyCredited` marks the replay of a token
+                        // that was credited before, which is not a second sale.
+                        ProductAnalytics.track(
+                            AnalyticsEvent.CoinPackPurchaseCompleted(
+                                packId = productId,
+                                coins = credited,
+                                alreadyCredited = credit?.alreadyCredited == true
+                            )
+                        )
                         _uiNotice.value = when (
                             com.example.ui.screens.playCreditNotice(
                                 creditedCoins = credited,
@@ -1491,6 +1531,10 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             refundedCoins = res.filterRefundCoins
         )
         _matchCharge.value = charge
+        // A partner was found and the match was charged, so this is a match a person actually got.
+        // Reported before the media connection is attempted: the connection can fail and the match
+        // still happened (docs/PRODUCT_ANALYTICS.md, `match_started`).
+        ProductAnalytics.track(AnalyticsEvent.MatchStarted(resolvedType.code))
         charge.refundedLineCoins?.let { refunded ->
             _uiNotice.value = msg(R.string.vm_match_filter_refund, refunded)
         }
@@ -1648,6 +1692,8 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                     val room = with(repository) { session.stream.toRoomModel() }
                     _activeBroadcastIsHost.value = true
                     _selectedLiveStream.value = room
+                    hostedStreamStartedAtMs = System.currentTimeMillis()
+                    ProductAnalytics.track(AnalyticsEvent.StreamStarted)
                     startObservingStreamChat(room.id)
                     _streamMessages.value = listOf(
                         StreamMessage("sys1", msg(R.string.vm_stream_system_sender), msg(R.string.vm_stream_welcome_host), isSystem = true),
@@ -1879,6 +1925,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         runCatching { callLiveKitEngine.disconnect() }
         // No-op unless the service was started, so this costs the flag-off path nothing.
         if (wasHost) StreamForegroundService.stop(getApplication())
+        if (wasHost) {
+            val startedAtMs = hostedStreamStartedAtMs
+            hostedStreamStartedAtMs = 0L
+            if (startedAtMs > 0L) {
+                val seconds = ((System.currentTimeMillis() - startedAtMs) / 1000L).toInt()
+                ProductAnalytics.track(AnalyticsEvent.StreamEnded(seconds))
+            }
+        }
         if (stream != null) {
             viewModelScope.launch {
                 if (wasHost) repository.endLiveBroadcast(stream.id)
@@ -2127,6 +2181,11 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
             if (result.sent) {
                 _selectedLiveStream.value = stream.copy(diamondsReceived = stream.diamondsReceived + gift.pointsCost)
                 playGiftEffect(gift)
+                // The price the buyer was shown, which is the one the server charged, and the
+                // catalog id rather than the gift's name.
+                ProductAnalytics.track(
+                    AnalyticsEvent.GiftSent(giftId = gift.id, coins = price ?: gift.pointsCost, duplicate = result.duplicate)
+                )
                 // The line the whole room plays an animation for is written by the server, in the
                 // request that charged the coins: a chat line marked as a gift is a money-backed
                 // claim, and the rule now refuses one from a client. The host already has the
@@ -2182,6 +2241,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         }
         val currentUid: String? = auth?.currentUser?.uid ?: userProfile.value?.uid?.takeIf { it.isNotBlank() }
         playBillingManager.startConnection()
+        // The pack and the price the Play sheet is about to show. Zero and blank when Play has not
+        // published a price for this pack, and the mapper leaves those two fields out rather than
+        // reporting a free pack.
+        ProductAnalytics.track(
+            AnalyticsEvent.CoinPackPurchaseStarted(
+                packId = coinPackage.productId,
+                priceMicros = playBillingManager.priceMicrosOf(coinPackage.productId) ?: 0L,
+                currency = playBillingManager.priceCurrencyOf(coinPackage.productId).orEmpty()
+            )
+        )
         playBillingManager.launchPurchaseFlow(activity, coinPackage.productId, currentUid)
     }
 
@@ -2460,6 +2529,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         callState = CallLifecycleState.RINGING_OUTGOING,
                         statusHint = msg(R.string.vm_call_status_ringing, candidate.name)
                     )
+                    // The server accepted the call and it is ringing on the other side. A call the
+                    // budget refused never reaches here, which is what keeps `call_started` a count
+                    // of calls that were placed rather than of taps.
+                    ProductAnalytics.track(
+                        AnalyticsEvent.CallStarted(video = effectiveIsVideo, direction = CallDirection.OUTGOING)
+                    )
 
                     callAudioRouter.startCallAudio(speakerOn = effectiveIsVideo)
                     CallForegroundService.onHangupFromNotification = { endCallSession() }
@@ -2570,6 +2645,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                         downgradedToAudio = outcome.downgradedToAudio,
                         isTranslationEnabled = _isTranslationEnabled.value,
                         statusHint = msg(R.string.vm_call_status_active_encrypted)
+                    )
+                    ProductAnalytics.track(
+                        AnalyticsEvent.CallStarted(video = effectiveIsVideo, direction = CallDirection.INCOMING)
                     )
                     callAudioRouter.startCallAudio(speakerOn = effectiveIsVideo)
                     CallForegroundService.onHangupFromNotification = { endCallSession() }
@@ -3152,6 +3230,16 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
 
                 val finalSec = finalizedRecord?.connectedDurationSeconds ?: duration
                 val finalStatus = finalizedRecord?.status ?: resolvedStatus.name
+                // The server's own record of the call: its final status and the connected duration,
+                // not the wall clock from the first tap.
+                ProductAnalytics.track(
+                    AnalyticsEvent.CallEnded(
+                        outcome = finalStatus,
+                        endReason = reason,
+                        durationSeconds = finalSec,
+                        video = endedSession.isVideo
+                    )
+                )
                 if (friendIdForLog != null) {
                     appendCallLogToPrivateChat(
                         friendId = friendIdForLog,
@@ -4496,6 +4584,14 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
                 // A replay of a stage already paid for charges nothing, so saying "coins deducted"
                 // would tell the buyer money moved when it did not (backend wallet.js duplicate).
                 if (contract?.duplicate != true) {
+                    // A replay charged nothing, so only a real charge is reported as a purchase.
+                    ProductAnalytics.track(
+                        AnalyticsEvent.PaidMediaPurchased(
+                            stage = contract?.deliveredStage ?: (stage ?: 0),
+                            stagesCharged = contract?.chargedStages ?: 0,
+                            coins = stageCost ?: 0
+                        )
+                    )
                     _uiNotice.value = if (stage != null && stage < PAID_MEDIA_STAGES) {
                         msg(R.string.vm_unlock_points_deducted_continue, stageCost ?: price)
                     } else {

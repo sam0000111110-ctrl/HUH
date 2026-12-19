@@ -47,7 +47,7 @@ internal suspend fun AyerRepository.unlockPaidMediaImpl(friendId: String, messag
         )
         val body = res.body()
         if (res.isSuccessful && body != null) {
-            _featureFlags.value = body.featureFlags
+            publishFeatureFlags(body.featureFlags)
             applyAuthoritativeSummary(body.user, body.wallet, body.transactions)
             Result.success(
                 PaidMediaStageContract(
