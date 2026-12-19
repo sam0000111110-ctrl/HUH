@@ -3,13 +3,13 @@
 # A row that keeps this key and changes either number is a citation that was lost, added or collapsed,
 # and --check-inventory fails on it.
 6|6|docs/account-deletion.md|02072b8b59487490|**G1. the server call can be skipped silently.** Closed. `deleteAccountPermanently` (``) cannot reach the Auth delete wi
-5|5|docs/account-deletion.md|05b46f3c80d456c4|**G9. the purge queue is drained by a timer in the server process, and a row can park for a human.** The queue is draine
 1|1|docs/account-deletion.md|090d56c5eb7436f1|4. `accountGate.invalidate` (``) drops the gate's cached user object for this uid, so the deleted account stops passing 
 1|1|docs/account-deletion.md|231438a491c607b7|`DELETE /api/account` at `` runs these in order:
 2|2|docs/account-deletion.md|294444bdf576b587|| 1 | `DELETE api/account` with the bearer token | `` | any non-2xx stops the flow: nothing else is deleted and the user
 1|1|docs/account-deletion.md|3d6caf3fc2ad9e32|| 2 | Confirmation dialog: title `up_delete_confirm_title` ("تأكيد حذف الحساب نهائياً"), body `up_delete_confirm_body` (
 1|1|docs/account-deletion.md|3f7ef44714a055bb|**G4. messages, chat media and stream content survive deletion.** Closed by `contentRetention.js`, which the server runs
 1|1|docs/account-deletion.md|4ff128500e0ac7ae|1. `activeLedger.getAccountDeletionMoneySummary` (``) reads what the account still holds while it exists, so the person 
+5|5|docs/account-deletion.md|5aaef2bafa6a4e3c|**G9. the purge queue is drained by a timer in the server process, and a row can park for a human.** The queue is draine
 1|1|docs/account-deletion.md|5f9e2adacc2eaa98|| 3 | clear the local session: stop Firestore observers, empty the Room user/transaction/notification tables, reset enga
 8|8|docs/account-deletion.md|681953399343254d|**G2. Firestore failures are ignored.** Closed, and the sentence it used to carry has no referent: the app's flow makes 
 1|1|docs/account-deletion.md|6fa6e91bbc47fdd8|10. `markAccessRevoked` with `'DELETED'` (``, in the delete route) writes the revocation mark on the surviving profile d
@@ -254,6 +254,15 @@
 6|6|docs/COVERAGE_2026-12-06.md|e2b69a7199ddd04a|| G1 | none | `playBillingVerifier.js` READ in full. Coins credited come from the server catalog (`SERVER_COIN_CATALOG`)
 1|1|docs/COVERAGE_2026-12-06.md|ed01f3676cef3bc8|| H91b | high, money | A gift chat line is authored by the client. `` calls `repository.sendGift(...)` and, on success, 
 3|3|docs/COVERAGE_2026-12-06.md|fc3880cbc24a2f4e|| H1 | medium, cap | The monthly video cap was compared against `totalVideoMinutes`, which sums every call record ever, 
+1|1|docs/DEPLOY_ROLLOUT.md|05184c0d29072466|the first one created (``). That is why there is one process and not
+1|1|docs/DEPLOY_ROLLOUT.md|0acfdb9efb5d0ca9|(``). The app says the same thing from the other side - a production
+1|1|docs/DEPLOY_ROLLOUT.md|1003d3cdf313ac42|(`` is the checksum comparison that refuses an *edited* migration, not an
+1|1|docs/DEPLOY_ROLLOUT.md|97280f65c0026d2b|SIGTERM `/ready` answers 503 immediately (``) and new work is
+1|1|docs/DEPLOY_ROLLOUT.md|99937eb19fe401e4|registry are plain maps on the engine object (``,
+1|1|docs/DEPLOY_ROLLOUT.md|bac05830347fb254|``), and a second process answers `404 STREAM_NOT_FOUND` for a room
+1|1|docs/DEPLOY_ROLLOUT.md|c437b0f93a6e5a4c|(``). The proxy does the other half by asking `/ready` every two
+1|1|docs/DEPLOY_ROLLOUT.md|e339bbaa9063c51d|boot refuses `INSTANCE_COUNT` above 1 (``) - and a rolling overlap would
+1|1|docs/DEPLOY_ROLLOUT.md|fe9a09766987b0f0|(`` is the `/ready` handler that asks both stores and the database), so a
 1|1|docs/DEPLOY_RUNBOOK.md|0ce1fa452851b556|- An Ubuntu 24.04 LTS VPS with Docker and the compose plugin, 2 vCPU and 4 GB. One backend process only: rate limits, th
 1|1|docs/DEPLOY_RUNBOOK.md|0f0134ffdc0fd89e|### 1a. Required in production (``)
 1|1|docs/DEPLOY_RUNBOOK.md|118f5598b9c3a0f7|| `LIVEKIT_URL` | LiveKit websocket endpoint | Must start with `wss://` (``) |
@@ -285,8 +294,8 @@
 1|1|docs/DESIGN_SCALE_OUT.md|395aa839059f4d27|| Match queue, active matches, user's active match | `` | A waiting user and the matching instance differ | Seconds to m
 1|1|docs/DESIGN_SCALE_OUT.md|48a90c4c72376953|| Live streams (`streamId -> stream`) | `` | Viewer on instance B must see a stream started on A | Minutes |
 2|2|docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|| Rate limits (global IP, authed IP, per user, money, strict money) | ``, `` | Each instance would give every caller a f
-1|1|docs/DESIGN_SCALE_OUT.md|55a9e40d44a06400|Today a 15 s `setInterval` (``) calls `billActiveCallMinutes`, which asks
 1|1|docs/DESIGN_SCALE_OUT.md|722ec82a53e25167|| Call records (`callId -> call`) | `` `this.calls` | A call's webhook can land on any instance | Minutes |
+1|1|docs/DESIGN_SCALE_OUT.md|aa08bf0dc1978835|Today a 15 s timer (``, `runSweeperTick`) calls `billActiveCallMinutes`, which asks
 1|1|docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|stay per process (``). This document says exactly what has to leave the process, what
 1|1|docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|| Push dedupe and chat windows | `` | Two instances each send the same notification | 5 min |
 1|1|docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|- The "Run a single instance" warning at `` becomes: with `STATE_STORE=redis` the
@@ -550,6 +559,7 @@
 4|4|docs/legal/evidence-notes.md|89b86dac278b32c4|| Paid media withheld until paid, then copied to the buyer | `` (nobody reads `paid_media/` from a client), `` (`DELIVER
 3|3|docs/legal/evidence-notes.md|8a2454626a8aafdc|| Translation, on by default in match chats | `` (Gemini through Firebase AI Logic), `` (reads the setting), `` (`isEnab
 3|3|docs/legal/evidence-notes.md|8ae14e37400cd431|| Under-18 submission is refused with `UNDERAGE_FORBIDDEN` and returns an `underageLocked` flag | `` (`submitAgeVerifica
+4|4|docs/legal/evidence-notes.md|8cb050238d4890a1|| No cash-out: withdrawals and agencies off | `` (`payoutsEnabled`) and `` (`agenciesEnabled`) default false, `` (`MONEY
 1|1|docs/legal/evidence-notes.md|8d5c06ebdf0fb9b9|| HTTPS only | `` |
 4|4|docs/legal/evidence-notes.md|8df3f861a6ce86f3|| In-app path | `` (the delete action, with reauthentication), `` (button label), `` (confirmation and its label), `` |
 4|4|docs/legal/evidence-notes.md|8e39869d9ffc1274|| Videos: one frame every 45 seconds, notice accepted first | ``, ``, ``, `` (`live_moderation_disclosure`) |
@@ -579,7 +589,6 @@
 1|1|docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|| App-integrity token | `` (`firebase.appcheck.playintegrity`), `backend/src/appCheck.js` |
 7|7|docs/legal/evidence-notes.md|e02a6a7f1f387f7e|| The invitation reaches the person only as an app notification, and only if they already hold that contact on a verifie
 2|2|docs/legal/evidence-notes.md|e166c407e3ee618d|| Stream chat and gifts | `` (`streams` and the messages under them), `` (`gift_events`) |
-4|4|docs/legal/evidence-notes.md|e3e111b760c75e25|| No cash-out: withdrawals and agencies off | `` (`payoutsEnabled`) and `` (`agenciesEnabled`) default false, `` (`/api/
 4|4|docs/legal/evidence-notes.md|f14d811de90bdce1|| Phone number is optional, stored on our server, cleared on deletion | `` (`phone_number`), `` (`/api/auth/sync` stores
 2|2|docs/legal/evidence-notes.md|f1f75d94440f5b3c|| Deletion: the account row is anonymised, not removed immediately | `` (`deleteUserAccount`, the in-memory store), `` (
 8|8|docs/legal/evidence-notes.md|f80d723d17ff23ad|| The contact is erased 30 days after the invitation is decided, and a digest of it stays for 5 years - the money window
@@ -637,10 +646,10 @@
 2|2|docs/VETERAN_PRACTICES_AUDIT.md|1ab4aa3ad0a04776|| 6 | Media lifecycle rules | No bucket lifecycle policy. Objects are deleted on message deletion, account deletion and 
 3|3|docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|| 11 | Matching algorithm | First-come-first-served with paid boosts ahead of the queue, hard gender/country filters, bl
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|26e19aa907aaaf24|| 9 | Connection pool, timeouts, transaction hygiene | Pool size from `PG_POOL_MAX`, connect/statement/lock/idle-in-tran
-1|1|docs/VETERAN_PRACTICES_AUDIT.md|3778f9ff16861ce6|| Call billing sweep | `setInterval` in the API process (``) | Rehydrates open calls from Postgres and bills the missing
+1|1|docs/VETERAN_PRACTICES_AUDIT.md|294320738864bec3|| Retention purge, content purge, media quota, unlock revoke, Play void reconcile, ledger reconcile | `setInterval` loop
+3|3|docs/VETERAN_PRACTICES_AUDIT.md|2dcd20ccf97d8a1a|| 3 | Background job queue (durable, retried) | **Built 20 December, off by default.** The eight `setInterval` loops and
 4|4|docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|| 1 | Cache in front of the database | Partial: 10 s account-gate cache, leaderboard served from a snapshot table, call 
 3|3|docs/VETERAN_PRACTICES_AUDIT.md|43ae9ea62af4ea6d|| 32 | Realtime cost control (LiveKit plan, bitrate, visibility) | Adaptive stream and dynacast on; data-saver caps at 6
-3|3|docs/VETERAN_PRACTICES_AUDIT.md|463e0420ede558e2|| 5 | Server-side image re-encode / thumbnails | Absent. The client downscales to 720 px JPEG (``), builds the four paid
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|481f86de0dfebcef|**Random-chat matching** (``). Today: a Map of waiting users; on join, the queue
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|5a305c96739c9628|(``) — good. Firebase auth down means nobody can log in — unavoidable.
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|691d2ef1dde876c4|query is kept byte-for-byte for the flag-off path and held by a test (``).
@@ -650,10 +659,11 @@
 3|3|docs/VETERAN_PRACTICES_AUDIT.md|6f6661af8adce23c|| 4 | Push notifications off the request path | Absent. The call and chat routes `await` the FCM send with a 5 s timeout
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|78e02cc9074ccde5|**Live-stream ranking** (``): viewer count, then start time. At launch scale
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|7b8805c20a96bf6f|- **Stream list**: served from process memory (``), no database at all.
-2|2|docs/VETERAN_PRACTICES_AUDIT.md|8ea8ca3910178588|| 3 | Background job queue (durable, retried) | Absent. Eight `setInterval` loops in `server.js` plus the leaderboard re
 2|2|docs/VETERAN_PRACTICES_AUDIT.md|8f97cbd51220e993|| 15 | Timeouts and retries on outbound calls | Every `fetch` gets a deadline via one boot-time guard (20 s default, 60 
 2|2|docs/VETERAN_PRACTICES_AUDIT.md|9162041ba56fa5c6|| 10 | N+1 queries | None found in the wallet, gift, catalog, match or stream paths. The catalog read opens a transactio
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|91fb5013cab8b4b7|- **Polling** is the real load: 2 s match polling (``) at 1,000 waiting users is
+5|5|docs/VETERAN_PRACTICES_AUDIT.md|9406b93eaf5c9f7f|| 5 | Server-side image re-encode / thumbnails | **Built 20 December, off by default.** After an upload the backend deco
+1|1|docs/VETERAN_PRACTICES_AUDIT.md|a40318dec1c1c7f2|| Call billing sweep | a 15 s timer that calls `runSweeperTick` (``), or a claimed job when the queue is on | Rehydrates
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|ad365e0adbd13d92|`getStreamGiftTotals` runs three aggregates per call (``) but is
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|af55f335666a92c8|| 7 | Indexes for the hot queries | 58 indexes across 60 migrations, including partial and unique ones for payouts, mode
 2|2|docs/VETERAN_PRACTICES_AUDIT.md|afbc06e4915f49f4|| 14 | Anti-abuse scoring | Rules, not scores: 10 confirmed reports auto-bans account + device with appeal, payment-patt
@@ -667,7 +677,6 @@
 2|2|docs/VETERAN_PRACTICES_AUDIT.md|bff68de5ae19c777|| 21 | Health, readiness, metrics | `/health`, `/ready` (which asks the database), Prometheus `/metrics` behind a token,
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|c851d6fcf8ac4b17|quality to fit 175 KB only for the base64 fallback (``).
 2|2|docs/VETERAN_PRACTICES_AUDIT.md|c95c4b0ee4d1d704|| 20 | Graceful degradation | Moderation provider down → sample recorded `PENDING_MANUAL_REVIEW` with the reason, stream
-1|1|docs/VETERAN_PRACTICES_AUDIT.md|cc95713c8ff47458|| Retention purge, content purge, media quota, unlock revoke, Play void reconcile, ledger reconcile | `setInterval` loop
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|cdb8cee58a88c20a|- **Gift catalog**: cached in the app for the session (`,3214-3223`), refreshed on
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|d160a642444bc120|and 24 MP ceilings (``). The file says plainly that the pixel ceiling is
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|da4ef216f970d232|| 18 | Push instead of polling for matchmaking | Client polls `POST /api/match` every 2 s while waiting, with failure ba

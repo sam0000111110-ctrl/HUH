@@ -110,7 +110,7 @@ decision rather than a default.
 
 **Readiness.** Both proxy paths carry `health_uri /ready`, `health_interval 2s`, `health_timeout 2s`.
 `/ready` is the right question: `/live` answers 200 before the ledger or the call store is touched
-(`backend/src/server.js:1110` is the `/ready` handler that asks both stores and the database), so a
+(`backend/src/server.js:1114` is the `/ready` handler that asks both stores and the database), so a
 `/live` health check would keep a backend with a dead database in rotation.
 
 **Reads retry across the gap.** `GET`, `HEAD` and `OPTIONS` go through a proxy with
