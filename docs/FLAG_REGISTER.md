@@ -44,6 +44,7 @@ mechanism and the number behind each line, not that either stays true as the cod
 | 6 | `MONEY_READ_NO_LOCK` | two GET routes stop taking a write lock on the user row, so a wallet summary cannot 500 because a charge holds the row: 1 × 500 in 290 requests → 0 in 330, p95 1,254 ms → 909 ms |
 | 7 | `OBSERVABILITY_EXTRAS_ENABLED` | the request id on every log line a request touches, and a counter for money operations that failed rather than were refused. It measured free: 669.4 rps at 100 concurrent, inside the 650.0-712.3 band the same configuration produced without it. The slow-statement line from `PG_INSTRUMENTATION_ENABLED` carries the id only when this is also on |
 | 8 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot restarts the container instead of leaving a process that answers 200 on `/live` and 500 on everything that matters |
+| 9 | `PUSH_ASYNC_SEND_ENABLED` | a push leaves the request path, so a slow Firebase cannot slow the call or message that caused it, and a failed send is counted and logged instead of vanishing. **No load number**: the mechanism is measured against a stubbed provider - 8 ms with it on and 303 ms with it off for `POST /api/calls/initiate` - which is a test, not a load run. It only matters once `PUSH_ENABLED` is on, so turn it on in the same deploy that turns push on |
 
 **Turn 1-6 on together, in one deploy, before real traffic.** They change how the money path and the
 busiest read path behave under load, and the only honest way to know they hold is a load run at the
@@ -102,6 +103,7 @@ deliberately not in the launch order.
 | `GENDER_FIELD_ENABLED` | `false` | the gender field appears on profiles | no measurement | a product and localisation decision, and a data-safety answer that has to match | nothing |
 | `ADMIN_LIVE_HOST_PICKER_ENABLED` | `false` | the admin live-host picker lists hosts who are live now with their viewer counts | no measurement | admin surface only; the route answers 503 when off | nothing |
 | `OFFLINE_WRITE_QUEUE_ENABLED` | `false` | the app keeps a failed write on disk and replays it later | no measurement | a replayed write is a second attempt at something the server already refused once; the queue is bounded but it is still a retry path on the client | nothing |
+| `PUSH_ASYNC_SEND_ENABLED` | `false` (`resolvePushConfig`) | a push leaves the request path: the route that caused it answers before Firebase answers, the send runs in a bounded in-process queue with one retry on failure, and a failure is counted as `push_notification_failed_total{type,reason}` and logged with the notification kind and the reason | no throughput measurement. The mechanism is measured against a stubbed provider that takes 150 ms per call: `POST /api/calls/initiate` takes 8 ms with the flag on and 303 ms with it off, and a provider that keeps failing produces one retry, one counter and one log line (`backend/test/pushAsyncSend.test.js`) | a notification still queued when the process restarts is lost, which is what a failed send is today; the queue is bounded (`PUSH_ASYNC_QUEUE_MAX`, 5,000) and a full queue is counted as `push_notification_dropped_total` and dropped rather than delaying the request; the retry can ring a device twice, which the collapse key collapses into one ring. A real FCM send is not exercised by the test, so delivery itself is unverified until a device run | `PUSH_ENABLED` and the Firebase Admin key; turn it on in the same deploy that turns push on |
 
 ## 4. The flags that must stay off
 
@@ -209,6 +211,7 @@ LEDGER_RETRY_LOCK_TIMEOUT=true
 MONEY_READ_NO_LOCK=true
 OBSERVABILITY_EXTRAS_ENABLED=true
 BOOT_EXIT_ON_STORE_FAILURE=true
+PUSH_ASYNC_SEND_ENABLED=true
 ```
 
 | Order | Flag | What it does, plainly |
@@ -221,6 +224,7 @@ BOOT_EXIT_ON_STORE_FAILURE=true
 | 6 | `MONEY_READ_NO_LOCK` | the wallet summary and the badges route stop taking a write lock, so a summary cannot fail because a charge is holding the row. The trade is stated: a summary read during a charge can show the balance from just before it |
 | 7 | `OBSERVABILITY_EXTRAS_ENABLED` | every log line a request causes carries the request id, and failed money operations are counted separately from refused ones. It measured free, and there is no reason to run without it |
 | 8 | `BOOT_EXIT_ON_STORE_FAILURE` | a database that is down at boot makes the container exit and restart, instead of staying up answering 200 on the health probe and 500 on everything that matters |
+| 9 | `PUSH_ASYNC_SEND_ENABLED` | a push stops making the request that caused it wait on Firebase, and a failed send is counted and logged instead of disappearing. There is no load number for it: what it buys is that a slow Firebase cannot slow a call, and a missed call alert leaves a trace somebody can act on |
 
 Turn 1 to 6 on together in one deploy, before real traffic: they change the money path and the busiest
 read path, and the only honest check is a load run at the level you mean to serve. 7 and 8 are
