@@ -269,26 +269,32 @@ internal suspend fun AyerRepository.verifyPaidChatUploadImpl(
  * Appended at the end of the file for the same reason `verifyPaidChatUploadImpl` is: docs cite this
  * file by line number.
  */
-internal suspend fun AyerRepository.chatMediaThumbUrlImpl(chatId: String, messageId: String): String? =
-    if (chatId.isBlank() || messageId.isBlank()) {
+internal suspend fun AyerRepository.chatMediaThumbUrlImpl(chatId: String, messageId: String): String? {
+    val api = platformApi
+    val bearer = getBearerHeader()
+    return if (api != null && bearer != null) requestThumbUrl(api, bearer, chatId, messageId) else null
+}
+
+/** The request itself, kept out of the caller so neither function nests or returns more than once. */
+private suspend fun requestThumbUrl(
+    api: BackendPlatformApi,
+    bearer: String,
+    chatId: String,
+    messageId: String
+): String? =
+    if (chatId.isBlank() || messageId.isBlank()) null else try {
+        val res = api.postChatMediaUrl(
+            bearer,
+            com.example.data.remote.ChatMediaUrlRequestDto(chatId = chatId, messageId = messageId, variant = "thumb")
+        )
+        val body = if (res.isSuccessful) res.body() else null
+        // Only a thumb answer is a thumbnail: with the pipeline off the server answers with the
+        // original and no variant, and the bubble keeps the URI it already has.
+        if (body?.variant == "thumb") body.url?.takeIf { it.isNotBlank() } else null
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Throwable) {
         null
-    } else {
-        val api = platformApi
-        val bearer = getBearerHeader()
-        if (api == null || bearer == null) null else try {
-            val res = api.postChatMediaUrl(
-                bearer,
-                com.example.data.remote.ChatMediaUrlRequestDto(chatId = chatId, messageId = messageId, variant = "thumb")
-            )
-            val body = if (res.isSuccessful) res.body() else null
-            // Only a thumb answer is a thumbnail: with the pipeline off the server answers with the
-            // original and no variant, and the bubble keeps the URI it already has.
-            if (body?.variant == "thumb") body.url?.takeIf { it.isNotBlank() } else null
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Throwable) {
-            null
-        }
     }
 
 /**
@@ -299,25 +305,32 @@ internal suspend fun AyerRepository.chatMediaThumbUrlImpl(chatId: String, messag
  * processing failure and a lost request all leave the image exactly as uploaded, and the bubble falls
  * back to the original.
  */
-internal suspend fun AyerRepository.finalizeChatMediaImpl(chatId: String, messageId: String, paid: Boolean): Boolean =
-    if (chatId.isBlank() || messageId.isBlank()) {
-        false
-    } else {
-        val api = platformApi
-        val bearer = getBearerHeader()
-        if (api == null || bearer == null) false else try {
-            val res = api.postChatMediaFinalize(
-                bearer,
-                com.example.data.remote.ChatMediaFinalizeRequestDto(
-                    chatId = chatId,
-                    messageId = messageId,
-                    kind = if (paid) "paid" else "chat"
-                )
+internal suspend fun AyerRepository.finalizeChatMediaImpl(chatId: String, messageId: String, paid: Boolean): Boolean {
+    val api = platformApi
+    val bearer = getBearerHeader()
+    return if (api != null && bearer != null) requestFinalize(api, bearer, chatId, messageId, paid) else false
+}
+
+/** The request itself, kept out of the caller so neither function nests or returns more than once. */
+private suspend fun requestFinalize(
+    api: BackendPlatformApi,
+    bearer: String,
+    chatId: String,
+    messageId: String,
+    paid: Boolean
+): Boolean =
+    if (chatId.isBlank() || messageId.isBlank()) false else try {
+        val res = api.postChatMediaFinalize(
+            bearer,
+            com.example.data.remote.ChatMediaFinalizeRequestDto(
+                chatId = chatId,
+                messageId = messageId,
+                kind = if (paid) "paid" else "chat"
             )
-            res.isSuccessful && res.body()?.derived == true
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Throwable) {
-            false
-        }
+        )
+        res.isSuccessful && res.body()?.derived == true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Throwable) {
+        false
     }

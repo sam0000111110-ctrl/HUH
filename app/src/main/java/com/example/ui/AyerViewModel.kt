@@ -4802,13 +4802,12 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
      */
     suspend fun chatMediaThumbUrl(friendId: String, messageId: String): String? {
         val myUid = currentUserUid()
-        return if (
-            myUid.isBlank() || friendId.isBlank() || messageId.isBlank() ||
-            !featureFlags.value.imagePipelineEnabled
-        ) {
-            null
-        } else {
+        val enabled = featureFlags.value.imagePipelineEnabled
+        val addressesAThread = myUid.isNotBlank() && friendId.isNotBlank() && messageId.isNotBlank()
+        return if (enabled && addressesAThread) {
             repository.chatMediaThumbUrl(repository.privateChatId(myUid, friendId), messageId)
+        } else {
+            null
         }
     }
 
