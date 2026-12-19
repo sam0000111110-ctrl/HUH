@@ -809,16 +809,20 @@ fun UserProfileScreen(
             item {
                 AnimatedEntranceCard(index = 10) {
                     PrivacySettingsCard(
-                        profileVisibility = profileVisibility,
-                        onSelectVisibility = { viewModel.setProfileVisibility(it) },
-                        directMessagePermission = directMessagePermission,
-                        onSelectMessagePermission = { viewModel.setDirectMessagePermission(it) },
-                        showOnlineStatus = showOnlineStatus,
-                        onToggleOnlineStatus = { viewModel.setShowOnlineStatus(it) },
-                        hideLocationInMatch = hideLocationInMatch,
-                        onToggleHideLocation = { viewModel.setHideLocationInMatch(it) },
-                        analyticsSharingEnabled = analyticsSharingEnabled,
-                        onToggleAnalyticsSharing = { viewModel.setAnalyticsSharing(it) }
+                        state = PrivacySettingsState(
+                            profileVisibility = profileVisibility,
+                            directMessagePermission = directMessagePermission,
+                            showOnlineStatus = showOnlineStatus,
+                            hideLocationInMatch = hideLocationInMatch,
+                            analyticsSharingEnabled = analyticsSharingEnabled
+                        ),
+                        actions = PrivacySettingsActions(
+                            onSelectVisibility = { viewModel.setProfileVisibility(it) },
+                            onSelectMessagePermission = { viewModel.setDirectMessagePermission(it) },
+                            onToggleOnlineStatus = { viewModel.setShowOnlineStatus(it) },
+                            onToggleHideLocation = { viewModel.setHideLocationInMatch(it) },
+                            onToggleAnalyticsSharing = { viewModel.setAnalyticsSharing(it) }
+                        )
                     )
                 }
             }

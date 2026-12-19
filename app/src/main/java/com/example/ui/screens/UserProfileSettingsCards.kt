@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -793,22 +794,34 @@ fun SuggestionChipPill(
         }
     }
 }
-
 /**
  * Card 10.5: Privacy Settings & Visibility Control
+ *
+ * The card is a shell and each section below is its own composable. It used to be one function of
+ * 261 lines with eleven parameters, and the analytics row is what pushed it over both of detekt's
+ * limits; splitting is the fix, not raising the thresholds. [PrivacySettingsState] and
+ * [PrivacySettingsActions] carry the values and the callbacks, so the card takes three parameters.
  */
+data class PrivacySettingsState(
+    val profileVisibility: com.example.data.model.ProfileVisibilityOption,
+    val directMessagePermission: com.example.data.model.DirectMessagePermission,
+    val showOnlineStatus: Boolean,
+    val hideLocationInMatch: Boolean,
+    val analyticsSharingEnabled: Boolean
+)
+
+data class PrivacySettingsActions(
+    val onSelectVisibility: (com.example.data.model.ProfileVisibilityOption) -> Unit,
+    val onSelectMessagePermission: (com.example.data.model.DirectMessagePermission) -> Unit,
+    val onToggleOnlineStatus: (Boolean) -> Unit,
+    val onToggleHideLocation: (Boolean) -> Unit,
+    val onToggleAnalyticsSharing: (Boolean) -> Unit
+)
+
 @Composable
 fun PrivacySettingsCard(
-    profileVisibility: com.example.data.model.ProfileVisibilityOption,
-    onSelectVisibility: (com.example.data.model.ProfileVisibilityOption) -> Unit,
-    directMessagePermission: com.example.data.model.DirectMessagePermission,
-    onSelectMessagePermission: (com.example.data.model.DirectMessagePermission) -> Unit,
-    showOnlineStatus: Boolean,
-    onToggleOnlineStatus: (Boolean) -> Unit,
-    hideLocationInMatch: Boolean,
-    onToggleHideLocation: (Boolean) -> Unit,
-    analyticsSharingEnabled: Boolean,
-    onToggleAnalyticsSharing: (Boolean) -> Unit,
+    state: PrivacySettingsState,
+    actions: PrivacySettingsActions,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -825,263 +838,271 @@ fun PrivacySettingsCard(
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = HuhTheme.colors.primary.copy(alpha = 0.15f),
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Security,
-                            contentDescription = null,
-                            tint = HuhTheme.colors.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-                Column {
-                    Text(
-                        text = stringResource(R.string.up_privacy_title),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = HuhTheme.colors.textPrimary
-                    )
-                    Text(
-                        text = stringResource(R.string.up_privacy_desc),
-                        fontSize = 11.sp,
-                        color = HuhTheme.colors.textSecondary
-                    )
-                }
-            }
+            PrivacyCardHeader()
+
+            PrivacyVisibilitySection(
+                profileVisibility = state.profileVisibility,
+                onSelectVisibility = actions.onSelectVisibility
+            )
+
+            PrivacyMessageSection(
+                directMessagePermission = state.directMessagePermission,
+                onSelectMessagePermission = actions.onSelectMessagePermission
+            )
 
             HorizontalDivider(color = Color.Gray.copy(alpha = 0.15f))
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Visibility,
-                        contentDescription = null,
-                        tint = HuhTheme.colors.secondary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.up_profile_visibility),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = HuhTheme.colors.textPrimary
-                    )
-                }
+            PrivacyToggleRow(
+                titleRes = R.string.up_show_online,
+                descriptionRes = R.string.up_show_online_desc,
+                checked = state.showOnlineStatus,
+                onCheckedChange = actions.onToggleOnlineStatus,
+                testTag = "privacy_online_status_switch"
+            )
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("privacy_visibility_selector"),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    com.example.data.model.ProfileVisibilityOption.entries.forEach { option ->
-                        val isSelected = (profileVisibility == option)
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) HuhTheme.colors.primary else HuhTheme.colors.surfaceVariant,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) HuhTheme.colors.primary else Color.Gray.copy(alpha = 0.3f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onSelectVisibility(option) }
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = stringResource(option.titleRes()),
-                                    fontSize = 10.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) Color.White else HuhTheme.colors.textPrimary,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = null,
-                        tint = HuhTheme.colors.gold,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.up_who_can_dm),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = HuhTheme.colors.textPrimary
-                    )
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("privacy_messages_selector"),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    com.example.data.model.DirectMessagePermission.entries.forEach { perm ->
-                        val isSelected = (directMessagePermission == perm)
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) HuhTheme.colors.gold.copy(alpha = 0.15f) else HuhTheme.colors.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) HuhTheme.colors.gold else Color.Gray.copy(alpha = 0.2f)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onSelectMessagePermission(perm) }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(perm.titleRes()),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) HuhTheme.colors.gold else HuhTheme.colors.textPrimary
-                                    )
-                                    Text(
-                                        text = stringResource(perm.descRes()),
-                                        fontSize = 10.sp,
-                                        color = HuhTheme.colors.textSecondary
-                                    )
-                                }
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = HuhTheme.colors.gold,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            HorizontalDivider(color = Color.Gray.copy(alpha = 0.15f))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.up_show_online),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = HuhTheme.colors.textPrimary
-                    )
-                    Text(
-                        text = stringResource(R.string.up_show_online_desc),
-                        fontSize = 10.sp,
-                        color = HuhTheme.colors.textSecondary
-                    )
-                }
-                Switch(
-                    checked = showOnlineStatus,
-                    onCheckedChange = onToggleOnlineStatus,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = HuhTheme.colors.primary
-                    ),
-                    modifier = Modifier.testTag("privacy_online_status_switch")
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.up_hide_location),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = HuhTheme.colors.textPrimary
-                    )
-                    Text(
-                        text = stringResource(R.string.up_hide_location_desc),
-                        fontSize = 10.sp,
-                        color = HuhTheme.colors.textSecondary
-                    )
-                }
-                Switch(
-                    checked = hideLocationInMatch,
-                    onCheckedChange = onToggleHideLocation,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = HuhTheme.colors.primary
-                    ),
-                    modifier = Modifier.testTag("privacy_hide_location_switch")
-                )
-            }
+            PrivacyToggleRow(
+                titleRes = R.string.up_hide_location,
+                descriptionRes = R.string.up_hide_location_desc,
+                checked = state.hideLocationInMatch,
+                onCheckedChange = actions.onToggleHideLocation,
+                testTag = "privacy_hide_location_switch"
+            )
 
             // Product analytics, and the person's own answer to it. On by default when the app has
             // the feature on; turning it off stops the events immediately and is remembered
             // (docs/PRODUCT_ANALYTICS.md). It stops what is sent from now on; it does not erase
-            // anything already sent, which the doc says in the same words.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // anything already sent, and the doc says so in the same words.
+            PrivacyToggleRow(
+                titleRes = R.string.up_analytics_sharing,
+                descriptionRes = R.string.up_analytics_sharing_desc,
+                checked = state.analyticsSharingEnabled,
+                onCheckedChange = actions.onToggleAnalyticsSharing,
+                testTag = "privacy_analytics_sharing_switch"
+            )
+        }
+    }
+}
+
+/** The card's title row and the rule under it. */
+@Composable
+private fun PrivacyCardHeader() {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = HuhTheme.colors.primary.copy(alpha = 0.15f),
+                modifier = Modifier.size(38.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.up_analytics_sharing),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = HuhTheme.colors.textPrimary
-                    )
-                    Text(
-                        text = stringResource(R.string.up_analytics_sharing_desc),
-                        fontSize = 10.sp,
-                        color = HuhTheme.colors.textSecondary
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Security,
+                        contentDescription = null,
+                        tint = HuhTheme.colors.primary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
-                Switch(
-                    checked = analyticsSharingEnabled,
-                    onCheckedChange = onToggleAnalyticsSharing,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = HuhTheme.colors.primary
-                    ),
-                    modifier = Modifier.testTag("privacy_analytics_sharing_switch")
+            }
+            Column {
+                Text(
+                    text = stringResource(R.string.up_privacy_title),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = HuhTheme.colors.textPrimary
+                )
+                Text(
+                    text = stringResource(R.string.up_privacy_desc),
+                    fontSize = 11.sp,
+                    color = HuhTheme.colors.textSecondary
                 )
             }
         }
+
+        HorizontalDivider(color = Color.Gray.copy(alpha = 0.15f))
+    }
+}
+
+/** Who can see the profile. */
+@Composable
+private fun PrivacyVisibilitySection(
+    profileVisibility: com.example.data.model.ProfileVisibilityOption,
+    onSelectVisibility: (com.example.data.model.ProfileVisibilityOption) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Visibility,
+                contentDescription = null,
+                tint = HuhTheme.colors.secondary,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = stringResource(R.string.up_profile_visibility),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = HuhTheme.colors.textPrimary
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("privacy_visibility_selector"),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            com.example.data.model.ProfileVisibilityOption.entries.forEach { option ->
+                val isSelected = (profileVisibility == option)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) HuhTheme.colors.primary else HuhTheme.colors.surfaceVariant,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) HuhTheme.colors.primary else Color.Gray.copy(alpha = 0.3f)
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelectVisibility(option) }
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(option.titleRes()),
+                            fontSize = 10.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isSelected) Color.White else HuhTheme.colors.textPrimary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Who may send a direct message. */
+@Composable
+private fun PrivacyMessageSection(
+    directMessagePermission: com.example.data.model.DirectMessagePermission,
+    onSelectMessagePermission: (com.example.data.model.DirectMessagePermission) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = null,
+                tint = HuhTheme.colors.gold,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = stringResource(R.string.up_who_can_dm),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = HuhTheme.colors.textPrimary
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("privacy_messages_selector"),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            com.example.data.model.DirectMessagePermission.entries.forEach { perm ->
+                val isSelected = (directMessagePermission == perm)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) HuhTheme.colors.gold.copy(alpha = 0.15f) else HuhTheme.colors.surfaceVariant.copy(alpha = 0.5f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) HuhTheme.colors.gold else Color.Gray.copy(alpha = 0.2f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelectMessagePermission(perm) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(perm.titleRes()),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) HuhTheme.colors.gold else HuhTheme.colors.textPrimary
+                            )
+                            Text(
+                                text = stringResource(perm.descRes()),
+                                fontSize = 10.sp,
+                                color = HuhTheme.colors.textSecondary
+                            )
+                        }
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = HuhTheme.colors.gold,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One labelled switch: the shape all three of the card's toggles have. */
+@Composable
+private fun PrivacyToggleRow(
+    @StringRes titleRes: Int,
+    @StringRes descriptionRes: Int,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(titleRes),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = HuhTheme.colors.textPrimary
+            )
+            Text(
+                text = stringResource(descriptionRes),
+                fontSize = 10.sp,
+                color = HuhTheme.colors.textSecondary
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = HuhTheme.colors.primary
+            ),
+            modifier = Modifier.testTag(testTag)
+        )
     }
 }
 

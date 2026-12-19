@@ -31,7 +31,7 @@ class AnalyticsGateTest {
     }
 
     override fun log(record: AnalyticsRecord) {
-      if (failOnLog) throw IllegalStateException("the sink is broken")
+      if (failOnLog) error("the sink is broken")
       records += record
     }
   }
