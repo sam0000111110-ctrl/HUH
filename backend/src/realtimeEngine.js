@@ -150,6 +150,9 @@ export class RealtimeBroadcastAndMatchEngine {
     // pruned on read and swept once a minute, and forgotten on a restart exactly as the queue is.
     this.recentPartners = new Map();
     this.partnerMemorySweptAtMs = 0;
+    // The server's publish caps by room kind, or null per kind (see setPublishCaps). Null is the
+    // default and the flag-off path: a token with no cap in it, exactly as before.
+    this.publishCaps = { call: null, match: null, stream: null };
   }
 
   setStreamTokenRefresh({ enabled = false } = {}) {
@@ -212,6 +215,30 @@ export class RealtimeBroadcastAndMatchEngine {
     return this.streamAdmission;
   }
 
+  /**
+   * The publish caps this engine puts in the tokens it mints, by room kind, or null per kind.
+   *
+   * Set once at boot from `livekitCost.js` (`LIVEKIT_COST_CAPS_ENABLED`). Null for a kind mints the
+   * token this engine minted before the cap existed. A viewer is never given one: it does not
+   * publish, so there is nothing for it to cap.
+   */
+  setPublishCaps({ call = null, match = null, stream = null } = {}) {
+    const normalise = (cap) => (cap && Number(cap.maxWidth) > 0 && Number(cap.maxHeight) > 0
+      ? {
+          maxWidth: Number(cap.maxWidth),
+          maxHeight: Number(cap.maxHeight),
+          maxBitrateBps: Math.max(0, Number(cap.maxBitrateBps) || 0),
+          maxFramerate: Math.max(0, Number(cap.maxFramerate) || 0)
+        }
+      : null);
+    this.publishCaps = { call: normalise(call), match: normalise(match), stream: normalise(stream) };
+    return this.publishCaps;
+  }
+
+  _publishCapFor(kind) {
+    return this.publishCaps?.[kind] || null;
+  }
+
   liveStreamCount() {
     let count = 0;
     for (const s of this.streams.values()) if (s.status === 'LIVE') count += 1;
@@ -242,7 +269,7 @@ export class RealtimeBroadcastAndMatchEngine {
     return { queuedMs: Date.now() - startedAt };
   }
 
-  _mintToken({ identity, name, roomName, canPublish, canSubscribe = true, metadata = {} }) {
+  _mintToken({ identity, name, roomName, canPublish, canSubscribe = true, publishCap = null, metadata = {} }) {
     if (!this.apiKey || !this.apiSecret) {
       return {
         token: `pending_lk_${crypto.randomUUID().slice(0, 12)}`,
@@ -260,6 +287,7 @@ export class RealtimeBroadcastAndMatchEngine {
       canPublish,
       canSubscribe,
       canPublishData: true,
+      publishCap,
       metadata,
       nowSec: Math.floor(this.now() / 1000)
     });
@@ -520,6 +548,7 @@ export class RealtimeBroadcastAndMatchEngine {
               roomName,
               canPublish: true,
               canSubscribe: true,
+              publishCap: this._publishCapFor('match'),
               metadata: { matchId, chatType: normalizedType }
             })
           : { token: '', expiresAtMs: this.now() + 300_000, livekitConfigured: true };
@@ -531,6 +560,7 @@ export class RealtimeBroadcastAndMatchEngine {
               roomName,
               canPublish: true,
               canSubscribe: true,
+              publishCap: this._publishCapFor('match'),
               metadata: { matchId, chatType: normalizedType }
             })
           : { token: '', expiresAtMs: this.now() + 300_000, livekitConfigured: true };
@@ -773,6 +803,7 @@ export class RealtimeBroadcastAndMatchEngine {
       canPublish: true,
       canSubscribe: true,
       canPublishData: true,
+      publishCap: this._publishCapFor('stream'),
       metadata: { streamId: id, role: 'HOST' }
     });
 
@@ -1059,6 +1090,7 @@ export class RealtimeBroadcastAndMatchEngine {
       canPublish: isHost,
       canSubscribe: true,
       canPublishData: true,
+      publishCap: isHost ? this._publishCapFor('stream') : null,
       metadata: { streamId, role: isHost ? 'HOST' : 'VIEWER' }
     });
 
@@ -1410,6 +1442,7 @@ export class RealtimeBroadcastAndMatchEngine {
       canPublish: isHost,
       canSubscribe: true,
       canPublishData: true,
+      publishCap: isHost ? this._publishCapFor('stream') : null,
       metadata: { streamId: stream.id, role: isHost ? 'HOST' : 'VIEWER' }
     });
     return {

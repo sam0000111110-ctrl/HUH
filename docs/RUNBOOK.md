@@ -407,3 +407,51 @@ used, a balance off by a reservation) in tests that were never at fault.
 **[ran]** without a PostgreSQL the suite still runs: 1855 tests, 1731 pass, 0 fail, 124 skipped, all of
 them `no Postgres configured`. The skipped half is the half that matters for money, so a green run
 without a database is not a green run.
+
+## 10. LiveKit cost is running hot
+
+**Know:** `HuhLiveKitBudgetBurn` fired (estimated LiveKit spend above USD 12/hour for 15 minutes), or
+`HuhLiveKitPlanCeiling` fired (more than 900 people connected at once, against a plan ceiling of
+1,000). The first is about money, the second is about the wall the plan ends at.
+
+**First, read what the alert is made of.** `livekit_estimated_cost_usd_total` is an **estimate**:
+participant-seconds this server counted, times a bitrate assumption, at LiveKit's published rates.
+It is not an invoice. Two things it cannot see: what the provider actually bills, and a room that
+opened and closed inside one 60-second sample. So the first question is whether the traffic is real,
+not whether the number is exact.
+
+```
+# where the estimate is coming from, by room kind
+sum by (kind) (rate(livekit_participant_seconds_total[5m])) * 60      # participant-minutes/minute
+sum by (kind) (livekit_connected_participants)                        # people in rooms now
+sum by (kind) (rate(livekit_estimated_cost_usd_total[30m])) * 3600    # estimated USD/hour
+```
+
+**If participant-minutes are real and large:** that is traffic, and the levers in order are the
+admission caps that already exist - `MAX_CONCURRENT_CALLS` and `MAX_CONCURRENT_STREAMS` in
+`deploy/.env` (see `docs/CAPACITY_LIMITS.md`) - which refuse a new call or broadcast with a clear busy
+message and charge nothing, rather than degrading the people already connected. Do not start turning
+off the call features themselves; a call that ends for a cost reason is a bug report and a refund.
+
+**If participant-minutes are small and the dollars are large:** the bitrate assumption is wrong for
+what clients publish. Check `livekit_publish_cap_exceeded_total{kind}`. A large number there with
+`LIVEKIT_COST_CAPS_ENABLED=true` means clients are publishing above the cap. The app applies the
+bitrate ceiling itself (`PublishCapPolicy`), so a non-zero counter means either an app build older
+than that change or a client that ignores the cap. It is evidence, not a fault to fix by editing the
+assumption. Note that the cap is a **bitrate** cap, not a resolution one: LiveKit does not refuse a
+publication above it, so the counter is the only proof it is being honoured.
+
+**If the connections are not real:** one room per person, a rejoin loop, or a client that never leaves
+looks the same as traffic from here. Check `livekit_rooms_open{kind}` against the number of calls and
+broadcasts the admin dashboard shows; a gap is a client or a webhook problem, not a bill.
+
+**For `HuhLiveKitPlanCeiling`:** 1,000 concurrent connections is the Ship plan's included ceiling and
+the launch target at the same time. Above 900, decide before 1,000: either the plan changes (Sam's
+decision, not the server's) or `MAX_CONCURRENT_CALLS` and `MAX_CONCURRENT_STREAMS` go down until the
+peak fits. A connection refused by our own cap is a message to a user; a connection refused by the
+provider at the ceiling is a call that cannot start with nothing to explain it.
+
+**What this does not cover:** there is no automatic cost brake. Nothing in the backend stops a call or
+a stream because money was spent; the only limits are the admission caps and the plan. Raising the
+alert threshold is not a fix - if the estimate is above the threshold on ordinary traffic, the plan is
+the thing to talk about, and that is Sam's call.

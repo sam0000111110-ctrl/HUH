@@ -270,7 +270,7 @@ class CallLiveKitEngine internal constructor(
 
             if (publishMedia) {
                 createdRoom.localParticipant.setMicrophoneEnabled(true)
-                applyDataSaverCap(createdRoom, appContext)
+                applyPublishCaps(createdRoom, appContext, token)
                 createdRoom.localParticipant.setCameraEnabled(enableVideo)
 
                 val localCamPub = createdRoom.localParticipant.getTrackPublication(Track.Source.CAMERA)
@@ -513,32 +513,58 @@ class CallLiveKitEngine internal constructor(
     }
 
     /**
-     * Applies the data-saver video cap to this room's camera publish defaults, before the camera is
-     * published. Off unless `dataSaver` is on, and a failure here is logged and skipped: a call must
-     * never fail to start because a bitrate cap could not be set.
+     * Applies the publish caps to this room's camera publish defaults, before the camera is
+     * published: the data-saver cap when `dataSaver` is on, and the cap the server put in this
+     * token (`PublishCapPolicy`, `docs/LIVEKIT_COST.md`). A failure here is logged and skipped: a
+     * call must never fail to start because a bitrate cap could not be set.
      *
      * The relayed half of the policy is deliberately not wired: LiveKit's public API does not expose
      * the selected ICE candidate pair, so the app cannot tell a relayed call from a direct one and
      * capping on a guess would cost quality for nothing. On mobile data the cap is the server's
      * `videoBitrateMobileKbps`.
      */
-    private fun applyDataSaverCap(room: Room, context: Context) {
-        if (!CallReliabilityRuntime.isOn { it.dataSaver }) return
-        val policy = CallNetworkPolicy(CallReliabilityRuntime.config())
-        val bps = policy.videoEncodingBps(
-            onMobileData = CallNetworkWatcher.isOnMobileData(context),
-            relayed = false
-        ) ?: return
+    private fun applyPublishCaps(room: Room, context: Context, token: String) {
+        val dataSaverBps = if (CallReliabilityRuntime.isOn { it.dataSaver }) {
+            CallNetworkPolicy(CallReliabilityRuntime.config()).videoEncodingBps(
+                onMobileData = CallNetworkWatcher.isOnMobileData(context),
+                relayed = false
+            )
+        } else {
+            null
+        }
+        // The cap the server put in this token (`PublishCapPolicy`). Null when the server did not
+        // issue one, which is the flag-off path: the publish settings are then exactly what the
+        // data-saver block above makes them.
+        val serverCap = PublishCapPolicy.fromToken(token)
+        if (dataSaverBps == null && serverCap == null) return
         try {
             val participant = room.localParticipant
             val defaults = participant.videoTrackPublishDefaults
-            val fps = defaults.videoEncoding?.maxFps ?: DEFAULT_CAMERA_FPS
-            participant.videoTrackPublishDefaults = defaults.copy(
-                videoEncoding = VideoEncoding(maxBitrate = bps, maxFps = fps)
+            val current = defaults.videoEncoding
+            val currentBps = current?.maxBitrate ?: 0
+            val fps = current?.maxFps ?: DEFAULT_CAMERA_FPS
+            val bps = when {
+                dataSaverBps == null -> currentBps
+                currentBps <= 0 -> dataSaverBps
+                else -> minOf(currentBps, dataSaverBps)
+            }
+            val encoding = when {
+                serverCap == null -> VideoEncoding(maxBitrate = bps, maxFps = fps)
+                else -> PublishCapPolicy.capEncoding(
+                    current = VideoEncoding(maxBitrate = bps, maxFps = fps),
+                    cap = serverCap,
+                    fallbackFps = fps
+                )
+            }
+            participant.videoTrackPublishDefaults = defaults.copy(videoEncoding = encoding)
+            Log.i(
+                TAG,
+                "publish caps: camera at ${encoding.maxBitrate / 1000} kbps, ${encoding.maxFps}fps"
+                    + (serverCap?.let { " (server cap ${it.maxWidth}x${it.maxHeight})" } ?: "")
             )
-            Log.i(TAG, "data saver: camera capped at ${bps / 1000} kbps, ${fps}fps")
         } catch (t: Throwable) {
-            Log.w(TAG, "data saver cap skipped: ${t.message}")
+            // A cap that cannot be set must never stop a call from starting.
+            Log.w(TAG, "publish caps skipped: ${t.message}")
         }
     }
 

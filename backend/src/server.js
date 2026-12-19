@@ -36,7 +36,7 @@ import {
   weakEtag
 } from './hardening.js';
 import { createAccountGate } from './accountGate.js';
-import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js';
+import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js'; import { publishCapFor, resolveLiveKitCostConfig } from './livekitCost.js'; import { createLiveKitCostMeter } from './livekitCostMeter.js';
 import { createPubsubOidcVerifier } from './pubsubOidc.js';
 import { createAppCheckVerifier, isAppCheckExemptPath, resolveAppCheckMode, appCheckBootWarning, APP_CHECK_MODES } from './appCheck.js';
 import { installOutboundFetchGuard } from './outboundHttp.js';
@@ -758,6 +758,17 @@ export function createCallServer({
   const featureFlags = resolveFeatureFlags(env);
   // Call-reliability thresholds and flags: one place, resolved once, served to the app.
   const callReliabilityConfig = resolveCallReliabilityConfig(env);
+  // LiveKit cost control: the publish caps the tokens carry, and the meter that prices the rooms.
+  // Off unless LIVEKIT_COST_CAPS_ENABLED is on, and off means every token below is minted exactly
+  // as it was before this existed. See docs/LIVEKIT_COST.md for what is measured and what is
+  // arithmetic.
+  const livekitCost = resolveLiveKitCostConfig(env);
+  callEngine.setPublishCap?.(publishCapFor('call', livekitCost));
+  realtimeEngine.setPublishCaps?.({
+    call: publishCapFor('call', livekitCost),
+    match: publishCapFor('match', livekitCost),
+    stream: publishCapFor('stream', livekitCost)
+  });
   // What a reconnect may be free for, and whether a client's claim is believed at all.
   callEngine.setReconnectPolicy({
     honestConnected: callReliabilityConfig.flags.honestConnected,
@@ -824,7 +835,7 @@ export function createCallServer({
   const callStateSweeper = new CallStateSweeper({ config: callReliabilityConfig });
   // A short-lived token a client may hold before it needs one, so accepting a call can join
   // without waiting for a round trip. Off unless CALL_RELIABILITY_STARTUP_SPEED is on.
-  const callPrewarm = new CallPrewarmCache({ config: callReliabilityConfig });
+  const callPrewarm = new CallPrewarmCache({ config: callReliabilityConfig, publishCap: publishCapFor('call', livekitCost) });
   // App copy overrides: Postgres when the ledger is in Postgres, memory otherwise (a
   // single instance with no database has nowhere else to keep them).
   const copyStore = appCopyStore || (env.DATABASE_URL ? new PostgresAppCopyStore({ getPool }) : new MemoryAppCopyStore());
@@ -880,6 +891,22 @@ export function createCallServer({
   // so the alert rules in deploy/alerts can see it. Optional: a service built without a registry
   // keeps its log line only.
   push.attachObservability?.({ metrics });
+  // The LiveKit cost meter. It reads room state this process already holds once a minute and writes
+  // counters, so it cannot fail a request and needs nothing from the provider. The gauges are the
+  // live driver (people in rooms, rooms open); the counters are what the budget alert burns on
+  // (deploy/alerts/huh-alerts.yml, docs/LIVEKIT_COST.md). Always on, because a cost nobody measures
+  // is the thing this was added to fix; the caps it prices are the flag.
+  const livekitCostMeter = createLiveKitCostMeter({ callEngine, realtimeEngine, metrics, config: livekitCost });
+  const livekitCostTimer = setInterval(() => {
+    try {
+      livekitCostMeter.tick();
+    } catch (err) {
+      console.warn(`[ayer-calls-backend] livekit cost sample failed: ${err?.message || 'UNKNOWN'}`);
+    }
+  }, livekitCost.sampleIntervalMs);
+  // Unref'd, so it never holds the process open, and not cleared in the shutdown handler: it writes
+  // counters from maps that are read-only at that point, and a tick during draining costs nothing.
+  livekitCostTimer.unref();
   /**
    * Tell the person an invite is for, when they already have an account to be told on.
    *
@@ -1856,7 +1883,7 @@ export function createCallServer({
   // creates further down (the billing scheduler, for one). The HTTP handler below only
   // reads them when a request arrives, and none can arrive before this function returns.
   const catalogRoutes = createCatalogRoutes({ callEngine, callReliabilityConfig, env, featureFlags, getLedger, sendJson, tokenVerifier });
-  const webhooksRoutes = createWebhooksRoutes({ apiSecret, callEngine, callReliabilityConfig, callTelemetry, env, fetchImpl, getCallStoreAndHydrate, getLedger, parseBoolFlag, persistCallMutation, playBillingSubscriptionVerifier, pubsubOidc, readJsonBody, readRawBody, realtimeEngine, secretsMatch, sendJson, syncEntitlementClaims });
+  const webhooksRoutes = createWebhooksRoutes({ apiSecret, callEngine, callReliabilityConfig, callTelemetry, env, livekitCost, metrics, fetchImpl, getCallStoreAndHydrate, getLedger, parseBoolFlag, persistCallMutation, playBillingSubscriptionVerifier, pubsubOidc, readJsonBody, readRawBody, realtimeEngine, secretsMatch, sendJson, syncEntitlementClaims });
   const authRoutes = createAuthRoutes({ accountGate, env, featureFlags, logger, readJsonBody, realtimeEngine, sendJson, tokenRevocationEnabled });
   const ranksRoutes = createRanksRoutes({ sendJson });
   const billingRoutes = createBillingRoutes({ assertFeatureEnabled, env, featureFlags, fetchImpl, playBillingConsumer, playBillingSubscriptionVerifier, playBillingVerifier, readJsonBody, sendJson, syncEntitlementClaims });
