@@ -108,7 +108,7 @@ test('a lease that expires returns the job to the next claim, with the attempt c
 });
 
 test('a failure backs off, then dead-letters with the error recorded', { skip, timeout: 60_000 }, async () => {
-  await withDatabase(async ({ queue, pool }) => {
+  await withDatabase(async ({ queue }) => {
     await queue.enqueue({ kind: 'probe', maxAttempts: 2 });
     const [first] = await queue.claim({ workerId: 'w1', limit: 1, leaseMs: 60_000 });
     const afterFirst = await queue.fail({ id: first.id, workerId: 'w1', error: 'first failure', backoffMs: 0 });

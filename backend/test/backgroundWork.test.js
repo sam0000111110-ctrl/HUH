@@ -126,6 +126,7 @@ test('flag off: a disabled pass registers no timer at all', () => {
   const ids = work.timers.map((t) => t.id);
   assert.ok(!ids.includes('play-reconcile'), 'no Play service account, no Play reconcile');
   assert.ok(!ids.includes('retention-purge'), 'retention is off by default');
+  assert.ok(calls.includes('leaderboard.start'), 'the snapshot keeps its own scheduler in timer mode');
   assert.ok(ids.includes('media-quota-sweep'));
   assert.equal(timers.timeouts.filter((t) => t.ms === 30_000).length, 0, 'the 30 s boot pass belongs to Play reconcile');
 });
@@ -178,6 +179,7 @@ test('flag on: the worker gets the intervals and retry budgets from the spec tab
     ...timers
   });
   const options = jobs.built[0].options;
+  assert.ok(!calls.includes('leaderboard.start'), 'in job mode the snapshot runs from the queue');
   assert.equal(options.pollIntervalMs, 2_500);
   assert.equal(options.schedulerIntervalMs, 9_000);
   assert.equal(options.leaseMs, 600_000);
@@ -218,6 +220,7 @@ test('flag parsing: unset, empty, false, and a value that is not a boolean all m
     });
     assert.equal(work.jobsEnabled, false, `BACKGROUND_JOBS_ENABLED=${String(value)} must be off`);
     assert.equal(jobs.built.length, 0);
+    assert.ok(calls.includes('leaderboard.start'), `BACKGROUND_JOBS_ENABLED=${String(value)} must keep the timer path`);
   }
 });
 
