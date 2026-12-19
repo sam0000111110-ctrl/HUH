@@ -1,6 +1,20 @@
 # Caddy gets the https certificate for HUH_DOMAIN on its own (Let's Encrypt),
 # as long as the domain's A record already points at this server and ports 80
 # and 443 are open.
+#
+# The proxy is readiness-gated. The backend answers /ready with 503 from the moment it handles
+# SIGTERM and finishes its in-flight requests before it exits (backend/src/gracefulShutdown.js), and
+# /ready answers 200 only when the ledger, the call store and the database answer
+# (backend/src/server.js). Caddy asks that question every 2 s, so a draining backend leaves the
+# rotation while it is still able to finish what it accepted, instead of after it has gone.
+#
+# There is one upstream, and there will be one. Rate limits, the match queue, live rooms and call
+# state live in the process (docs/RESTART_STATE.md), so a second process would split them and answer
+# 404 for a room the other one created. With one upstream a swap has a gap between the old process
+# exiting and the new one passing /ready, and the only thing Caddy can do about a gap is retry -
+# which is safe only for requests that can be repeated. So GET/HEAD/OPTIONS are retried across it,
+# and everything else is refused with 503 and Retry-After rather than retried, because a retried
+# gift is a second gift. docs/DEPLOY_ROLLOUT.md is the long version.
 {$HUH_DOMAIN} {
 	encode zstd gzip
 
@@ -11,10 +25,45 @@
 		-Server
 	}
 
-	# The backend's own /ready endpoint answers 200 only when the ledger and the call store are
-	# there, which is what scripts/deploy.sh polls after the first deploy. /live answers before
-	# either is touched, so it says nothing about whether the stack can serve a request.
-	reverse_proxy backend:8080
+	# Reads: retried for up to 8 s, which covers the whole of a container swap on this box. A read
+	# that arrives while nothing is listening waits instead of failing.
+	@reads method GET HEAD OPTIONS
+	handle @reads {
+		reverse_proxy backend:8080 {
+			# /ready, not /live: /live answers 200 before the ledger or the call store is touched,
+			# so an upstream with a dead database would keep taking traffic. The image healthcheck
+			# and scripts/deploy.sh ask the same question.
+			health_uri /ready
+			health_interval 2s
+			health_timeout 2s
+			lb_try_duration 8s
+			lb_try_interval 250ms
+		}
+	}
+
+	# Everything else, writes included: no retry. A refused connection and a lost response look the
+	# same from here, and repeating a write that the backend may already have committed is worse
+	# than a 503 the client can show.
+	handle {
+		reverse_proxy backend:8080 {
+			health_uri /ready
+			health_interval 2s
+			health_timeout 2s
+		}
+	}
+
+	# While the swap is in progress the proxy has nothing healthy to send to, and Caddy's own answer
+	# to that is a bare 502/503/504. Say the same thing the backend says while it drains - a JSON
+	# error and a Retry-After - so a client that reads either one can try again instead of treating
+	# the deploy as a failure.
+	handle_errors {
+		@unavailable expression {err.status_code} == 502 || {err.status_code} == 503 || {err.status_code} == 504
+		handle @unavailable {
+			header Retry-After "2"
+			header Content-Type "application/json"
+			respond `{"error":"SERVER_RESTARTING","message":"الخدمة تُحدَّث الآن. أعد المحاولة بعد لحظات."}` 503
+		}
+	}
 
 	log {
 		output stdout

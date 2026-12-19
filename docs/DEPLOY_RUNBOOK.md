@@ -254,11 +254,17 @@ containers; this section replaces it.
 ```
 
 Run it from a checkout of the commit you mean to run: it copies the working tree, so the commit you
-have checked out is the commit that runs. In order it rsyncs `backend/` and `deploy/` to `/opt/huh`,
-creates `/opt/huh/deploy/.env` on the first run (generated database password, admin key and metrics
-token), checks the environment, validates the compose file, builds, starts PostgreSQL, runs the
-migrations, starts the backend behind Caddy, installs `/etc/cron.d/huh`, and waits for
-`https://<DOMAIN>/ready`.
+have checked out is the commit that runs, and it refuses a dirty tree because the image tag would then
+name code that is not what ships. In order it rsyncs `backend/` and `deploy/` to `/opt/huh`, creates
+`/opt/huh/deploy/.env` on the first run (generated database password, admin key and metrics token),
+checks the environment, validates the compose file, validates the Caddyfile in a throwaway container,
+builds `huh-backend:<commit>`, starts PostgreSQL, runs the migrations from that image, starts and
+reloads Caddy, drains the old backend, starts the new one, waits for `https://<DOMAIN>/ready`, records
+the tag it replaced in `deploy/.deploy-state`, and installs `/etc/cron.d/huh`.
+
+Every step, the proof that it happened, and what the script prints when one fails is
+`docs/DEPLOY_ROLLOUT.md`. The short version: the image is tagged with the commit, the previous tag
+stays on disk, and going back is `./scripts/rollback.sh root@<SERVER_IP>` - no rebuild.
 
 On a fresh box the first run **stops** at the environment check, by design: `.env` has blanks only you
 can fill. Fill them (3c) and run the command it prints, or run the deploy again.
@@ -282,7 +288,7 @@ only values the compose overrides are `NODE_ENV`, `PORT`, `DATABASE_URL`, `PG_SS
 ### 3d. What runs, and where
 
 ```
-cd /opt/huh && docker compose -f deploy/docker-compose.prod.yml ps
+cd /opt/huh && ./deploy/compose.sh ps
 ```
 
 Four services: `db` (PostgreSQL 16 on the named volume `huh-pgdata`), `migrate` (runs
@@ -290,10 +296,16 @@ Four services: `db` (PostgreSQL 16 on the named volume `huh-pgdata`), `migrate` 
 `caddy` (80 and 443, the only published ports). The backend does not start unless `migrate` exited 0,
 so a failed migration leaves the previous backend running rather than half a schema.
 
+The backend and the migrate service run `huh-backend:<commit>`, and the compose refuses to start
+without a tag. `deploy/compose.sh` reads the tag that is serving out of `deploy/.deploy-state` and
+passes it, so use it for every by-hand command - `./deploy/compose.sh ps`, `./deploy/compose.sh logs`
+- instead of calling `docker compose` directly, which would need `HUH_IMAGE_TAG` in the environment.
+Which versions are on the machine is `./scripts/rollback.sh root@<SERVER_IP> --list`.
+
 Logs, which the incident runbook assumes:
 
 ```
-docker compose -f deploy/docker-compose.prod.yml logs --tail=200 backend caddy
+./deploy/compose.sh logs --tail=200 backend caddy
 ```
 
 ### 3e. The database, if you need it directly
@@ -302,12 +314,12 @@ docker compose -f deploy/docker-compose.prod.yml logs --tail=200 backend caddy
 the host needs no PostgreSQL client of its own.
 
 ```
-cd /opt/huh && docker compose -f deploy/docker-compose.prod.yml exec -T db psql -U huh -d huh -c '\dt'
+cd /opt/huh && ./deploy/compose.sh exec -T db psql -U huh -d huh -c '\dt'
 ```
 
 The database is `huh`, the role is `huh`, and `HUH_DB_PASSWORD` in `deploy/.env` is the password. The
 database is not published on the host, which is why every command here goes through
-`docker compose exec`.
+`./deploy/compose.sh exec`.
 ### 3f. On the build machine: the address the app calls
 
 The app does not take a server address at runtime. `app/build.gradle.kts:59-65` (`dotEnvFile`) reads the repo-root `.env` at configure time and `app/build.gradle.kts:152` writes it into `BuildConfig.CALL_BACKEND_URL`, so the address is fixed by the build:
@@ -390,6 +402,16 @@ ssh root@<SERVER_IP> 'cd /opt/huh && ./deploy/check-env.sh deploy/.env deploy'
 *Check:* `==> /opt/huh/deploy/.env: every value the first deploy needs is set`, exit 0. Every key and
 where its value comes from is section 1g. Two of them are not a value to copy: the admin uid needs an
 account that has signed in once, and the Firebase Admin key is one you generate in the console.
+
+**Step 6b - WSL Ubuntu: prove the rollback before you need it.**
+
+```
+cd ~/HUH && ./scripts/rollback.sh root@<SERVER_IP> --list
+```
+
+*Check:* it prints what is serving, the state file, and the tags on the machine. On a first deploy
+there is one tag and no `PREVIOUS_TAG`, which is correct: there is nothing to go back to yet. From the
+second deploy on, this is the list you read at 2am instead of guessing.
 
 **Step 7 - WSL Ubuntu: the deploy again.**
 
@@ -493,7 +515,7 @@ Run these from anywhere; replace `<DOMAIN>`.
 | `curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/pricing` | `200` | `502` is Caddy up and the backend container down; `429` is the rate limiter answering |
 | `curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/api/wallet/spend -X POST` | `401` | `500` means the request reached the handler and failed inside it |
 
-The healthy startup log, from `docker compose -f deploy/docker-compose.prod.yml logs --tail=50 backend`:
+The healthy startup log, from `./deploy/compose.sh logs --tail=50 backend`:
 
 ```
 [ayer-calls-backend] Ready (ledger=postgres, calls=postgres)
@@ -510,12 +532,12 @@ Last check, on a phone: sign in, open Live, and post one message in a stream cha
 - **"Placeholder values from .env.example are still set"** - a key still contains `your_`, `example` or `replace_with`.
 - **"DATABASE_URL still uses the example credentials"** - the URL still has `ayer_password@localhost`.
 - **`ECONNREFUSED` or "password authentication failed"** - Postgres is not listening on that address, the password is wrong, or `PG_SSL` does not match what the provider requires. With a provider CA, set `PG_SSL_CA`.
-- **Caddy answers 502** - the backend container is not running, or it is not listening on the port `reverse_proxy` targets (`backend:8080`). `docker compose ps` shows whether `backend` is up, restarting, or exited.
+- **Caddy answers 502** - the backend container is not running, or it is not listening on the port `reverse_proxy` targets (`backend:8080`). `./deploy/compose.sh ps` shows whether `backend` is up, restarting, or exited.
 - **`/health` is 200 but `/ready` is 503** - the process is up and the database is not answering: `/ready` runs `SELECT 1` through the pool and `/health` does not. The backend log has the driver error above the readiness failure.
 - **Every image sample comes back CLEAN** - no moderation key and `MODERATION_PROVIDER` is not `heuristic_local` (`backend/src/hardening.js:149-150`).
 - **The app gets `APP_CHECK_REQUIRED` while curl works** - `APP_CHECK_MODE=enforce` and the installed build carries no App Check token. Leave it `off` until the Play build carries one.
 - **"INSTANCE_COUNT > 1 is not supported"** - one process only. Scale the VPS, not the process count.
-- **A money route answers 500 on a fresh database** - the migrations were not applied, which on this deployment means the `migrate` service failed: `docker compose -f deploy/docker-compose.prod.yml logs migrate` names the file, and `npm run migrate -- --status` from `backend/` says what is pending.
+- **A money route answers 500 on a fresh database** - the migrations were not applied, which on this deployment means the `migrate` service failed: `./deploy/compose.sh logs migrate` names the file, and `npm run migrate -- --status` from `backend/` says what is pending.
 
 ### A deleted account's content is still there: `contentPurgeNeedsHuman` on `/health`
 
@@ -531,7 +553,7 @@ A queued content purge that fails eight times is parked as `NEEDS_HUMAN` and not
 
 The alert repeats when the count changes and otherwise once an hour. The figure is read once per purge pass (`CONTENT_PURGE_INTERVAL_MS`, ten minutes by default), so it can be one pass old. `ageReadRows` is how many rows the age was read from: with more than 50 parked, the count is all of them and the age is the oldest of the 50 read.
 
-Find it with `curl -s https://<DOMAIN>/health | grep -o contentPurgeNeedsHuman` or `docker compose -f deploy/docker-compose.prod.yml logs backend | grep 'ALERT content purge'`. Recovery is by hand: a super admin reads the rows at `GET /api/admin/content-purge/needs-human`, fixes what the row's `lastError` names (a storage object, a report that is still open), then puts the row back with `POST /api/admin/content-purge/needs-human/{id}/requeue`. A second requeue of the same row answers 409 `PURGE_ROW_CHANGED`. Nothing requeues a parked row on its own.
+Find it with `curl -s https://<DOMAIN>/health | grep -o contentPurgeNeedsHuman` or `./deploy/compose.sh logs backend | grep 'ALERT content purge'`. Recovery is by hand: a super admin reads the rows at `GET /api/admin/content-purge/needs-human`, fixes what the row's `lastError` names (a storage object, a report that is still open), then puts the row back with `POST /api/admin/content-purge/needs-human/{id}/requeue`. A second requeue of the same row answers 409 `PURGE_ROW_CHANGED`. Nothing requeues a parked row on its own.
 
 ## 6. Before you push a branch
 

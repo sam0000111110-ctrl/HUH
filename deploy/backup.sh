@@ -25,7 +25,20 @@ DB_USER="${HUH_DB_USER:-huh}"
 DB_NAME="${HUH_DB_NAME:-huh}"
 OFFBOX_CMD="${HUH_BACKUP_OFFBOX_CMD:-}"
 
-compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
+# The production compose names its image by tag and refuses to interpolate without one, so every
+# compose call here has to carry the tag that is serving. On the server that is
+# deploy/.deploy-state, written by scripts/deploy.sh and scripts/rollback.sh; anywhere else `local`
+# is enough, because the call is an exec into a container that is already running.
+compose() {
+  if [ -z "${HUH_IMAGE_TAG:-}" ]; then
+    local state
+    state="$(dirname "$COMPOSE_FILE")/.deploy-state"
+    if [ -f "$state" ]; then
+      HUH_IMAGE_TAG="$(sed -n 's/^CURRENT_TAG=//p' "$state" | tail -n 1)"
+    fi
+  fi
+  HUH_IMAGE_TAG="${HUH_IMAGE_TAG:-local}" docker compose -f "$COMPOSE_FILE" "$@"
+}
 
 list_dumps() {
   ls -1t "$BACKUP_DIR"/huh-*.sql.gz 2>/dev/null || true

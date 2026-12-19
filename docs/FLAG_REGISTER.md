@@ -159,7 +159,7 @@ that file whole (`env_file` in `deploy/docker-compose.prod.yml`), so setting one
 
 ```
 ssh root@<SERVER_IP> 'cd /opt/huh && nano deploy/.env'
-ssh root@<SERVER_IP> 'cd /opt/huh/deploy && docker compose --env-file .env -f docker-compose.prod.yml up -d'
+ssh root@<SERVER_IP> 'cd /opt/huh/deploy && ./compose.sh up -d'
 ```
 
 `up -d` recreates the backend container; there is no restart-free path, and no migration is involved
@@ -173,8 +173,8 @@ feature writes when it starts, or ask the endpoint the flag changes:
   fallback to the live query logs a line naming the reason.
 - `PG_INSTRUMENTATION_ENABLED` and `OBSERVABILITY_EXTRAS_ENABLED`: `/metrics` gains the pool counters,
   and a slow statement logs with a request id.
-- `BOOT_EXIT_ON_STORE_FAILURE`: `docker compose stop db` then watch the backend exit and restart;
-  `docker compose start db` and it comes back. This is also the check that proves the flag works on the
+- `BOOT_EXIT_ON_STORE_FAILURE`: `./deploy/compose.sh stop db` then watch the backend exit and restart;
+  `./deploy/compose.sh start db` and it comes back. This is also the check that proves the flag works on the
   real host, and it has not been run there yet.
 - `MONEY_ACCOUNT_READONLY` and `MONEY_BATCHED_GIFT_READS`: no visible difference in a healthy system.
   The way to know is a load run at the level you mean to serve, which is what produced the numbers in
@@ -232,7 +232,7 @@ After pasting, recreate the container; there is no restart-free path:
 
 ```
 ssh root@<SERVER_IP> 'cd /opt/huh && nano deploy/.env'
-ssh root@<SERVER_IP> 'cd /opt/huh/deploy && docker compose --env-file .env -f docker-compose.prod.yml up -d'
+ssh root@<SERVER_IP> 'cd /opt/huh/deploy && ./compose.sh up -d'
 ```
 
 ### 8a. On at launch, in this order

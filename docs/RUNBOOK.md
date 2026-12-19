@@ -57,8 +57,8 @@ What the answers mean, from the code:
 **First checks.**
 
 ```
-cd /opt/huh && docker compose -f deploy/docker-compose.prod.yml ps
-docker compose -f deploy/docker-compose.prod.yml logs --tail=200 backend caddy
+cd /opt/huh && ./deploy/compose.sh ps
+./deploy/compose.sh logs --tail=200 backend caddy
 ```
 **[repo: docs/RUNBOOK.md, deploy/docker-compose.prod.yml]** — the service names (`backend`, `caddy`,
 `db`, `migrate`) and the file path are the compose file's own.
@@ -67,24 +67,24 @@ Read the last lines of `backend`:
 
 | In the log | What it means | Do |
 | --- | --- | --- |
-| `CONFIG ERROR: <VAR> is required in production` | the process refused to boot; `validateProductionEnv` exited 1 | fix that value in `deploy/.env`, then `docker compose up -d`. `./deploy/check-env.sh deploy/.env deploy` lists everything still missing **[repo: deploy/check-env.sh]** |
+| `CONFIG ERROR: <VAR> is required in production` | the process refused to boot; `validateProductionEnv` exited 1 | fix that value in `deploy/.env`, then `./deploy/compose.sh up -d`. `./deploy/check-env.sh deploy/.env deploy` lists everything still missing **[repo: deploy/check-env.sh]** |
 | `Initialization failed: ...` then `Listening on port 8080` | the database was unreachable at boot | restart the backend **after** the database is up. See the warning below: it does not recover on its own |
 | `Ready (ledger=postgres, calls=postgres)` | the stores initialised | the fault is above the database: check `caddy` and the domain |
-| nothing at all, container restarting | the image cannot start | `docker compose logs --tail=100 backend` and look for a module or a permission error |
+| nothing at all, container restarting | the image cannot start | `./deploy/compose.sh logs --tail=100 backend` and look for a module or a permission error |
 
 **The one that catches people.** If the first store initialisation fails, the failed promise is
 cached: every later request gets the same rejection while the process stays up and listening, so
 `restart: unless-stopped` never fires and the container looks healthy. Restart it deliberately:
 
 ```
-docker compose -f deploy/docker-compose.prod.yml restart backend
+./deploy/compose.sh restart backend
 ```
 **[repo: deploy/docker-compose.prod.yml]** for the service name and file.
 
 **`BOOT_EXIT_ON_STORE_FAILURE` decides which of those two you get.** Off, which is the default,
 is exactly the behaviour above: the process keeps serving and you restart it by hand. On, the
 process logs one `store_init_failed` line naming the error and exits non-zero, so the restart
-policy is the retry and `docker compose ps` shows `Restarting`. Either way, read `/ready`, not
+policy is the retry and `./deploy/compose.sh ps` shows `Restarting`. Either way, read `/ready`, not
 `/live`: `/live` answers 200 in both cases.
 
 **If Caddy cannot get a certificate** the log says so and `https://<domain>` fails before it reaches
@@ -110,8 +110,11 @@ are LiveKit rooms, the room outlives this process and the host keeps publishing.
 records are written to the store as they change, so the next process hydrates them and the sweeper's
 billing catch-up bills the minutes that passed while it was down. What is lost in a restart is the
 in-memory match queue: anyone waiting for a match has to ask again, and the sweeper releases the hold.
-And a restart is not a rolling deploy - `docker compose up -d` stops the old container before the new
-one starts, so the domain is unavailable for the length of that gap whatever the drain does.
+A deploy is still not seamless for those users: a restart drops live rooms and empties the queue
+whatever the drain does. What `scripts/deploy.sh` adds is that the old process is drained before it is
+replaced, that Caddy stops routing to it by asking `/ready`, and that reads are retried across the
+swap - so the gap costs a write a retryable `503` instead of costing everybody a connection error.
+`docs/DEPLOY_ROLLOUT.md` is the sequence and what it does not promise.
 
 ## 2. The database is saturated, or a query is hitting the 5 s statement timeout
 
@@ -139,14 +142,14 @@ scan, not the shape.
 1. Is the index there? The migration runs on every deploy, so this is really "did the deploy get far
    enough":
    ```
-   docker compose -f deploy/docker-compose.prod.yml exec -T db psql -U huh -d huh -c "\d iap_transactions"
+   ./deploy/compose.sh exec -T db psql -U huh -d huh -c "\d iap_transactions"
    ```
    **[repo: deploy/backup.sh]** — the `exec -T db psql -U huh -d huh` form is that script's, which is
    also why it needs no PostgreSQL client on the host. Healthy: a line reading
    `"idx_iap_transactions_uid" btree (uid)`.
 2. Which statements are actually slow, and how many connections are in flight:
    ```
-   docker compose -f deploy/docker-compose.prod.yml exec -T db psql -U huh -d huh -c \
+   ./deploy/compose.sh exec -T db psql -U huh -d huh -c \
      "select state, count(*) from pg_stat_activity where datname = 'huh' group by state order by 2 desc"
    ```
    **[new]** Healthy: a handful of `active`, most `idle`. A large `active` count with the same
@@ -160,9 +163,9 @@ scan, not the shape.
 **Do.**
 
 - If one route is the cause and it sits behind a flag, turn the flag off in `deploy/.env` and
-  `docker compose up -d`. That is the cheapest stop.
+  `./deploy/compose.sh up -d`. That is the cheapest stop.
 - If it is the leaderboard specifically, the answer is the index (056) plus accepting the remaining
-  full scan. Check that the deploy reached the `migrate` service: `docker compose ps` shows it as
+  full scan. Check that the deploy reached the `migrate` service: `./deploy/compose.sh ps` shows it as
   `exited (0)` when it succeeded.
 - If the database is out of connections, restart the backend to release the pool, then look at what
   held them.
@@ -181,19 +184,22 @@ gift did not land, and the client retry is safe only because the idempotency key
 **How you know.** The smoke test failed after a deploy, a route started 500ing, or the app is
 broken in a way that started at a known time.
 
-**The deploy is a copy of the working tree, not an image tag.** `scripts/deploy.sh` rsyncs
-`./backend/` and `./deploy/` to the server and runs `docker compose up -d --build`, so the "previous
-version" is a commit, not a tag: there is no registry and nothing to `docker pull`.
+**The version is a tag, and the previous one is still on the machine.** `scripts/deploy.sh` builds
+`huh-backend:<commit>` and records what it replaced in `/opt/huh/deploy/.deploy-state`, so going back
+is a tag switch: no checkout, no build, no migration.
 
 **Roll back.**
 
 ```
-git log --oneline -10                       # find the last good commit
-git checkout <last-good-sha>
-./scripts/deploy.sh root@<server-ip> <domain>
+./scripts/rollback.sh root@<server-ip>              # back to the version the last deploy replaced
+./scripts/rollback.sh root@<server-ip> --list       # what is serving, and which tags are on the disk
+./scripts/rollback.sh root@<server-ip> <tag>        # a specific tag, when one back is not far enough
 ```
-**[repo: scripts/deploy.sh]** for the command and the arguments. It re-runs the whole path, including
-the environment check and the migration service.
+**[repo: scripts/rollback.sh]** for the command and the arguments. It drains the running backend,
+starts the older tag, waits for `https://<domain>/ready`, and only then rewrites the state file, so the
+same command again goes forward. The schema is not touched: a migration is applied forward and there
+is no down file. `docs/DEPLOY_ROLLOUT.md` section 4 and 5 are the full account, including what a
+rollback does to work in flight.
 
 **What rollback restores:** the backend code, the compose file, the Caddyfile, the backup script, and
 anything else in `backend/` or `deploy/`.
@@ -309,7 +315,7 @@ does not match the ledger, or the hourly reconcile logs drift.
 **First, the reconcile. It is the only thing that answers "is the ledger consistent".**
 
 ```
-cd /opt/huh && docker compose -f deploy/docker-compose.prod.yml exec -T backend node scripts/reconcile.mjs
+cd /opt/huh && ./deploy/compose.sh exec -T backend node scripts/reconcile.mjs
 ```
 **[repo: deploy/crontab.example]** — that is the exact cron line, run by hand here. Exit codes are the
 script's own contract:
@@ -324,7 +330,7 @@ Exit 2 is the one that gets misread as success by a scheduler. **[ran]** the exi
 header of `backend/scripts/reconcile.mjs`; I did not run the script against a database.
 
 **Stop the source before you investigate.** Money flags live in `deploy/.env`; set the relevant one to
-false and `docker compose up -d`: `PAID_MEDIA_ENABLED`, `PAID_VIDEO_ENABLED`, `PAYOUTS_ENABLED`,
+false and `./deploy/compose.sh up -d`: `PAID_MEDIA_ENABLED`, `PAID_VIDEO_ENABLED`, `PAYOUTS_ENABLED`,
 `SUBSCRIPTIONS_ENABLED`. **[repo: deploy/.env.production.example]**
 
 **A charge that did not land.** The ledger is append-only and has an immutability trigger, so the

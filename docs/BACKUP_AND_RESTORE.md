@@ -14,7 +14,7 @@ money the app already told users they had.
 | Ledger reconcile (`node scripts/reconcile.mjs`) | hourly at :05 | `/var/log/huh-reconcile.log` |
 | Restore drill (restores the newest dump into a throwaway database and counts rows) | Monday 04:00 UTC | `/var/log/huh-backup.log` |
 
-`deploy/backup.sh` takes the dump through `docker compose exec` into the database
+`deploy/backup.sh` takes the dump through `./deploy/compose.sh exec` into the database
 container, so the host does not need a PostgreSQL client installed. `deploy/crontab.example`
 holds the three crontab lines.
 
@@ -45,16 +45,16 @@ Firebase console (`docs/PRODUCTION_READINESS.md`, section A).
 ## Restore into production
 
 1. Stop writes so the restore is not fighting live traffic:
-   `docker compose -f deploy/docker-compose.prod.yml stop backend`
+   `./deploy/compose.sh stop backend`
 2. Pick the dump: `./deploy/backup.sh --list`
 3. Restore over the live database (the dump carries `--clean --if-exists`, so it drops
    and recreates the tables it contains):
 
    ```
    gunzip -c /var/backups/huh/huh-20261203T031500Z.sql.gz \
-     | docker compose -f deploy/docker-compose.prod.yml exec -T db psql -U huh -d huh -v ON_ERROR_STOP=1
+     | ./deploy/compose.sh exec -T db psql -U huh -d huh -v ON_ERROR_STOP=1
    ```
-4. Run the migrations in case the dump predates one: `docker compose ... run --rm migrate`
+4. Run the migrations in case the dump predates one: `./deploy/compose.sh run --rm migrate`
 5. Start the backend and check both probes:
    `curl -fsS https://<domain>/live && curl -fsS https://<domain>/ready`
 6. Reconcile and read the log: it compares the ledger against the balance snapshot and

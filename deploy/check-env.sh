@@ -135,7 +135,7 @@ if [ "${#missing[@]}" -gt 0 ] || [ "${#wrong[@]}" -gt 0 ]; then
   fi
   echo
   echo "    Fill the missing values in $ENV_FILE, then run:"
-  echo "      cd $DEPLOY_DIR && docker compose --env-file .env -f docker-compose.prod.yml up -d --build"
+  echo "      cd $DEPLOY_DIR && ./compose.sh up -d --build"
   exit 1
 fi
 

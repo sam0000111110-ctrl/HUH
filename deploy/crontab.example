@@ -12,7 +12,7 @@ HUH_BACKUP_KEEP_DAYS=14
 15 3 * * * cd /opt/huh && ./deploy/backup.sh >> /var/log/huh-backup.log 2>&1
 
 # Hourly: compare the ledger against the balance snapshot and log any mismatch.
-5 * * * * cd /opt/huh && docker compose -f deploy/docker-compose.prod.yml exec -T backend node scripts/reconcile.mjs >> /var/log/huh-reconcile.log 2>&1
+5 * * * * cd /opt/huh && ./deploy/compose.sh exec -T backend node scripts/reconcile.mjs >> /var/log/huh-reconcile.log 2>&1
 
 # Monday 04:00 UTC: restore the newest dump into a throwaway database, which proves
 # the backup is readable without touching production data.
