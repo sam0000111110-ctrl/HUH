@@ -15,8 +15,8 @@ docs/account-deletion.md|294444bdf576b587|BackendPlatformApi.kt:304-306|c6fbe2be
 docs/account-deletion.md|3d6caf3fc2ad9e32|UserProfileSettingsCards.kt:612-635|7c5a2abb74da2f0b|text = {
 docs/account-deletion.md|3f7ef44714a055bb|backend/src/routes/account.js:63|cf29851cb8c4946a|const contentCleanup = await cleanupContentForDeletedUser({ adminBridge, fetchImpl, uid: user.uid })
 docs/account-deletion.md|4ff128500e0ac7ae|backend/src/routes/account.js:23|b7d80670b66e73b6|const moneyLeftBehind = await Promise.resolve(activeLedger.getAccountDeletionMoneySummary({ uid: use
-docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/backgroundWork.js:220|2b87aeefae3833f4|const purgeIntervalMs = Math.max(60_000, envInt(env, 'CONTENT_PURGE_INTERVAL_MS', 10 * 60 * 1000, 60
-docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/backgroundWork.js:228|a177e187e9cfce27|const summary = await runContentPurgeNow({ limit: 50 });
+docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/backgroundWork.js:241|2b87aeefae3833f4|const purgeIntervalMs = Math.max(60_000, envInt(env, 'CONTENT_PURGE_INTERVAL_MS', 10 * 60 * 1000, 60
+docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/backgroundWork.js:249|a177e187e9cfce27|const summary = await runContentPurgeNow({ limit: 50 });
 docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/contentPurge.js:136-145|31e4a98d2fe1e1af|// A row that keeps failing would otherwise retry for ever. At this many attempts it stops
 docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/contentPurge.js:243-248|77908aee51e9b55d|if (summary.needsHuman > 0) {
 docs/account-deletion.md|5aaef2bafa6a4e3c|backend/src/contentPurge.js:277|24d7e02b9c1cdb33|async function markNeedsHuman({ adminBridge, path, attempts, lastError = '' }) {
@@ -197,7 +197,7 @@ docs/DESIGN_SCALE_OUT.md|48a90c4c72376953|realtimeEngine.js:131|71de4aad94468ff5
 docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|backend/src/server.js:865-888|6b0b069c9bd65688|adminBridge,
 docs/DESIGN_SCALE_OUT.md|48eaa0eb7515cd75|hardening.js:47-78|f473273f61d76446|this.now = now;
 docs/DESIGN_SCALE_OUT.md|722ec82a53e25167|callEngine.js:183|3c03694e6258bf4d|this.reconnectWindows = {
-docs/DESIGN_SCALE_OUT.md|aa08bf0dc1978835|backend/src/backgroundWork.js:109|a8715aa7b55e241a|run: () => runSweeperTick(),
+docs/DESIGN_SCALE_OUT.md|aa08bf0dc1978835|backend/src/backgroundWork.js:130|a8715aa7b55e241a|run: () => runSweeperTick(),
 docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|backend/src/server.js:2030|e298ed27387c8719|if (String(process.env.REDIS_URL || '').trim()) {
 docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|pushService.js:106-107|196efde6fc565d63|this.env = env;
 docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:2003|b8dc9da216e5ef22|} catch (err) {
@@ -581,9 +581,9 @@ docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|realtimeEngine.js:300-312|3585c
 docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|realtimeEngine.js:401-632|5be02fb6a7d8ea73|* and it never applies to a declared-but-different gender - the promise a filter makes is the
 docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|realtimeEngine.js:404-427|77399adc43db0baa|_areCompatible(a, b, { relaxA = false, relaxB = false } = {}) {
 docs/VETERAN_PRACTICES_AUDIT.md|26e19aa907aaaf24|pgResilience.js:53|cc1a3ced2f9ac45f|const max = envIntOr(env, 'PG_POOL_MAX', 20, 1);
-docs/VETERAN_PRACTICES_AUDIT.md|294320738864bec3|backend/src/backgroundWork.js:391|5d47a8cc5353e676|const jobsEnabled = parseBoolFlag(env.BACKGROUND_JOBS_ENABLED, false);
+docs/VETERAN_PRACTICES_AUDIT.md|294320738864bec3|backend/src/backgroundWork.js:412|5d47a8cc5353e676|const jobsEnabled = parseBoolFlag(env.BACKGROUND_JOBS_ENABLED, false);
 docs/VETERAN_PRACTICES_AUDIT.md|2dcd20ccf97d8a1a|backend/migrations/061_background_jobs.sql:33|a740c3f0f524da0f|CREATE TABLE IF NOT EXISTS background_jobs (
-docs/VETERAN_PRACTICES_AUDIT.md|2dcd20ccf97d8a1a|backend/src/backgroundWork.js:391|5d47a8cc5353e676|const jobsEnabled = parseBoolFlag(env.BACKGROUND_JOBS_ENABLED, false);
+docs/VETERAN_PRACTICES_AUDIT.md|2dcd20ccf97d8a1a|backend/src/backgroundWork.js:412|5d47a8cc5353e676|const jobsEnabled = parseBoolFlag(env.BACKGROUND_JOBS_ENABLED, false);
 docs/VETERAN_PRACTICES_AUDIT.md|2dcd20ccf97d8a1a|contentPurge.js:1-20|2725cb19c6bfc98c|// The durable half of content retention: a queue of work the deletion could not finish, and a
 docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|AyerViewModel.kt:643-644|7ba6bfe6fdc50450|// The gift catalog is the server's (admin-priced); the bundled list is the offline fallback.
 docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|leaderboardSnapshot.js:1-40|46b15679d547bf28|/**
@@ -611,7 +611,7 @@ docs/VETERAN_PRACTICES_AUDIT.md|8f97cbd51220e993|outboundHttp.js:238|25b03ded47d
 docs/VETERAN_PRACTICES_AUDIT.md|9162041ba56fa5c6|postgresLedgerStore.js:47|856ee40ff3054cea|async _withTx(fn) {
 docs/VETERAN_PRACTICES_AUDIT.md|9162041ba56fa5c6|postgresLedgerStore.js:539-556|76db285dbc05b81b|throw new CallEngineError('GIFT_PRICE_MISMATCH', 'سعر الهدية لا يطابق السعر الرسمي المعتمد على الخاد
 docs/VETERAN_PRACTICES_AUDIT.md|91fb5013cab8b4b7|AyerViewModel.kt:1434|0a19511abb9de5e5|}
-docs/VETERAN_PRACTICES_AUDIT.md|a40318dec1c1c7f2|backend/src/backgroundWork.js:109|a8715aa7b55e241a|run: () => runSweeperTick(),
+docs/VETERAN_PRACTICES_AUDIT.md|a40318dec1c1c7f2|backend/src/backgroundWork.js:130|a8715aa7b55e241a|run: () => runSweeperTick(),
 docs/VETERAN_PRACTICES_AUDIT.md|ad365e0adbd13d92|postgresLedgerStore.js:655-700|9eebb62b5036e153|
 docs/VETERAN_PRACTICES_AUDIT.md|af55f335666a92c8|leaderboardSnapshot.js:1-10|9336be9ebd071d5e|/**
 docs/VETERAN_PRACTICES_AUDIT.md|afbc06e4915f49f4|hardening.js:42-98|4e7e3c76908dc79c|export class RateLimiter {

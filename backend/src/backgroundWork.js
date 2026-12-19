@@ -74,6 +74,27 @@ function flagOff(value) {
 }
 
 /**
+ * The named counters a pass reports, and nothing else.
+ *
+ * These log lines used to print `JSON.stringify(summary)`, and a summary is returned by a function this
+ * file hands `env` to - so the line could carry whatever else the pass put in its result, and a
+ * public CI log is not the place to find out. CodeQL flags exactly that shape (`js/clear-text-logging`).
+ * So the line is built from an explicit allowlist: numbers and booleans as they are, arrays as their
+ * length, and every other value dropped rather than printed. A count is what an operator acts on; a
+ * reason string that matters is logged by the module that produced it, with the code it chose.
+ */
+function counters(summary, names) {
+  const out = {};
+  for (const name of names) {
+    const value = summary?.[name];
+    if (typeof value === 'number' || typeof value === 'boolean') out[name] = value;
+    else if (Array.isArray(value)) out[name] = value.length;
+    else if (value !== undefined && value !== null) out[name] = 'omitted';
+  }
+  return out;
+}
+
+/**
  * Build the schedule. Pure: no timers, no database, no I/O, so a test can assert it row by row.
  *
  * Each spec is {id, kind?, everyMs, bootDelayMs, enabled, run, failureLog, throttleFailureLog?,
@@ -159,7 +180,7 @@ export function buildBackgroundWorkSpecs({
           if (summary.voided > 0 || summary.failed > 0 || !summary.ok) {
             // A warning line nobody reads is not a report; the counter is what an alert can watch.
             if (!summary.ok || summary.failed > 0) metrics?.inc?.('play_reconcile_failed_total');
-            console.warn(`[ayer-calls-backend] play reconcile: ${JSON.stringify(summary)}`);
+            console.warn(`[ayer-calls-backend] play reconcile: ${JSON.stringify(counters(summary, ['ok', 'configured', 'tokens', 'voided', 'failed']))}`);
           }
           return { ok: summary.ok !== false, error: summary.ok === false ? (summary.error || 'PLAY_RECONCILE_INCOMPLETE') : null };
         } catch (err) {
@@ -227,7 +248,7 @@ export function buildBackgroundWorkSpecs({
         try {
           const summary = await runContentPurgeNow({ limit: 50 });
           if (summary.purged > 0 || summary.failed > 0 || summary.deferred > 0 || summary.errors > 0) {
-            console.warn(`[ayer-calls-backend] content purge: ${JSON.stringify(summary)}`);
+            console.warn(`[ayer-calls-backend] content purge: ${JSON.stringify(counters(summary, ['purged', 'failed', 'deferred', 'needsHuman', 'errors']))}`);
           }
           return { ok: true };
         } catch (err) {
@@ -253,7 +274,7 @@ export function buildBackgroundWorkSpecs({
       run: async () => {
         try {
           const summary = await runRetentionPurgeNow({});
-          console.warn(`[ayer-calls-backend] retention purge: ${JSON.stringify(summary)}`);
+          console.warn(`[ayer-calls-backend] retention purge: ${JSON.stringify(counters(summary, ['parked', 'parkedAccounts', 'anonymisedPayouts', 'deletedAccounts', 'deletedCalls', 'deletedStreams']))}`);
           // An account that cannot be deleted is a question for a person: the financial record is kept
           // and the account is detached from it, or the row is parked. Either way it is not a number to
           // leave in a log line nobody reads, so it gets its own error line and a metric.
@@ -303,7 +324,7 @@ export function buildBackgroundWorkSpecs({
             deliveredPaidMaxBytes: quotaDeliveredPaidBytes
           });
           if (summary.overQuota > 0 || summary.errors?.length || summary.ok === false) {
-            console.warn(`[ayer-calls-backend] media quota: ${JSON.stringify(summary)}`);
+            console.warn(`[ayer-calls-backend] media quota: ${JSON.stringify(counters(summary, ['ok', 'accounts', 'overQuota', 'deleted', 'deletedBytes', 'flagged', 'errors']))}`);
           }
           return { ok: summary.ok !== false, error: summary.ok === false ? ((summary.errors || []).join('; ') || 'INCOMPLETE') : null };
         } catch (err) {
@@ -329,7 +350,7 @@ export function buildBackgroundWorkSpecs({
         try {
           const summary = await sweepPendingPaidMediaRevocations({ adminBridge, batchSize: unlockRevokeBatch });
           if (summary.stillPending > 0 || summary.failed > 0 || summary.errors?.length || summary.ok === false) {
-            console.warn(`[ayer-calls-backend] unlock revoke sweep: ${JSON.stringify(summary)}`);
+            console.warn(`[ayer-calls-backend] unlock revoke sweep: ${JSON.stringify(counters(summary, ['ok', 'queued', 'scanned', 'retried', 'removed', 'failed', 'stillPending', 'errors']))}`);
           }
           return { ok: true };
         } catch (err) {
