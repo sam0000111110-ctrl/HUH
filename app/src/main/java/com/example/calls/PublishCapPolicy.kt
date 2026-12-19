@@ -32,32 +32,37 @@ object PublishCapPolicy {
 
     /** The cap in this join token, or null when the server did not put one there. */
     fun fromToken(token: String?): PublishCap? {
-        if (token.isNullOrBlank()) return null
-        val payload = token.split('.').getOrNull(1)
-        if (payload.isNullOrBlank()) return null
-        return try {
-            val claims = String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))
-            val metadata = JSONObject(claims).optString("metadata", "")
-            if (metadata.isBlank()) null else fromMetadata(JSONObject(metadata))
-        } catch (t: Throwable) {
-            // A token the app cannot parse is not a reason to fail a call: publish as before and say
-            // so once in the log.
-            Log.w(TAG, "publish cap unreadable: ${t.message}")
+        val payload = token?.takeIf { it.isNotBlank() }?.split('.')?.getOrNull(1)
+        return if (payload.isNullOrBlank()) {
             null
+        } else {
+            try {
+                val claims = String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))
+                val metadata = JSONObject(claims).optString("metadata", "")
+                if (metadata.isBlank()) null else fromMetadata(JSONObject(metadata))
+            } catch (t: Throwable) {
+                // A token the app cannot parse is not a reason to fail a call: publish as before and
+                // say so once in the log.
+                Log.w(TAG, "publish cap unreadable: ${t.message}")
+                null
+            }
         }
     }
 
     fun fromMetadata(metadata: JSONObject): PublishCap? {
-        val cap = metadata.optJSONObject("publishCap") ?: return null
-        val width = cap.optInt("maxWidth", 0)
-        val height = cap.optInt("maxHeight", 0)
-        if (width <= 0 || height <= 0) return null
-        return PublishCap(
-            maxWidth = width,
-            maxHeight = height,
-            maxBitrateBps = cap.optInt("maxBitrateBps", 0),
-            maxFramerate = cap.optInt("maxFramerate", 0)
-        )
+        val cap = metadata.optJSONObject("publishCap")
+        val width = cap?.optInt("maxWidth", 0) ?: 0
+        val height = cap?.optInt("maxHeight", 0) ?: 0
+        return if (cap != null && width > 0 && height > 0) {
+            PublishCap(
+                maxWidth = width,
+                maxHeight = height,
+                maxBitrateBps = cap.optInt("maxBitrateBps", 0),
+                maxFramerate = cap.optInt("maxFramerate", 0)
+            )
+        } else {
+            null
+        }
     }
 
     /**
