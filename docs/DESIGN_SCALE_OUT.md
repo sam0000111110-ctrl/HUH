@@ -21,8 +21,8 @@ provision anything: Sam wires the Redis instance.
 | --- | --- | --- | --- |
 | Call records (`callId -> call`) | `callEngine.js:183` `this.calls` | A call's webhook can land on any instance | Minutes |
 | Call billing clock, per call minute | `callEngine.js` tick state, driven by the sweeper | Two instances must not both bill the same minute | Per minute |
-| Match queue, active matches, user's active match | `realtimeEngine.js:103-105` | A waiting user and the matching instance differ | Seconds to minutes |
-| Live streams (`streamId -> stream`) | `realtimeEngine.js:106` | Viewer on instance B must see a stream started on A | Minutes |
+| Match queue, active matches, user's active match | `realtimeEngine.js:128-130` | A waiting user and the matching instance differ | Seconds to minutes |
+| Live streams (`streamId -> stream`) | `realtimeEngine.js:131` | Viewer on instance B must see a stream started on A | Minutes |
 | Rate limits (global IP, authed IP, per user, money, strict money) | `hardening.js:47-78`, `backend/src/server.js:852-875` | Each instance would give every caller a fresh budget | 60 s windows |
 | Account gate cache | `accountGate.js` (added in #290) | A ban on instance A must apply on B within the TTL | 10 s |
 | Push dedupe and chat windows | `pushService.js:106-107` | Two instances each send the same notification | 5 min |

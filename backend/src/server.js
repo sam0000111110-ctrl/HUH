@@ -198,7 +198,7 @@ export function resolveFeatureFlags(env = process.env) {
     subscriptionsEnabled: parseBoolFlag(env.SUBSCRIPTIONS_ENABLED, false),
     // The admin live-host picker only, not the flag beside it: it lists the hosts who are live
     // now, with their viewer counts, so an admin can choose one and open that broadcast.
-    adminLiveHostPickerEnabled: parseBoolFlag(env.ADMIN_LIVE_HOST_PICKER_ENABLED, false), genderFieldEnabled: parseBoolFlag(env.GENDER_FIELD_ENABLED, false), matchPollBackoffEnabled: parseBoolFlag(env.MATCH_POLL_BACKOFF_ENABLED, false)
+    adminLiveHostPickerEnabled: parseBoolFlag(env.ADMIN_LIVE_HOST_PICKER_ENABLED, false), genderFieldEnabled: parseBoolFlag(env.GENDER_FIELD_ENABLED, false), matchPollBackoffEnabled: parseBoolFlag(env.MATCH_POLL_BACKOFF_ENABLED, false), matchQualityEnabled: parseBoolFlag(env.MATCH_QUALITY_ENABLED, false)
   };
 }
 
@@ -802,7 +802,7 @@ export function createCallServer({
   realtimeEngine.setStreamHeartbeat({
     enabled: callReliabilityConfig.flags.streamHeartbeat,
     silenceMs: callReliabilityConfig.grace.streamHostSilenceMs
-  });
+  }); realtimeEngine.setMatchQuality({ enabled: featureFlags.matchQualityEnabled, relaxAfterMs: Number(env.MATCH_AGING_RELAX_AFTER_MS) || undefined });
 
   // One outgoing call per account at a time, whatever the admission cap says.
   callEngine.setOutgoingLimit({

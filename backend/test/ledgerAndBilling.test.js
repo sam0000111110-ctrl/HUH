@@ -515,7 +515,10 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
       genderFieldEnabled: false,
       // The match screen's poll cadence. Off, so the app asks every two seconds exactly as it does
       // today; on, it backs off after the first eight seconds of a wait.
-      matchPollBackoffEnabled: false
+      matchPollBackoffEnabled: false,
+      // Matching quality: recent-partner memory and wait-time aging. Off, so the queue pairs
+      // exactly as it does today.
+      matchQualityEnabled: false
     });
 
     const syncRes = await api(srv.baseUrl, 'POST', '/api/auth/sync', 'u:flag_user_1', {
