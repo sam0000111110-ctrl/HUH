@@ -53,17 +53,24 @@ class PaidMediaRecoverySeedTest {
 
     private val dispatcher = StandardTestDispatcher()
 
+    private lateinit var app: Application
+
     /**
-     * The ViewModel under test. Built in [setUp] rather than in each test so that [tearDown] always
-     * holds it, including when a test fails before it would have built one; nothing it starts runs
-     * until the test advances the dispatcher, so building it a few lines early changes nothing.
+     * The ViewModel under test, held here only so [tearDown] can stop its work before Main goes back.
+     *
+     * Each test builds it at the top of its own body, which is where it was built before this class
+     * stopped its ViewModel at all, and that position is load-bearing: the `init` block queues a read
+     * of the stored record, so a ViewModel built in `setUp` would run that read before the test had
+     * said anything about paid media. `with paid media off nothing is asked and nothing changes`
+     * depends on the order - it asserts nothing was asked, and with the ViewModel built a step early
+     * the class went red on CI at 5afe899b.
      */
     private lateinit var viewModel: AyerViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        viewModel = AyerViewModel(ApplicationProvider.getApplicationContext<Application>())
+        app = ApplicationProvider.getApplicationContext()
     }
 
     @After
@@ -104,6 +111,7 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `a restart rebuilds the refund action from the server's own record`() = runTest(dispatcher) {
+        viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         viewModel.paidMediaRecoveryCall = { Result.success(listOf(purchase("msg_9"))) }
 
@@ -117,6 +125,7 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `an answer that says the money is back takes the action away`() = runTest(dispatcher) {
+        viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         recordSessionFailure(viewModel, "msg_1")
         advanceUntilIdle()
@@ -133,6 +142,7 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `an answer that says the content arrived takes the action away`() = runTest(dispatcher) {
+        viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         recordSessionFailure(viewModel, "msg_1")
         advanceUntilIdle()
@@ -145,6 +155,7 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `a read that fails leaves the record exactly as it was`() = runTest(dispatcher) {
+        viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         recordSessionFailure(viewModel, "msg_1")
         advanceUntilIdle()
@@ -171,6 +182,7 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `a purchase the answer does not mention is left alone`() = runTest(dispatcher) {
+        viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         recordSessionFailure(viewModel, "msg_1")
         advanceUntilIdle()
@@ -185,6 +197,7 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `a debt recorded this session and a debt from the server both stay`() = runTest(dispatcher) {
+        viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         recordSessionFailure(viewModel, "msg_1")
         advanceUntilIdle()
@@ -198,6 +211,7 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `with paid media off nothing is asked and nothing changes`() = runTest(dispatcher) {
+        viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = false
         var calls = 0
         viewModel.paidMediaRecoveryCall = {
