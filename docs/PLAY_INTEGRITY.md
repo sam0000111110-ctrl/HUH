@@ -29,3 +29,11 @@ How it works: the app already registers the Firebase App Check Play Integrity pr
 - If Google's key endpoint is unreachable, `enforce` rejects money requests (fail closed) until it recovers.
 - Debug builds use the debug provider, which is not a real device check.
 - Tested here: the backend gate with signed test tokens, the unpinned-project hole. Not tested: a real Play Integrity token on a real device, and the Android interceptor at runtime (CI only compiles it).
+
+## What this switch is also for: the device claim
+
+The per-device free-coin ceiling and the device half of a report ban both key on `x-device-id`, which
+is the client's word. A client that invents an id per account is a new device to the server every
+time, and no server-side check can tell it from a real phone. `APP_CHECK_MONEY_MODE=enforce` is what
+changes that: the stock app derives the value itself, and a script cannot mint a token. The routes,
+the limit and the recommendation are in docs/REPORT_AND_DEVICE_TRUST.md.

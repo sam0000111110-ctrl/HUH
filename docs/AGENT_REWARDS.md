@@ -29,7 +29,7 @@ The reward has a reason code, not an amount owed; the transfer has a recipient, 
 
 ## The shape as built
 
-- **One flag, off by default.** `AGENT_REWARDS_ENABLED` (`backend/src/server.js:188`) turns the
+- **One flag, off by default.** `AGENT_REWARDS_ENABLED` (`backend/src/server.js:190`) turns the
   program on. Off is today's behaviour: the routes answer `503 FEATURE_DISABLED` before reading a
   body, the store refuses the same way (so a future caller cannot route around the flag), and no
   payload carries a badge or an `agentRewards` block. Nothing here is visible to a user until Sam
@@ -37,10 +37,10 @@ The reward has a reason code, not an amount owed; the transfer has a recipient, 
 - **The badge is derived, not typed.** `resolveAccountBadge` (`backend/src/agentRewards.js`) answers
   `{ kind: 'AGENT' }` from the account row and the flag, and null for everyone else and for a deleted
   account. It rides on the public profile (`backend/src/ledgerStore.js:952` memory,
-  `backend/src/ledger/postgresLedgerStore.js:1036` Postgres) and on the wallet summary, so a screen renders what the server says rather than
+  `backend/src/ledger/postgresLedgerStore.js:1039` Postgres) and on the wallet summary, so a screen renders what the server says rather than
   matching on a display string. The field is absent, not false, when the program is off.
 - **A reward is a mint with a reason.** `issueAgentReward` (`backend/src/ledgerStore.js:1818` memory,
-  `backend/src/ledger/postgresLedgerStore.js:2084` Postgres) writes one `PLATFORM_REWARD` ledger entry and one `agent_reward_issuances` row the
+  `backend/src/ledger/postgresLedgerStore.js:2087` Postgres) writes one `PLATFORM_REWARD` ledger entry and one `agent_reward_issuances` row the
   entry points at. The reason code is one of `STREAM`, `ACTIVITY`, `INVITATION`, `OTHER`; the issuing
   operator and a note are on both rows; an audit row names the actor. The entry type is in
   `MINT_ENTRY_TYPES` (`backend/src/reconcileLedger.js:24`), which is the supply arithmetic: the
@@ -52,11 +52,11 @@ The reward has a reason code, not an amount owed; the transfer has a recipient, 
   platform gave an agent. It carries the catalog value at issue time, and it is not in the ledger:
   a gift is not a coin and must never move the supply.
 - **The transfer is the agent's, and it is not a sale.** `transferAgentCoins`
-  (`backend/src/agentRewards.js:27` names both entry types, `backend/src/ledger/postgresLedgerStore.js:2202` is the Postgres insert) writes `AGENT_TRANSFER_OUT` and
+  (`backend/src/agentRewards.js:27` names both entry types, `backend/src/ledger/postgresLedgerStore.js:2205` is the Postgres insert) writes `AGENT_TRANSFER_OUT` and
   `AGENT_TRANSFER_IN` - two POINTS rows that net to zero, so the supply check sees no mint. The
   caller is read from the account row, never from the request: a normal account gets
   `403 AGENT_ONLY`, which is the whole of "a user's coins stay inside their own account".
-  `transferAgentGift` (`backend/src/ledgerStore.js:2037` memory, `backend/src/ledger/postgresLedgerStore.js:2237` Postgres) moves a held gift to another account and
+  `transferAgentGift` (`backend/src/ledgerStore.js:2037` memory, `backend/src/ledger/postgresLedgerStore.js:2240` Postgres) moves a held gift to another account and
   records it as `TRANSFERRED` with the account it went to.
 - **Free coins travel as free coins.** The transfer draws free-first, like a spend, and credits the
   recipient's free pool with what it took. Without that, an agent could move daily-bonus coins into an

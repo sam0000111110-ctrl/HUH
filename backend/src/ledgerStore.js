@@ -2778,17 +2778,17 @@ export class MemoryLedgerStore {
         throw new CallEngineError('DAILY_REWARD_CAP_REACHED', 'تم بلوغ الحد الأقصى اليومي للنقاط المجانية لهذا الحساب.', 429);
       }
 
-      const deviceHash = hashDeviceId(deviceId);
-      if (deviceHash) {
-        const devRec = this.deviceDailyClaims.get(`${deviceHash}:${dayKey}`) || { lastDailyClaimMs: 0, freeCoinsClaimed: 0 };
-        if (devRec.freeCoinsClaimed + rewardCoins > this.economyConfig.dailyFreeRewardCapCoins) {
-          throw new CallEngineError('DAILY_REWARD_CAP_REACHED', 'تم بلوغ الحد الأقصى اليومي للنقاط المجانية على هذا الجهاز.', 429);
-        }
-        this.deviceDailyClaims.set(`${deviceHash}:${dayKey}`, {
-          ...devRec,
-          freeCoinsClaimed: devRec.freeCoinsClaimed + rewardCoins
-        });
+      // Required, not optional: the route already refuses a request with no device id, and a store
+      // that skipped its own ceiling when the id was missing was the hole the route was covering.
+      const deviceHash = requireDeviceHash(deviceId);
+      const devRec = this.deviceDailyClaims.get(`${deviceHash}:${dayKey}`) || { lastDailyClaimMs: 0, freeCoinsClaimed: 0 };
+      if (devRec.freeCoinsClaimed + rewardCoins > this.economyConfig.dailyFreeRewardCapCoins) {
+        throw new CallEngineError('DAILY_REWARD_CAP_REACHED', 'تم بلوغ الحد الأقصى اليومي للنقاط المجانية على هذا الجهاز.', 429);
       }
+      this.deviceDailyClaims.set(`${deviceHash}:${dayKey}`, {
+        ...devRec,
+        freeCoinsClaimed: devRec.freeCoinsClaimed + rewardCoins
+      });
 
       this.userDailyFreeCoins.set(`${uid}:${dayKey}`, userFreeToday + rewardCoins);
 
@@ -5024,7 +5024,16 @@ export class MemoryLedgerStore {
     });
   }
 
-  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null, lowTrust = false }) {
+  /**
+   * File a report.
+   *
+   * `countsTowardBan` is the caller's verdict on whether this filing may move the automatic ban
+   * threshold, and it defaults to false: a caller that has not established a relationship files a
+   * report that a moderator reads and that bans nobody. The route computes it (src/reportTrust.js);
+   * a system report passes true. Nothing here decides it, because the store cannot see a chat or a
+   * call.
+   */
+  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null, lowTrust = false, countsTowardBan = false, trustEvidence = null }) {
     return this._withLock(() => {
       if (!reason) {
         throw new CallEngineError('MISSING_REASON', 'سبب البلاغ مطلوب', 400);
@@ -5060,6 +5069,10 @@ export class MemoryLedgerStore {
         // allowance, or whose type and reason disagree about whether it is a safety report. It is
         // recorded, never used to refuse the filing.
         lowTrust: Boolean(lowTrust),
+        // Whether this row counts toward the automatic ban, and why not when it does not. Stored on
+        // the row: the count reads it, and a moderator reading a flood can see what it is made of.
+        countsTowardBan: Boolean(countsTowardBan),
+        trustEvidence: trustEvidence ? String(trustEvidence) : null,
         status: 'PENDING_REVIEW',
         actionTaken: null,
         reviewerUid: null,
@@ -5074,8 +5087,9 @@ export class MemoryLedgerStore {
       this.moderationReports.set(id, report);
       // The threshold is evaluated on every filing, in the same lock as the insert, so the tenth
       // distinct report cannot race a check that ran before it. A ban here is the account plus the
-      // devices it has been seen on, and the audit row says which and why.
-      if (report.targetUserId) {
+      // devices it has been seen on, and the audit row says which and why. A filing that does not
+      // count cannot reach the threshold, so it does not run the check at all.
+      if (report.targetUserId && report.countsTowardBan) {
         const distinctReporters = this._countDistinctReportersAgainstSync(
           report.targetUserId,
           nowMs - REPORT_THRESHOLD_BAN.windowMs
@@ -5118,10 +5132,25 @@ export class MemoryLedgerStore {
     for (const r of this.moderationReports.values()) {
       if (String(r.targetUserId || '') !== String(targetUid || '')) continue;
       if (String(r.status || '') === 'DISMISSED') continue;
+      // Only a filing that was allowed to count is a reporter: a report from an account that never
+      // met the target is stored for a moderator and is not a vote to ban anyone.
+      if (r.countsTowardBan !== true) continue;
       if (Number(r.createdAtMs || 0) < Number(sinceMs || 0)) continue;
       reporters.add(String(r.reporterUid));
     }
     return reporters.size;
+  }
+
+  /**
+   * How long ago this account was created, from the ledger row. A row that does not exist is 0, which
+   * reads as a brand-new account: the report is still filed, it just does not count toward a ban.
+   */
+  async getReporterAccountAgeMs({ uid, nowMs = null } = {}) {
+    const user = this.users.get(String(uid || '').trim());
+    const created = Number(user?.createdAtMs || 0);
+    if (!created) return 0;
+    const at = nowMs === null ? this.now() : Number(nowMs);
+    return Math.max(0, at - created);
   }
 
   /**

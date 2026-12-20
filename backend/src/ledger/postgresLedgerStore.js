@@ -456,6 +456,9 @@ export class PostgresLedgerStore {
       reason: r.reason,
       details: r.details || '',
       lowTrust: r.low_trust === true,
+      // Whether this row counts toward the automatic ban, and why not when it does not.
+      countsTowardBan: r.counts_toward_ban === true,
+      trustEvidence: r.trust_evidence || null,
       status: r.status,
       actionTaken: r.action_taken || null,
       reviewerUid: r.reviewer_uid || null,
@@ -3007,25 +3010,25 @@ export class PostgresLedgerStore {
         throw new CallEngineError('DAILY_REWARD_CAP_REACHED', 'تم بلوغ الحد الأقصى اليومي للنقاط المجانية لهذا الحساب.', 429);
       }
 
-      const deviceHash = hashDeviceId(deviceId);
-      if (deviceHash) {
-        const dRes = await c.query(
-          `SELECT free_coins_claimed FROM daily_device_claims WHERE device_hash = $1 AND day_key = $2 FOR UPDATE`,
-          [deviceHash, dayKey]
-        );
-        const claimedOnDevice = Number(dRes.rows[0]?.free_coins_claimed || 0);
-        if (claimedOnDevice + rewardCoins > config.dailyFreeRewardCapCoins) {
-          throw new CallEngineError('DAILY_REWARD_CAP_REACHED', 'تم بلوغ الحد الأقصى اليومي للنقاط المجانية على هذا الجهاز.', 429);
-        }
-        await c.query(
-          `INSERT INTO daily_device_claims (device_hash, day_key, last_daily_claim_ms, free_coins_claimed)
-           VALUES ($1,$2,0,$3)
-           ON CONFLICT (device_hash, day_key) DO UPDATE SET
-             free_coins_claimed = daily_device_claims.free_coins_claimed + $3,
-             updated_at = NOW()`,
-          [deviceHash, dayKey, rewardCoins]
-        );
+      // Required, not optional: the route already refuses a request with no device id, and a store
+      // that skipped its own ceiling when the id was missing was the hole the route was covering.
+      const deviceHash = requireDeviceHash(deviceId);
+      const dRes = await c.query(
+        `SELECT free_coins_claimed FROM daily_device_claims WHERE device_hash = $1 AND day_key = $2 FOR UPDATE`,
+        [deviceHash, dayKey]
+      );
+      const claimedOnDevice = Number(dRes.rows[0]?.free_coins_claimed || 0);
+      if (claimedOnDevice + rewardCoins > config.dailyFreeRewardCapCoins) {
+        throw new CallEngineError('DAILY_REWARD_CAP_REACHED', 'تم بلوغ الحد الأقصى اليومي للنقاط المجانية على هذا الجهاز.', 429);
       }
+      await c.query(
+        `INSERT INTO daily_device_claims (device_hash, day_key, last_daily_claim_ms, free_coins_claimed)
+         VALUES ($1,$2,0,$3)
+         ON CONFLICT (device_hash, day_key) DO UPDATE SET
+           free_coins_claimed = daily_device_claims.free_coins_claimed + $3,
+           updated_at = NOW()`,
+        [deviceHash, dayKey, rewardCoins]
+      );
 
       const upd = await c.query(
         `UPDATE wallet_accounts
@@ -5355,7 +5358,12 @@ export class PostgresLedgerStore {
     });
   }
 
-  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null, lowTrust = false }) {
+  /**
+   * File a report. `countsTowardBan` is the caller's verdict (src/reportTrust.js) on whether this
+   * filing may move the automatic ban threshold, and it defaults to false so a caller that has not
+   * established a relationship files a report that bans nobody.
+   */
+  async createModerationReport({ reportType, targetUserId = null, streamId = null, reporterUid, reason, details = '', chatId = null, messageId = null, lowTrust = false, countsTowardBan = false, trustEvidence = null }) {
     const id = `rep_${crypto.randomUUID()}`;
     const priority = isChildSafetyReport({ reportType, reason }) ? 'URGENT' : 'NORMAL';
     // Dedupe and insert in one statement, and no cap: the spam cap lives in the report route, so the
@@ -5363,8 +5371,8 @@ export class PostgresLedgerStore {
     // evaluated by the database in the same statement as the insert, so two filings of the same thing
     // cannot both pass the way a read-then-write can.
     const res = await this.pool.query(
-      `INSERT INTO moderation_reports (id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details, priority, low_trust)
-       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11
+      `INSERT INTO moderation_reports (id, report_type, target_user_id, stream_id, chat_id, message_id, reporter_uid, reason, details, priority, low_trust, counts_toward_ban, trust_evidence)
+       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
        WHERE NOT EXISTS (
          SELECT 1 FROM moderation_reports
          WHERE status = 'PENDING_REVIEW'
@@ -5375,14 +5383,15 @@ export class PostgresLedgerStore {
            AND COALESCE(stream_id,'') = COALESCE($4,'')
        )
        RETURNING *`,
-      [id, reportType || 'USER_PROFILE', targetUserId, streamId, chatId, messageId, reporterUid, reason, details, priority, Boolean(lowTrust)]
+      [id, reportType || 'USER_PROFILE', targetUserId, streamId, chatId, messageId, reporterUid, reason, details, priority, Boolean(lowTrust), Boolean(countsTowardBan), trustEvidence ? String(trustEvidence) : null]
     );
     const inserted = Array.isArray(res.rows) ? res.rows[0] : null;
     if (inserted) {
       const report = this._mapModerationReport(inserted);
       // Same rule as the memory store: the filing that reaches the threshold bans the account and
-      // marks the devices it has been seen on, and the audit row says which and why.
-      if (report.targetUserId) {
+      // marks the devices it has been seen on, and the audit row says which and why. A filing that
+      // does not count cannot reach the threshold, so it does not run the check at all.
+      if (report.targetUserId && report.countsTowardBan) {
         const thresholdBan = await this.applyReportThresholdBan({ targetUid: report.targetUserId, reportId: report.id });
         if (thresholdBan.applied || thresholdBan.refused || thresholdBan.alreadyBanned) report.thresholdBan = thresholdBan;
       }
@@ -5405,16 +5414,30 @@ export class PostgresLedgerStore {
   }
 
   /**
-   * Distinct people who reported this account inside the window, not counting dismissed reports. The
-   * Postgres twin of the memory count; the threshold that acts on it is `applyReportThresholdBan`.
+   * Distinct people who reported this account inside the window, not counting dismissed reports and
+   * not counting a filing that was never allowed to count. The Postgres twin of the memory count;
+   * the threshold that acts on it is `applyReportThresholdBan`.
    */
   async countDistinctReportersAgainst({ targetUid, sinceMs = 0 } = {}) {
     const res = await this.pool.query(
       `SELECT count(DISTINCT reporter_uid)::int AS n FROM moderation_reports
-        WHERE target_user_id = $1 AND status <> 'DISMISSED' AND created_at >= to_timestamp($2::double precision / 1000)`,
+        WHERE target_user_id = $1 AND status <> 'DISMISSED' AND counts_toward_ban = TRUE
+          AND created_at >= to_timestamp($2::double precision / 1000)`,
       [String(targetUid || ''), Number(sinceMs) || 0]
     );
     return Number((res.rows || [])[0]?.n) || 0;
+  }
+
+  /**
+   * How long ago this account was created, from its row. No row is 0, which reads as a brand-new
+   * account: the report is still filed, it just does not count toward a ban.
+   */
+  async getReporterAccountAgeMs({ uid, nowMs = null } = {}) {
+    const res = await this.pool.query(`SELECT created_at FROM users WHERE uid = $1`, [String(uid || '').trim()]);
+    const created = (res.rows || [])[0]?.created_at;
+    if (!created) return 0;
+    const at = nowMs === null ? this.now() : Number(nowMs);
+    return Math.max(0, at - new Date(created).getTime());
   }
 
   /** One row per device, upserted on last_seen_ms, hash only - the same hashing the age path uses. */

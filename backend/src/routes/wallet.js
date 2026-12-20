@@ -6,6 +6,7 @@ import { assertPaidMediaDeliverable, paidMediaObjectExists, paidMediaDeliveryFai
 import { revokeRefundedPaidMedia } from '../paidMediaRefundRevoke.js';
 import { isVideoDoc, hasVideoRenditionTiers, resolveVideoConfig, validateVideoDocument, inspectVideoTiers } from '../paidVideo.js';
 import { verifyChatMediaClearance } from '../chatMediaClearance.js';
+import { checkDeviceId } from '../deviceTrust.js';
 
 // A paid image reveals in this many paid steps (25/50/75/100%).
 const PAID_MEDIA_STAGES = 4;
@@ -15,12 +16,6 @@ const PAID_MEDIA_STAGES = 4;
 // mission_{uid}_{day}_{id}, daily_...). Without a prefix a user could file a cheap spend under
 // such a key and turn the real charge into a "replay" that moves no coins.
 export const clientKey = (uid, key) => `c:${uid}:${String(key).trim()}`;
-
-// The app sends a sha256 of the device id: 64 hex characters. Every free-coin device cap is guarded
-// by this value, so a request without it used to skip the device ceiling entirely, and one client
-// could farm the daily bonus across accounts. Presence and a plausible shape are required, and
-// nothing here depends on what the id is made of or where the client got it.
-const DEVICE_ID_PATTERN = /^[0-9a-f]{16,128}$/i;
 
 /**
  * What a failed delivery still owes the buyer, stage by stage.
@@ -174,17 +169,18 @@ async function trustedDisplayNameFor({ adminBridge, user }) {
   return String(user?.displayName || user?.name || '').trim();
 }
 
+// The app sends a sha256 of the device id: 64 hex characters. Every free-coin device cap is guarded
+// by this value, so a request without it used to skip the device ceiling entirely, and one client
+// could farm the daily bonus across accounts. The check itself lives in src/deviceTrust.js, so the
+// request pipeline and these routes refuse the same values with the same codes; the pipeline now
+// refuses a missing id before the handler runs, and this stays as the handler's own guard.
 function requireDeviceId(req, res, sendJson) {
-  const raw = String(req.headers['x-device-id'] || '').trim();
-  if (!raw) {
-    sendJson(res, 400, { error: 'DEVICE_ID_REQUIRED', message: 'كل طلب نقاط مجانية لازم يبعت معرّف الجهاز (x-device-id).' });
+  const verdict = checkDeviceId(req.headers['x-device-id']);
+  if (!verdict.ok) {
+    sendJson(res, 400, { error: verdict.code, message: verdict.message });
     return null;
   }
-  if (!DEVICE_ID_PATTERN.test(raw)) {
-    sendJson(res, 400, { error: 'DEVICE_ID_INVALID', message: 'معرّف الجهاز غير صالح.' });
-    return null;
-  }
-  return raw;
+  return verdict.deviceId;
 }
 
 /**

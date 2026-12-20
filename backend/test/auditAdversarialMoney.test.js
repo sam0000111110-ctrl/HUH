@@ -199,7 +199,11 @@ test('a double-tapped mission claim pays once and answers with a clean 409', { s
   const store = await makeStore();
   const u = await adult(store, uid('mission'));
   await store.recordServerActivity({ uid: u, activityType: 'STREAM_WATCHED', count: 5 });
-  const rs = await Promise.allSettled(Array.from({ length: 6 }, () => store.claimMissionReward({ uid: u, missionId: 'mission_stream' })));
+  // The device id is required, exactly as the daily bonus already required it: the per-device ceiling
+  // is not optional, and the app sends the header on this route (BackendPlatformApi.kt declares it
+  // non-nullable and AyerRepositoryWallet.kt passes getInstallDeviceIdHash()). This case is about the
+  // double tap, so it sends the id a real client sends and varies nothing else.
+  const rs = await Promise.allSettled(Array.from({ length: 6 }, () => store.claimMissionReward({ uid: u, missionId: 'mission_stream', deviceId: 'dev_mission_race' })));
   const raw = rs.filter((r) => r.status === 'rejected');
   assert.ok(raw.every((r) => r.reason?.code === 'MISSION_ALREADY_CLAIMED'), `unexpected: ${raw.map((r) => r.reason?.code).join(',')}`);
   const ok = rs.filter((r) => r.status === 'fulfilled');
