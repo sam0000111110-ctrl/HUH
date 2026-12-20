@@ -4824,6 +4824,27 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         if (!featureFlags.value.imagePipelineEnabled) return
         repository.finalizeChatMedia(chatId, messageId, paid)
     }
+
+    /**
+     * The job every coroutine this ViewModel starts on [viewModelScope] hangs off, so a unit test
+     * can stop them and wait for them before it hands `Dispatchers.Main` back.
+     *
+     * A unit test installs a test dispatcher as Main and resets it in `@After`. Some of what this
+     * class starts suspends on a real thread - DataStore's own IO scope, Room's query executor - and
+     * a continuation that resumes there after the test body has returned dispatches to
+     * `Dispatchers.Main`. Resetting Main at that instant is what kotlinx-coroutines-test reports as
+     * "Dispatchers.Main is used concurrently with setting it", and that is how
+     * PaidMediaRecoverySeedTest failed once on main at 95b2a2fc: its assertion had already passed,
+     * and the exception came from `resetMain()` in tearDown. Waiting for these jobs makes the end of
+     * a test a point in time rather than a race.
+     *
+     * Declared at the end of the class on purpose: a seam nobody's code depends on does not need to
+     * sit among the seams that production paths read, and moving the lines above it would take every
+     * `AyerViewModel.kt:<line>` citation in docs/ with it.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal val workJobForTesting: kotlinx.coroutines.Job
+        get() = viewModelScope.coroutineContext[kotlinx.coroutines.Job]!!
 }
 
 /**
