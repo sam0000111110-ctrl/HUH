@@ -1,4 +1,4 @@
--- Migration 061: a report counts toward the automatic ban only when it was allowed to.
+-- Migration 062: a report counts toward the automatic ban only when it was allowed to.
 --
 -- Ten distinct reporters inside seven days bans an account and the devices it has been seen on. That
 -- count is now the count of filings whose reporter had actually met the target (a chat or a call the

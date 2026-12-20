@@ -35,7 +35,7 @@ Two judgment calls worth naming:
 
 Existing rows in `moderation_reports` are backfilled as not counting. They were filed under the old
 rule and there is no relationship evidence to re-evaluate them against; a ban already applied stays
-applied. Migration `061_report_trust.sql` is the change.
+applied. Migration `062_report_trust.sql` is the change (061 is the background-job queue from #1116).
 
 One limit, stated plainly: the chat and call records are the server's, but a target who plays along
 with the attack (accepts the call, answers the chat) can still be reported by ten accounts it spoke

@@ -520,6 +520,7 @@
 4|4|docs/legal/evidence-notes.md|20cf75c763e88886|| Usage events go to Google Analytics for Firebase, off by default and off until the server flag says on | `` (`track` r
 1|1|docs/legal/evidence-notes.md|214143d0e07fdef7|| The push token is removed when the person signs out on that device | `` (`clearCurrentUserFcmToken` in the sign-out se
 3|3|docs/legal/evidence-notes.md|24968ad7f1003bac|| Private messages, images, voice notes | `` (`privateChatId` builds the thread path the listener reads), `` (media path
+4|4|docs/legal/evidence-notes.md|294579af457f8790|| An account is banned automatically at ten distinct reporters in seven days, a dismissed report does not count, and a r
 4|4|docs/legal/evidence-notes.md|2accd7cb86011b74|| Deletion: email and date of birth go too, and the SQL row blanks them | `` (`PROFILE_FIELDS_TO_REMOVE` holds the email
 2|2|docs/legal/evidence-notes.md|2b70277879a0f3ef|| One camera frame every 45 seconds while live | `` (`intervalMs = 45_000L`), `` (`POST /api/moderation/samples`) |
 1|1|docs/legal/evidence-notes.md|2c3fecbacf2bb03e|| The app does not back itself up | `` (`allowBackup="false"`) |
@@ -533,7 +534,6 @@
 17|15|docs/legal/evidence-notes.md|422bfd277bf51f2c|| No automated check exists on private chat images | no chat image is scored today, and that is the owner's decision rat
 2|2|docs/legal/evidence-notes.md|4459bb9dbdd2b5b1|| Gifts are final; no reversal route exists | `` (`/api/wallet/gift` in the money-route list), `` (the handler); no reve
 3|3|docs/legal/evidence-notes.md|4afc0afa90bead70|| Boost: 24 hours, one at a time | `` (`BOOST_PRICE_COINS`), `` (`BOOST_DURATION_MS`), `` (`BOOST_ALREADY_ACTIVE`) |
-2|2|docs/legal/evidence-notes.md|4bb23386927be1d0|| An account is banned automatically at ten distinct reporters in seven days, and a dismissed report does not count | ``
 1|1|docs/legal/evidence-notes.md|529b9a53febbcd8c|| No advertising SDK | `` (the whole dependency block) |
 5|5|docs/legal/evidence-notes.md|582df498ba3255dd|| Deletion: route and what it removes | `` (`DELETE /api/account`), `` (streams, calls, unlocks, messages and their medi
 4|4|docs/legal/evidence-notes.md|5972866b15422bd5|| 18+ app; date of birth collected and enforced | `` (`submitAgeVerification`, called by the POST /api/age-verification/
@@ -648,6 +648,7 @@
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|26e19aa907aaaf24|| 9 | Connection pool, timeouts, transaction hygiene | Pool size from `PG_POOL_MAX`, connect/statement/lock/idle-in-tran
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|294320738864bec3|| Retention purge, content purge, media quota, unlock revoke, Play void reconcile, ledger reconcile | `setInterval` loop
 3|3|docs/VETERAN_PRACTICES_AUDIT.md|2dcd20ccf97d8a1a|| 3 | Background job queue (durable, retried) | **Built 20 December, off by default.** The eight `setInterval` loops and
+2|2|docs/VETERAN_PRACTICES_AUDIT.md|2e895d222c811261|| 14 | Anti-abuse scoring | Rules, not scores: 10 reports from accounts the target actually met auto-bans account + devi
 4|4|docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|| 1 | Cache in front of the database | Partial: 10 s account-gate cache, leaderboard served from a snapshot table, call 
 3|3|docs/VETERAN_PRACTICES_AUDIT.md|43ae9ea62af4ea6d|| 32 | Realtime cost control (LiveKit plan, bitrate, visibility) | Adaptive stream and dynacast on; data-saver caps at 6
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|481f86de0dfebcef|**Random-chat matching** (``). Today: a Map of waiting users; on join, the queue
@@ -666,7 +667,6 @@
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|a40318dec1c1c7f2|| Call billing sweep | a 15 s timer that calls `runSweeperTick` (``), or a claimed job when the queue is on | Rehydrates
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|ad365e0adbd13d92|`getStreamGiftTotals` runs three aggregates per call (``) but is
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|af55f335666a92c8|| 7 | Indexes for the hot queries | 58 indexes across 60 migrations, including partial and unique ones for payouts, mode
-2|2|docs/VETERAN_PRACTICES_AUDIT.md|afbc06e4915f49f4|| 14 | Anti-abuse scoring | Rules, not scores: 10 confirmed reports auto-bans account + device with appeal, payment-patt
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|b2b2c92e464b2eb5|(``, `backend/src/gracefulShutdown.js`). Fixed 19 December; docs/RUNBOOK.md says
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|b50412140290db4d|| 30 | Product analytics | Absent. No analytics SDK in the app (Crashlytics only), no client event pipeline, no funnel o
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|b7c1fe0f31b2ce8c|(``).
