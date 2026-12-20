@@ -93,6 +93,45 @@ export function derivativeObjectPath({ chatId, messageId, objectPath, variant } 
   return null;
 }
 
+/**
+ * Every derivative object one message's image could have, from the parts its documents record.
+ *
+ * A takedown deletes what the documents name, and a derivative is named by nothing: it is derived
+ * from the original's folder and the message id, which is why removing an image left its thumbnail
+ * behind. Three shapes are possible for one message - the free image's two derivatives in the
+ * sender's folder, a paid image's thumbnail on the paid prefix, and the same two chat derivatives
+ * for a paid object that was delivered onto the chat path before the gated prefix existed - so all
+ * three are returned. Deleting one that was never written is a 404 the storage call already reads
+ * as gone, which makes the list safe to use as a takedown's to-do rather than a survey.
+ *
+ * `objectPath` is whatever the message records as its original, and only its folder and message id
+ * are used; the uid segment comes from that path, never from a request.
+ */
+export function derivativePathsForMessage({ chatId, messageId, objectPath = '', senderUid = '' } = {}) {
+  const chat = String(chatId || '').trim();
+  const message = String(messageId || '').trim();
+  if (!chat || chat.includes('/') || !MESSAGE_ID_PATTERN.test(message)) return [];
+  const paths = new Set();
+  for (const variant of DERIVATIVE_VARIANTS) {
+    const derived = derivativeObjectPath({ chatId: chat, messageId: message, objectPath, variant });
+    if (derived) paths.add(derived);
+  }
+  // A paid image's thumbnail is on its own prefix, so it is named from the message id rather than
+  // from the original's folder - and only when the image is a paid one.
+  if (String(objectPath || '').trim().replace(/^\/+/, '').startsWith(`${PAID_MEDIA_PREFIX}${chat}/`)) {
+    paths.add(`${PAID_THUMB_PREFIX}${chat}/${message}.${DERIVATIVE_EXTENSION}`);
+  }
+  const sender = String(senderUid || '').trim();
+  if (sender && !sender.includes('/')) {
+    const chatCopy = `${CHAT_MEDIA_PREFIX}${chat}/${sender}/${message}.jpg`;
+    for (const variant of DERIVATIVE_VARIANTS) {
+      const derived = derivativeObjectPath({ chatId: chat, messageId: message, objectPath: chatCopy, variant });
+      if (derived) paths.add(derived);
+    }
+  }
+  return [...paths];
+}
+
 /** The bucket the app's objects live in: the configured one, or the project's default. */
 export function resolveMediaBucket({ adminBridge, bucket = '' } = {}) {
   if (bucket) return String(bucket);

@@ -1,8 +1,10 @@
 // Moderation takedown for a paid image: the content disappears from Storage (gated
-// originals, staged tiers and any delivered copies), the sender-only protected document
-// is removed, and the chat message is tombstoned so buyers and the seller see that
-// moderation removed it instead of a dead image.
+// originals, staged tiers, any delivered copies and the derivatives the image pipeline
+// wrote), the sender-only protected document is removed, and the chat message is
+// tombstoned so buyers and the seller see that moderation removed it instead of a dead
+// image.
 import { CallEngineError } from './callEngine.js';
+import { derivativePathsForMessage } from './mediaDerivatives.js';
 import { parseStorageDownloadUrl, paidTierObjectPath, PAID_MEDIA_PREFIX, DELIVERED_MEDIA_PREFIX, DEVSTORAGE_SCOPE } from './paidMediaDelivery.js';
 
 const GCS_API = 'https://storage.googleapis.com/storage/v1';
@@ -19,7 +21,7 @@ export async function deleteStorageObject({ fetchImpl, accessToken, bucket, obje
 /**
  * Removes one paid image everywhere a client could reach it.
  *
- * @returns {{ removedObjects: string[], tombstoned: boolean }} what actually happened.
+ * @returns {{ removedObjects: string[], removedDerivatives: string[], tombstoned: boolean }} what actually happened.
  */
 export async function takedownPaidMedia({
   adminBridge,
@@ -91,8 +93,25 @@ export async function takedownPaidMedia({
     }
   }
 
+  // The derivatives of this image: the thumbnail a list shows and the re-encoded full copy. No
+  // document names them - they are derived from the original's folder and the message id - so
+  // without this a taken-down image kept a readable thumbnail behind it. The chat-folder pair is
+  // named from the sender's uid, so it is deleted even when no document declared an original; the
+  // paid thumbnail follows the recorded path, because that is what says the image is a paid one.
+  const derivativePaths = new Set(derivativePathsForMessage({
+    chatId,
+    messageId,
+    objectPath: String(protectedFields.mediaStoragePath || messageRes.fields?.mediaStoragePath || legacy?.objectPath || ''),
+    senderUid: sellerUid
+  }));
+  // Kept apart from the originals rather than folded into them: the audit row and the return value
+  // say which of the two kinds went, and a retry - which finds the documents gone and the originals
+  // already deleted - still has a derivative list to clean up.
+  const allPaths = [...new Set([...objectPaths, ...derivativePaths])];
+
   let removedObjects = [];
-  if (objectPaths.size > 0) {
+  let removedDerivatives = [];
+  if (allPaths.length > 0) {
     if (!bucket) {
       const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
       bucket = projectId ? `${projectId}.appspot.com` : '';
@@ -100,9 +119,10 @@ export async function takedownPaidMedia({
     if (bucket) {
       const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
       const results = await Promise.all(
-        [...objectPaths].map((objectPath) => deleteStorageObject({ fetchImpl, accessToken, bucket, objectPath }).then((ok) => ({ objectPath, ok })))
+        allPaths.map((objectPath) => deleteStorageObject({ fetchImpl, accessToken, bucket, objectPath }).then((ok) => ({ objectPath, ok })))
       );
-      removedObjects = results.filter((r) => r.ok).map((r) => r.objectPath);
+      removedObjects = results.filter((r) => r.ok && !derivativePaths.has(r.objectPath)).map((r) => r.objectPath);
+      removedDerivatives = results.filter((r) => r.ok && derivativePaths.has(r.objectPath)).map((r) => r.objectPath);
       const failed = results.filter((r) => !r.ok);
       if (failed.length > 0) {
         throw new CallEngineError('MEDIA_TAKEDOWN_FAILED', 'تعذر حذف بعض نسخ المحتوى. أعد المحاولة.', 502);
@@ -135,7 +155,7 @@ export async function takedownPaidMedia({
     actorUid: actor,
     targetId: String(messageId || ''),
     dedupeKey: `takedown:${chatId}:${messageId}`,
-    details: { removedObjects, tombstoned, sellerUid, chatId, messageId, source, ...extraDetails }
+    details: { removedObjects, removedDerivatives, tombstoned, sellerUid, chatId, messageId, source, ...extraDetails }
   });
-  return { removedObjects, tombstoned, sellerUid };
+  return { removedObjects, removedDerivatives, tombstoned, sellerUid };
 }

@@ -39,7 +39,7 @@ export async function cascadeConfirmedChatMediaViolation({
     });
   } catch (err) {
     if (err && err.code === 'MEDIA_NOT_FOUND') {
-      removed = { alreadyRemoved: true, sellerUid: '', removedObjects: [] };
+      removed = { alreadyRemoved: true, sellerUid: '', removedObjects: [], removedDerivatives: [] };
     } else {
       return { removed: false, reason: 'TAKEDOWN_FAILED', error: String(err?.message || err) };
     }
@@ -48,7 +48,8 @@ export async function cascadeConfirmedChatMediaViolation({
   const removal = {
     removed: true,
     alreadyRemoved: Boolean(removed?.alreadyRemoved),
-    removedObjects: removed?.removedObjects || []
+    removedObjects: removed?.removedObjects || [],
+    removedDerivatives: removed?.removedDerivatives || []
   };
 
   // Removing the content is moderation's call; moving the money is not. A caller without the refund

@@ -88,10 +88,10 @@ object's generation - so a paid image gets a thumbnail and keeps its original.
    and `paid` for a priced upload.
 2. The route decides who may ask - a participant of the chat for free media, the seller for a priced
    upload - and which object the message owns, from the document, never from the body.
-3. `deriveImageDerivatives` (`backend/src/mediaDerivatives.js:252`) reads the object, sniffs the type
+3. `deriveImageDerivatives` (`backend/src/mediaDerivatives.js:291`) reads the object, sniffs the type
    from the bytes, plans the boxes, encodes, and writes the derivatives.
 4. The paths, sizes and content type are merged onto the message document as `mediaVariants`
-   (`backend/src/mediaDerivatives.js:221`). A path, not a URL: a signed URL is a ten-minute
+   (`backend/src/mediaDerivatives.js:260`). A path, not a URL: a signed URL is a ten-minute
    credential and a document outlives it by years.
 5. To render, the client calls `POST /api/chat/media-url` with `variant: "thumb"` or `"full"`. The
    answer carries `variant` only when that derivative is the object being signed, so a client that
@@ -118,6 +118,24 @@ A failed finalize leaves the client with exactly what it had: the image it uploa
 URL. That is the case `backend/test/mediaDerivatives.test.js` and
 `backend/test/chatMediaFinalizeRoute.test.js` check by asserting the original object is never the
 target of a write or a delete.
+
+## Takedown
+
+Removing an image removes its derivatives in the same step. A derivative is named by no document - it
+is derived from the original's folder and the message id - so the takedown computes the paths the
+pipeline wrote (`derivativePathsForMessage`, `backend/src/mediaDerivatives.js:110`) and deletes them
+alongside the original, the delivered copies and the paid thumbnail
+(`backend/src/paidMediaTakedown.js:101`). A derivative that will not delete fails the takedown with
+`MEDIA_TAKEDOWN_FAILED` instead of being reported as gone, and the audit row carries both lists:
+`removedObjects` for the originals and `removedDerivatives` for the thumbnail and the full copy.
+
+The signing route refuses a derivative of a taken-down message before it looks for the object
+(`backend/src/chatMediaAccess.js:144`), so a client that kept a thumbnail URL gets
+`410 CHAT_MEDIA_REMOVED` and storage is never probed. `backend/test/mediaDerivativeTakedown.test.js`
+pins the free and the paid case, and that the refund sweep still runs once per removal.
+
+The original's own handling is unchanged: this deletes what the pipeline wrote, not what the takedown
+already did with the original.
 
 ## The dependency
 
