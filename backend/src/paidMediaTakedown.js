@@ -1,9 +1,11 @@
-// Moderation takedown for a paid image: the content disappears from Storage (gated
-// originals, staged tiers and any delivered copies), the sender-only protected document
-// is removed, and the chat message is tombstoned so buyers and the seller see that
-// moderation removed it instead of a dead image.
+// Moderation takedown for a chat image: the content disappears from Storage (the image
+// itself, staged tiers, any delivered copies and the derivatives the image pipeline wrote),
+// the sender-only protected document is removed, and the chat message is tombstoned so
+// buyers and the seller see that moderation removed it instead of a dead image.
 import { CallEngineError } from './callEngine.js';
+import { derivativePathsForMessage } from './mediaDerivatives.js';
 import { parseStorageDownloadUrl, paidTierObjectPath, PAID_MEDIA_PREFIX, DELIVERED_MEDIA_PREFIX, DEVSTORAGE_SCOPE } from './paidMediaDelivery.js';
+import { chatScopedMediaPath } from './signedMediaUrl.js';
 
 const GCS_API = 'https://storage.googleapis.com/storage/v1';
 
@@ -19,7 +21,7 @@ export async function deleteStorageObject({ fetchImpl, accessToken, bucket, obje
 /**
  * Removes one paid image everywhere a client could reach it.
  *
- * @returns {{ removedObjects: string[], tombstoned: boolean }} what actually happened.
+ * @returns {{ removedObjects: string[], removedDerivatives: string[], tombstoned: boolean }} what actually happened.
  */
 export async function takedownPaidMedia({
   adminBridge,
@@ -62,11 +64,33 @@ export async function takedownPaidMedia({
     const clean = String(p || '').trim();
     if (paidTierObjectPath({ chatId, senderUid: sellerUid, messageId, objectPath: clean })) objectPaths.add(clean);
   }
-  let bucket = parseStorageDownloadUrl(protectedFields.mediaUri)?.bucket || '';
-  const ext = (() => {
-    const gated = String(protectedFields.mediaStoragePath || '');
-    return gated.includes('.') ? gated.slice(gated.lastIndexOf('.')) : '';
-  })();
+  // The message's own image, as its documents record it: a free chat object in the sender's folder,
+  // a paid object under `paid_media/`, or a legacy upload named only by its download URL. Every
+  // field here is client-written, so it is held to the shape of this chat and this message below.
+  const legacy = parseStorageDownloadUrl(protectedFields.mediaUri);
+  const recordedPath = String(
+    protectedFields.mediaStoragePath || messageRes.fields?.mediaStoragePath || legacy?.objectPath || ''
+  ).trim();
+  let bucket = legacy?.bucket || '';
+
+  // The original itself goes too. A takedown that leaves the bytes readable by a participant is not
+  // a takedown: `storage.rules` lets a participant read their own `private_chats/` folder, so a free
+  // object in the sender's folder is exactly what an admin means to remove. It is deleted in this
+  // call, reported in `removedObjects` beside the rest, and a delete that fails fails the takedown
+  // like any other.
+  if (recordedPath && (
+    paidTierObjectPath({ chatId, senderUid: sellerUid, messageId, objectPath: recordedPath }) ||
+    chatScopedMediaPath({ chatId, messageId, objectPath: recordedPath })
+  )) {
+    objectPaths.add(recordedPath);
+  }
+
+  // The delivered copies and the staged tiers are made from the paid object, so their extension comes
+  // from that path and not from a free image's: a free chat image has no delivered copies to remove.
+  const paidPath = String(
+    protectedFields.mediaStoragePath || (recordedPath.startsWith(PAID_MEDIA_PREFIX) ? recordedPath : '')
+  ).trim();
+  const ext = paidPath.includes('.') ? paidPath.slice(paidPath.lastIndexOf('.')) : '';
   if (ext) {
     objectPaths.add(`${DELIVERED_MEDIA_PREFIX}${chatId}/${messageId}${ext}`);
     for (let k = 1; k <= 3; k++) {
@@ -80,19 +104,25 @@ export async function takedownPaidMedia({
       objectPaths.add(`private_chats/${chatId}/${sellerUid}/${messageId}_t${k}${ext}`);
     }
   }
-  // Legacy uploads: the URL itself names the object. It is a client-written field, so it is held to
-  // the same shape as the declared paths: this seller's own object for this very message. Without
-  // that, a seller could point mediaUri at another chat's object and have the takedown delete it.
-  const legacy = parseStorageDownloadUrl(protectedFields.mediaUri);
-  if (legacy) {
-    bucket = legacy.bucket;
-    if (paidTierObjectPath({ chatId, senderUid: sellerUid, messageId, objectPath: legacy.objectPath })) {
-      objectPaths.add(legacy.objectPath);
-    }
-  }
+  // The derivatives of this image: the thumbnail a list shows and the re-encoded full copy. No
+  // document names them - they are derived from the original's folder and the message id - so
+  // without this a taken-down image kept a readable thumbnail behind it. The chat-folder pair is
+  // named from the sender's uid, so it is deleted even when no document declared an original; the
+  // paid thumbnail follows the recorded path, because that is what says the image is a paid one.
+  const derivativePaths = new Set(derivativePathsForMessage({
+    chatId,
+    messageId,
+    objectPath: recordedPath,
+    senderUid: sellerUid
+  }));
+  // Kept apart from the originals rather than folded into them: the audit row and the return value
+  // say which of the two kinds went, and a retry - which finds the documents gone and the originals
+  // already deleted - still has a derivative list to clean up.
+  const allPaths = [...new Set([...objectPaths, ...derivativePaths])];
 
   let removedObjects = [];
-  if (objectPaths.size > 0) {
+  let removedDerivatives = [];
+  if (allPaths.length > 0) {
     if (!bucket) {
       const projectId = typeof adminBridge.getProjectId === 'function' ? adminBridge.getProjectId() : '';
       bucket = projectId ? `${projectId}.appspot.com` : '';
@@ -100,9 +130,10 @@ export async function takedownPaidMedia({
     if (bucket) {
       const accessToken = await adminBridge.getAccessTokenForScope(DEVSTORAGE_SCOPE);
       const results = await Promise.all(
-        [...objectPaths].map((objectPath) => deleteStorageObject({ fetchImpl, accessToken, bucket, objectPath }).then((ok) => ({ objectPath, ok })))
+        allPaths.map((objectPath) => deleteStorageObject({ fetchImpl, accessToken, bucket, objectPath }).then((ok) => ({ objectPath, ok })))
       );
-      removedObjects = results.filter((r) => r.ok).map((r) => r.objectPath);
+      removedObjects = results.filter((r) => r.ok && !derivativePaths.has(r.objectPath)).map((r) => r.objectPath);
+      removedDerivatives = results.filter((r) => r.ok && derivativePaths.has(r.objectPath)).map((r) => r.objectPath);
       const failed = results.filter((r) => !r.ok);
       if (failed.length > 0) {
         throw new CallEngineError('MEDIA_TAKEDOWN_FAILED', 'تعذر حذف بعض نسخ المحتوى. أعد المحاولة.', 502);
@@ -135,7 +166,7 @@ export async function takedownPaidMedia({
     actorUid: actor,
     targetId: String(messageId || ''),
     dedupeKey: `takedown:${chatId}:${messageId}`,
-    details: { removedObjects, tombstoned, sellerUid, chatId, messageId, source, ...extraDetails }
+    details: { removedObjects, removedDerivatives, tombstoned, sellerUid, chatId, messageId, source, ...extraDetails }
   });
-  return { removedObjects, tombstoned, sellerUid };
+  return { removedObjects, removedDerivatives, tombstoned, sellerUid };
 }

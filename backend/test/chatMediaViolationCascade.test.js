@@ -38,10 +38,14 @@ function bridgeFor({ throwOnGet = false } = {}) {
 }
 
 function recorder() {
-  const calls = { deleted: [], swept: [], audits: [] };
+  // `order` is what proves the refund does not wait on the object: a delete is recorded as it
+  // happens, the sweep when it runs, and the buyer is paid after the bytes are gone.
+  const calls = { deleted: [], swept: [], audits: [], order: [] };
   const fetchImpl = async (url, init = {}) => {
     if (String(init.method || 'GET').toUpperCase() === 'DELETE') {
-      calls.deleted.push(decodeURIComponent(String(url).split('/o/')[1].split('?')[0]));
+      const objectPath = decodeURIComponent(String(url).split('/o/')[1].split('?')[0]);
+      calls.deleted.push(objectPath);
+      calls.order.push(`delete:${objectPath}`);
     }
     return { ok: true, status: 200, json: async () => ({}), text: async () => '' };
   };
@@ -52,6 +56,7 @@ function recorder() {
     },
     refundTakenDownPaidMedia: async (args) => {
       calls.swept.push(args);
+      calls.order.push('sweep');
       return { refunds: [{ refundedCoins: 500 }], skipped: [], owed: [], owedCoins: 0 };
     }
   };
@@ -71,6 +76,11 @@ test('a confirmed violation removes the delivered copies and refunds every buyer
   assert.equal(calls.swept[0].sellerUid, 'seller');
   assert.equal(calls.swept[0].actorUid, 'admin_a');
   assert.equal(calls.deleted.some((p) => p.startsWith(`delivered_paid/${CHAT}/`)), true, JSON.stringify(calls.deleted));
+  // The image itself goes too, and the buyer is still paid: the refund reads the purchase rows, not
+  // the object, so it is paid after the bytes are gone and does not depend on them existing.
+  assert.equal(calls.deleted.includes(OBJECT), true, JSON.stringify(calls.deleted));
+  assert.equal(out.removedObjects.includes(OBJECT), true, JSON.stringify(out.removedObjects));
+  assert.equal(calls.order.indexOf(`delete:${OBJECT}`) < calls.order.indexOf('sweep'), true, JSON.stringify(calls.order));
 });
 
 test('a takedown that fails leaves the money alone', async () => {
