@@ -13,6 +13,7 @@ import java.io.IOException
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -47,6 +48,9 @@ import retrofit2.Response
 class SafetyWriteHonestyTest {
 
     private val dispatcher = StandardTestDispatcher()
+
+    /** The ViewModel the current test built, so [tearDown] can stop its work before Main goes back. */
+    private lateinit var viewModel: AyerViewModel
     private lateinit var app: Application
     private lateinit var db: AyerDatabase
 
@@ -64,6 +68,9 @@ class SafetyWriteHonestyTest {
 
     @After
     fun tearDown() {
+        if (this::viewModel.isInitialized) {
+            runTest(dispatcher) { viewModel.workJobForTesting.cancelAndJoin() }
+        }
         Dispatchers.resetMain()
         db.close()
     }
@@ -152,7 +159,7 @@ class SafetyWriteHonestyTest {
                 else -> throw AssertionError("unstubbed $name")
             }
         })
-        val viewModel = AyerViewModel(app)
+        viewModel = AyerViewModel(app)
         viewModel.repository = repo
 
         viewModel.blockUser("u_blocked")
@@ -164,7 +171,7 @@ class SafetyWriteHonestyTest {
     @Test
     fun `a privacy switch goes back and says so when the write does not land`() = runTest(dispatcher) {
         val repo = repository(api { name -> throw AssertionError("unstubbed $name") })
-        val viewModel = AyerViewModel(app)
+        viewModel = AyerViewModel(app)
         viewModel.repository = repo
         assertTrue("the switch starts visible", viewModel.showOnlineStatus.value)
 

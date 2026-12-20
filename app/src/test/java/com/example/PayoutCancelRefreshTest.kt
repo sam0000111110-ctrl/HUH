@@ -21,6 +21,7 @@ import java.io.IOException
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -63,6 +64,9 @@ import retrofit2.Response
 class PayoutCancelRefreshTest {
 
     private val dispatcher = StandardTestDispatcher()
+
+    /** The ViewModel the current test built, so [tearDown] can stop its work before Main goes back. */
+    private lateinit var viewModel: AyerViewModel
     private lateinit var app: Application
     private lateinit var db: AyerDatabase
 
@@ -85,6 +89,9 @@ class PayoutCancelRefreshTest {
 
     @After
     fun tearDown() {
+        if (this::viewModel.isInitialized) {
+            runTest(dispatcher) { viewModel.workJobForTesting.cancelAndJoin() }
+        }
         Dispatchers.resetMain()
         db.close()
     }
@@ -189,7 +196,7 @@ class PayoutCancelRefreshTest {
             assertTrue(repo.refreshWalletFromBackend().isSuccess)
             assertEquals(500, repo.earningsAvailability.value?.availableEarningsCoins)
 
-            val viewModel = AyerViewModel(app)
+            viewModel = AyerViewModel(app)
             // The ViewModel's featureFlags is the flow of the repository it built in init, so the
             // flag goes on there; the repository under test carries its own.
             viewModel.repository.setFeatureFlagsForTesting(payoutsOn)

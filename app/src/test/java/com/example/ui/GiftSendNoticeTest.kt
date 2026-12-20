@@ -8,6 +8,7 @@ import com.example.data.model.LiveStreamRoom
 import com.example.data.repository.AyerRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -36,6 +37,9 @@ class GiftSendNoticeTest {
 
     private val dispatcher = StandardTestDispatcher()
 
+    /** The ViewModel the current test built, so [tearDown] can stop its work before Main goes back. */
+    private lateinit var viewModelUnderTest: AyerViewModel
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -43,6 +47,14 @@ class GiftSendNoticeTest {
 
     @After
     fun tearDown() {
+        // Cancel, then wait. The ViewModel's init reads the stored record through DataStore and the
+        // call-governance row through Room, and both resume on Dispatchers.Main from a real thread;
+        // a resumption that lands while resetMain() is running is what kotlinx-coroutines-test
+        // throws as "Dispatchers.Main is used concurrently with setting it". Joining inside runTest
+        // lets the scheduler run those resumptions while Main is still the test's.
+        if (this::viewModelUnderTest.isInitialized) {
+            runTest(dispatcher) { viewModelUnderTest.workJobForTesting.cancelAndJoin() }
+        }
         Dispatchers.resetMain()
     }
 
@@ -59,7 +71,7 @@ class GiftSendNoticeTest {
             LiveStreamRoom(id = "stream_1", title = "Live", hostName = "Host", hostUid = "host_1")
         )
         giftSenderNameCall = { "Sam" }
-    }
+    }.also { viewModelUnderTest = it }
 
     @Test
     fun `a replayed gift says it was already sent`() =

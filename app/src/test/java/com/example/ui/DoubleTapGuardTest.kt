@@ -7,6 +7,7 @@ import com.example.data.model.LiveStreamRoom
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -32,6 +33,9 @@ class DoubleTapGuardTest {
 
     private val dispatcher = StandardTestDispatcher()
 
+    /** The ViewModel the current test built, so [tearDown] can stop its work before Main goes back. */
+    private lateinit var viewModel: AyerViewModel
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -39,6 +43,9 @@ class DoubleTapGuardTest {
 
     @After
     fun tearDown() {
+        if (this::viewModel.isInitialized) {
+            runTest(dispatcher) { viewModel.workJobForTesting.cancelAndJoin() }
+        }
         Dispatchers.resetMain()
     }
 
@@ -46,7 +53,7 @@ class DoubleTapGuardTest {
     fun `a second boost tap while the first request runs sends one request`() =
         runTest(dispatcher) {
             val app = ApplicationProvider.getApplicationContext<Application>()
-            val viewModel = AyerViewModel(app)
+            viewModel = AyerViewModel(app)
             val held = CompletableDeferred<Long>()
             var requests = 0
             viewModel.boostPurchaseCall = {
@@ -74,7 +81,7 @@ class DoubleTapGuardTest {
     fun `a second gift tap while the first request runs sends one gift`() =
         runTest(dispatcher) {
             val app = ApplicationProvider.getApplicationContext<Application>()
-            val viewModel = AyerViewModel(app)
+            viewModel = AyerViewModel(app)
             // A free gift needs no wallet, so this test does not depend on the profile flow.
             val gift = GiftItem(
                 id = "gift_free",
@@ -113,7 +120,7 @@ class DoubleTapGuardTest {
     fun `a gift is refused before the spend when the profile document has no name`() =
         runTest(dispatcher) {
             val app = ApplicationProvider.getApplicationContext<Application>()
-            val viewModel = AyerViewModel(app)
+            viewModel = AyerViewModel(app)
             val gift = GiftItem(
                 id = "gift_free",
                 name = "Free",

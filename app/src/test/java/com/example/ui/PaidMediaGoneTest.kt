@@ -7,6 +7,7 @@ import com.example.data.repository.AyerRepository
 import com.example.data.repository.paidMediaUnlockFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -37,6 +38,9 @@ class PaidMediaGoneTest {
 
     private val dispatcher = StandardTestDispatcher()
 
+    /** The ViewModel the current test built, so [tearDown] can stop its work before Main goes back. */
+    private lateinit var viewModel: AyerViewModel
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -44,6 +48,9 @@ class PaidMediaGoneTest {
 
     @After
     fun tearDown() {
+        if (this::viewModel.isInitialized) {
+            runTest(dispatcher) { viewModel.workJobForTesting.cancelAndJoin() }
+        }
         Dispatchers.resetMain()
     }
 
@@ -68,7 +75,7 @@ class PaidMediaGoneTest {
     @Test
     fun `a deleted paid image stops offering the unlock`() = runTest(dispatcher) {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyerViewModel(app)
+        viewModel = AyerViewModel(app)
         // The unlock path is behind the server's paid-media flag, which a unit test cannot fetch.
         viewModel.paidMediaEnabledForTesting = true
         var refreshes = 0
@@ -97,7 +104,7 @@ class PaidMediaGoneTest {
     @Test
     fun `a second tap does not ask the server for the same answer again`() = runTest(dispatcher) {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyerViewModel(app)
+        viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         var calls = 0
         viewModel.unlockCall = { _, _, _, _ ->

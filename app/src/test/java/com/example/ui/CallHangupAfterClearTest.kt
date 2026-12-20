@@ -12,6 +12,7 @@ import com.example.data.local.AyerDatabase
 import com.example.data.model.ActiveCallSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -50,6 +51,14 @@ class CallHangupAfterClearTest {
     private lateinit var app: Application
     private lateinit var db: AyerDatabase
 
+    /**
+     * The ViewModel the current test built, so [tearDown] can stop its work before Main goes back.
+     * A cleared ViewModel's scope is already cancelled, but a coroutine suspended on DataStore's IO
+     * or Room's query executor only reaches its cancellation on that thread, and that resumption
+     * still dispatches to Dispatchers.Main - which is the read resetMain() must not race.
+     */
+    private lateinit var viewModelUnderTest: AyerViewModel
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -61,6 +70,9 @@ class CallHangupAfterClearTest {
 
     @After
     fun tearDown() {
+        if (this::viewModelUnderTest.isInitialized) {
+            runTest(dispatcher) { viewModelUnderTest.workJobForTesting.cancelAndJoin() }
+        }
         Dispatchers.resetMain()
         CallForegroundService.onHangupFromNotification = null
     }
@@ -73,7 +85,7 @@ class CallHangupAfterClearTest {
                 override fun <T : ViewModel> create(modelClass: Class<T>): T = AyerViewModel(app) as T
             }
         )
-        return provider[AyerViewModel::class.java]
+        return provider[AyerViewModel::class.java].also { viewModelUnderTest = it }
     }
 
     @Test
