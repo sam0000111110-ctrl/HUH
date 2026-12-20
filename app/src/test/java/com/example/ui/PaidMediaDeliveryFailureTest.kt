@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.repository.AyerRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -30,6 +31,9 @@ class PaidMediaDeliveryFailureTest {
 
     private val dispatcher = StandardTestDispatcher()
 
+    /** The ViewModel the current test built, so [tearDown] can stop its work before Main goes back. */
+    private lateinit var viewModel: AyerViewModel
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -37,6 +41,9 @@ class PaidMediaDeliveryFailureTest {
 
     @After
     fun tearDown() {
+        if (this::viewModel.isInitialized) {
+            runTest(dispatcher) { viewModel.workJobForTesting.cancelAndJoin() }
+        }
         Dispatchers.resetMain()
     }
 
@@ -44,7 +51,7 @@ class PaidMediaDeliveryFailureTest {
     fun `a delivery failure after the charge refreshes the balance and keeps the refund reachable`() =
         runTest(dispatcher) {
             val app = ApplicationProvider.getApplicationContext<Application>()
-            val viewModel = AyerViewModel(app)
+            viewModel = AyerViewModel(app)
             // The unlock path is behind the server's paid-media flag, which a unit test cannot fetch.
             viewModel.paidMediaEnabledForTesting = true
             var refreshes = 0
@@ -78,7 +85,7 @@ class PaidMediaDeliveryFailureTest {
     fun `a single-charge delivery failure is treated as a charge that landed`() =
         runTest(dispatcher) {
             val app = ApplicationProvider.getApplicationContext<Application>()
-            val viewModel = AyerViewModel(app)
+            viewModel = AyerViewModel(app)
             // The unlock path is behind the server's paid-media flag, which a unit test cannot fetch.
             viewModel.paidMediaEnabledForTesting = true
             var refreshes = 0

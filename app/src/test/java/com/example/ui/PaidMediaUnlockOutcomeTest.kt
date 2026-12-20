@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.repository.AyerRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -35,6 +36,9 @@ class PaidMediaUnlockOutcomeTest {
 
     private val dispatcher = StandardTestDispatcher()
 
+    /** The ViewModel the current test built, so [tearDown] can stop its work before Main goes back. */
+    private lateinit var viewModel: AyerViewModel
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -42,13 +46,16 @@ class PaidMediaUnlockOutcomeTest {
 
     @After
     fun tearDown() {
+        if (this::viewModel.isInitialized) {
+            runTest(dispatcher) { viewModel.workJobForTesting.cancelAndJoin() }
+        }
         Dispatchers.resetMain()
     }
 
     @Test
     fun `a stage-sequence refusal says nothing and syncs the paid stage`() = runTest(dispatcher) {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyerViewModel(app)
+        viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         viewModel.unlockCall = { _, _, _, _ ->
             Result.failure(
@@ -78,7 +85,7 @@ class PaidMediaUnlockOutcomeTest {
     @Test
     fun `a replayed stage does not claim coins were deducted`() = runTest(dispatcher) {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyerViewModel(app)
+        viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         viewModel.unlockCall = { _, _, _, _ ->
             Result.success(

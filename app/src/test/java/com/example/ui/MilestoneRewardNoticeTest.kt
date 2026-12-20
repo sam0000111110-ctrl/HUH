@@ -6,6 +6,7 @@ import com.example.R
 import com.example.data.remote.FeatureFlagsDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -39,6 +40,9 @@ class MilestoneRewardNoticeTest {
 
     private val dispatcher = StandardTestDispatcher()
 
+    /** The ViewModel the current test built, so [tearDown] can stop its work before Main goes back. */
+    private lateinit var viewModel: AyerViewModel
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -46,6 +50,9 @@ class MilestoneRewardNoticeTest {
 
     @After
     fun tearDown() {
+        if (this::viewModel.isInitialized) {
+            runTest(dispatcher) { viewModel.workJobForTesting.cancelAndJoin() }
+        }
         Dispatchers.resetMain()
     }
 
@@ -53,7 +60,7 @@ class MilestoneRewardNoticeTest {
     fun `the milestone button says the reward is unavailable, not that the user is short`() =
         runTest(dispatcher) {
             val app: Application = ApplicationProvider.getApplicationContext()
-            val viewModel = AyerViewModel(app)
+            viewModel = AyerViewModel(app)
             advanceUntilIdle()
             // Rewards on is the state that reached the lie: with the flag off the guard above the
             // repository call already answers "paused", so only a user the feature was switched on
@@ -79,7 +86,7 @@ class MilestoneRewardNoticeTest {
     @Test
     fun `with rewards off the button still answers with the paused notice`() = runTest(dispatcher) {
         val app: Application = ApplicationProvider.getApplicationContext()
-        val viewModel = AyerViewModel(app)
+        viewModel = AyerViewModel(app)
         advanceUntilIdle()
         viewModel.repository.setFeatureFlagsForTesting(FeatureFlagsDto(missionRewardsEnabled = false))
 

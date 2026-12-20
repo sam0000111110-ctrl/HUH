@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.repository.AyerRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -30,6 +31,9 @@ class PaidMediaPriceChangedTest {
 
     private val dispatcher = StandardTestDispatcher()
 
+    /** The ViewModel the current test built, so [tearDown] can stop its work before Main goes back. */
+    private lateinit var viewModel: AyerViewModel
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -37,6 +41,9 @@ class PaidMediaPriceChangedTest {
 
     @After
     fun tearDown() {
+        if (this::viewModel.isInitialized) {
+            runTest(dispatcher) { viewModel.workJobForTesting.cancelAndJoin() }
+        }
         Dispatchers.resetMain()
     }
 
@@ -44,7 +51,7 @@ class PaidMediaPriceChangedTest {
     fun `a price change puts the server's price on the bubble and the retry sends it`() =
         runTest(dispatcher) {
             val app = ApplicationProvider.getApplicationContext<Application>()
-            val viewModel = AyerViewModel(app)
+            viewModel = AyerViewModel(app)
             viewModel.paidMediaEnabledForTesting = true
             var sentPrice = -1
             viewModel.unlockCall = { _, _, _, price ->
