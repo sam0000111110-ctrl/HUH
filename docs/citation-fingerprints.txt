@@ -236,13 +236,13 @@ docs/FIRESTORE_RULES_DIFF.md|fb019dcc52c8a17b|FirestoreChatService.kt:568|2642cf
 docs/IMAGE_PIPELINE.md|23288dd1a6bee3d0|backend/src/mediaDerivatives.js:110|4c7f39e3da56a12f|export function derivativePathsForMessage({ chatId, messageId, objectPath = '', senderUid = '' } = {
 docs/IMAGE_PIPELINE.md|267883d38f76b654|backend/src/imagePipeline.js:40|1cd5e6fbf38c2518|export const THUMB_MAX_EDGE = 512;
 docs/IMAGE_PIPELINE.md|36e213fa5298b577|backend/src/mediaDerivatives.js:291|2bbde44b0e273e4f|export async function deriveImageDerivatives({
+docs/IMAGE_PIPELINE.md|3a0095780ceb4375|backend/src/chatMediaAccess.js:144|5f758438cbcb21f2|if (fields.mediaRemovedByModeration === true || fields.deleted === true) {
 docs/IMAGE_PIPELINE.md|4e81a99796a9e1f8|backend/src/imagePipeline.js:42|e83c3e286ce3784e|export const THUMB_QUALITY = 72;
-docs/IMAGE_PIPELINE.md|72855ad4e40ae7e6|backend/src/chatMediaAccess.js:144|5f758438cbcb21f2|if (fields.mediaRemovedByModeration === true || fields.deleted === true) {
 docs/IMAGE_PIPELINE.md|771042bfe78e4631|backend/src/imagePipeline.js:48|bb130b6067c2cfd5|export const FULL_MAX_EDGE = 1600;
 docs/IMAGE_PIPELINE.md|80dcb3c7b66ebe77|backend/src/routes/calls.js:298|dadaf16faa9b9972|if (method === 'POST' && pathname === '/api/chat/media-finalize') {
 docs/IMAGE_PIPELINE.md|96b20ca7be260070|backend/src/mediaDerivatives.js:64|c56314d2dd049cdf|export function derivativeObjectPath({ chatId, messageId, objectPath, variant } = {}) {
-docs/IMAGE_PIPELINE.md|9aca4dbe147117c3|backend/src/paidMediaTakedown.js:101|37b042976d862c17|const derivativePaths = new Set(derivativePathsForMessage({
 docs/IMAGE_PIPELINE.md|ab33c0a4632ee7a2|backend/src/mediaDerivatives.js:260|9c21f18806f3ce34|export function variantsMetadata({ variants = {}, width = 0, height = 0, sourceBytes = 0, nowMs = Da
+docs/IMAGE_PIPELINE.md|ca7a1b40c5845b3a|backend/src/paidMediaTakedown.js:112|37b042976d862c17|const derivativePaths = new Set(derivativePathsForMessage({
 docs/IMAGE_PIPELINE.md|fbab0740b688b694|backend/src/imagePipeline.js:154|413cb5e71df82194|export async function loadImageEncoder() {
 docs/IMAGE_PIPELINE.md|ff9f1126bfdf2804|backend/src/chatMediaAccess.js:161|9c38e51d1f736ee1|const wantedVariant = String(variant || '').trim().toLowerCase();
 docs/KNOWN-ISSUES.md|c8acf515036d2e3c|firestore.rules:764-778|d0fb25e789ee5ca5|(!('senderVip' in request.resource.data) || (

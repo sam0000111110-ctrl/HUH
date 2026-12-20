@@ -52,11 +52,6 @@
       "count": 1
     }
   },
-  "src/paidMediaTakedown.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/paidVideo.js": {
     "no-unused-vars": {
       "count": 1

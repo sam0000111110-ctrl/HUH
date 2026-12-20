@@ -121,21 +121,26 @@ target of a write or a delete.
 
 ## Takedown
 
-Removing an image removes its derivatives in the same step. A derivative is named by no document - it
-is derived from the original's folder and the message id - so the takedown computes the paths the
+A takedown removes every object the image exists as: the image itself, the delivered copies, the
+staged tiers, and the derivatives the pipeline wrote. The derivatives are named by no document - they
+are derived from the original's folder and the message id - so the takedown computes the paths the
 pipeline wrote (`derivativePathsForMessage`, `backend/src/mediaDerivatives.js:110`) and deletes them
-alongside the original, the delivered copies and the paid thumbnail
-(`backend/src/paidMediaTakedown.js:101`). A derivative that will not delete fails the takedown with
+in the same call (`backend/src/paidMediaTakedown.js:112`). A delete that fails fails the takedown with
 `MEDIA_TAKEDOWN_FAILED` instead of being reported as gone, and the audit row carries both lists:
-`removedObjects` for the originals and `removedDerivatives` for the thumbnail and the full copy.
+`removedObjects` for the image and its copies, `removedDerivatives` for the thumbnail and the full
+copy.
 
-The signing route refuses a derivative of a taken-down message before it looks for the object
-(`backend/src/chatMediaAccess.js:144`), so a client that kept a thumbnail URL gets
-`410 CHAT_MEDIA_REMOVED` and storage is never probed. `backend/test/mediaDerivativeTakedown.test.js`
-pins the free and the paid case, and that the refund sweep still runs once per removal.
+The image itself has to go, not only the derivatives: `storage.rules` lets a participant read their
+own `private_chats/` folder, so an original left behind is bytes a participant can still open, which
+is the opposite of what an admin asks for. The path is taken from the message document, never from a
+request, and held to the shape of this chat and this message.
 
-The original's own handling is unchanged: this deletes what the pipeline wrote, not what the takedown
-already did with the original.
+The signing route refuses anything for a taken-down message before it looks for an object
+(`backend/src/chatMediaAccess.js:144`), so a client that kept a URL gets `410 CHAT_MEDIA_REMOVED` and
+storage is never probed. The refund does not depend on the object: it reads the purchase rows, so
+buyers are paid after the bytes are gone. `backend/test/mediaDerivativeTakedown.test.js` pins the free
+and the paid case, and `backend/test/chatMediaViolationCascade.test.js` pins that the sweep still runs
+once, after the image has been deleted.
 
 ## The dependency
 

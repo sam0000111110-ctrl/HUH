@@ -100,18 +100,20 @@ const sign = (bridge, { variant, objectExists }) => resolveChatMediaUrl({
   objectExists
 });
 
-test('a taken-down free image loses its thumbnail and its re-encoded copy', async () => {
+test('a taken-down free image leaves nothing behind: original, thumbnail and full copy all go', async () => {
   const { bridge, fetchImpl, deleted, docs } = world({
     messageFields: { senderId: 'uidSeller1', recipientId: 'uidBuyer1', mediaStoragePath: FREE }
   });
   const ledger = fakeLedger();
   const out = await takedownPaidMedia({ adminBridge: bridge, fetchImpl, chatId: CHAT, messageId: MSG, ledger, actorUid: 'admin_a' });
 
+  // The original is the object a participant could still open: a takedown that leaves it is not one.
+  assert.deepEqual([...out.removedObjects].sort(), [FREE].sort(), JSON.stringify(out));
   assert.deepEqual([...out.removedDerivatives].sort(), [FULL, THUMB].sort(), JSON.stringify(out));
-  assert.equal(deleted.includes(THUMB), true, 'the thumbnail object was deleted');
-  assert.equal(deleted.includes(FULL), true, 'the full copy was deleted');
-  // The original's own handling is untouched: this path never deleted it, and still does not.
-  assert.deepEqual(out.removedObjects, []);
+  for (const objectPath of [FREE, THUMB, FULL]) {
+    assert.equal(deleted.includes(objectPath), true, `${objectPath} was deleted`);
+  }
+  assert.equal(ledger.audits[0].details.removedObjects.includes(FREE), true, 'the audit row records the original');
   assert.equal(docs.get(`private_chats/${CHAT}/messages/${MSG}`).mediaRemovedByModeration, true, 'tombstoned');
 });
 
@@ -119,17 +121,20 @@ test('after the takedown the thumbnail and the full copy cannot be signed', asyn
   const { bridge, fetchImpl } = world({
     messageFields: { senderId: 'uidSeller1', recipientId: 'uidBuyer1', mediaStoragePath: FREE }
   });
-  // Before: both derivatives sign, so the refusal below is the takedown's doing and not a fixture
-  // that was never there.
+  // Before: all three sign, so the refusal below is the takedown's doing and not a fixture that was
+  // never there.
   const beforeThumb = await sign(bridge, { variant: 'thumb', objectExists: probe([THUMB]) });
   assert.equal(beforeThumb.ok, true, JSON.stringify(beforeThumb));
   assert.match(beforeThumb.url, new RegExp(`${MSG}\\.thumb\\.webp`));
   const beforeFull = await sign(bridge, { variant: 'full', objectExists: probe([FULL]) });
   assert.equal(beforeFull.ok, true, JSON.stringify(beforeFull));
+  const beforeOriginal = await sign(bridge, { variant: '', objectExists: probe([THUMB, FULL]) });
+  assert.equal(beforeOriginal.ok, true, JSON.stringify(beforeOriginal));
+  assert.match(beforeOriginal.url, new RegExp(`${MSG}\\.jpg`));
 
   await takedownPaidMedia({ adminBridge: bridge, fetchImpl, chatId: CHAT, messageId: MSG, ledger: fakeLedger(), actorUid: 'admin_a' });
 
-  for (const variant of ['thumb', 'full']) {
+  for (const variant of ['thumb', 'full', '']) {
     const exists = probe([THUMB, FULL]);
     const after = await sign(bridge, { variant, objectExists: exists });
     assert.equal(after.ok, false, `${variant} is refused after the takedown`);
