@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.repository.AyerRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -29,6 +30,21 @@ import org.robolectric.annotation.Config
  *
  * These tests pin what the app does with that answer: a purchase it says is still owed comes back as
  * an action, one it says is settled goes away, and one it says nothing about is left as it was.
+ *
+ * **Why every test here stops its ViewModel before it ends.** This class failed once on `main` at
+ * 95b2a2fc: `a read that fails leaves the record exactly as it was` threw `IllegalStateException`
+ * from `PaidMediaRecoverySeedTest.kt:47` - `Dispatchers.resetMain()` in [tearDown], in the version of
+ * this file that failed - caused by a `Throwable` at `TestMainDispatcher.kt:76`. Those two lines are the concurrent-read check in
+ * kotlinx-coroutines-test: line 76 is the reader location a `NonConcurrentlyModifiable` getter
+ * records, and the setter throws "Dispatchers.Main is used concurrently with setting it" when it
+ * finds one. So a coroutine resumed on `Dispatchers.Main` from a real thread while the test was
+ * resetting Main - the assertion had already passed and the failure was in the harness, not in the
+ * code under test.
+ *
+ * The real thread is the ViewModel's own doing: its `init` reads the stored record through DataStore
+ * and it reads the call-governance row through Room, and both suspend on executors this test does not
+ * own. Waiting for those jobs inside [runTest] (where the scheduler is still being driven) makes the
+ * end of the test a point in time instead of a race, so the next run cannot flip on scheduling.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -37,13 +53,29 @@ class PaidMediaRecoverySeedTest {
 
     private val dispatcher = StandardTestDispatcher()
 
+    /**
+     * The ViewModel under test. Built in [setUp] rather than in each test so that [tearDown] always
+     * holds it, including when a test fails before it would have built one; nothing it starts runs
+     * until the test advances the dispatcher, so building it a few lines early changes nothing.
+     */
+    private lateinit var viewModel: AyerViewModel
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
+        viewModel = AyerViewModel(ApplicationProvider.getApplicationContext<Application>())
     }
 
     @After
     fun tearDown() {
+        // Cancel first, then wait: a coroutine still suspended on DataStore's IO or Room's query
+        // executor resumes with a cancellation on that thread, and that resumption dispatches to
+        // Dispatchers.Main. Joining inside runTest lets the scheduler run those resumptions while
+        // Main is still ours, which is the whole point - resetting Main with one still in flight is
+        // the failure this class hit on main.
+        if (this::viewModel.isInitialized) {
+            runTest(dispatcher) { viewModel.workJobForTesting.cancelAndJoin() }
+        }
         Dispatchers.resetMain()
     }
 
@@ -72,8 +104,6 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `a restart rebuilds the refund action from the server's own record`() = runTest(dispatcher) {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         viewModel.paidMediaRecoveryCall = { Result.success(listOf(purchase("msg_9"))) }
 
@@ -87,8 +117,6 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `an answer that says the money is back takes the action away`() = runTest(dispatcher) {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         recordSessionFailure(viewModel, "msg_1")
         advanceUntilIdle()
@@ -105,8 +133,6 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `an answer that says the content arrived takes the action away`() = runTest(dispatcher) {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         recordSessionFailure(viewModel, "msg_1")
         advanceUntilIdle()
@@ -119,8 +145,6 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `a read that fails leaves the record exactly as it was`() = runTest(dispatcher) {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         recordSessionFailure(viewModel, "msg_1")
         advanceUntilIdle()
@@ -132,12 +156,21 @@ class PaidMediaRecoverySeedTest {
             "a read that could not answer is not an answer that the debt is gone",
             viewModel.paidMediaChargedMessages.value.contains("msg_1")
         )
+
+        // A failed read that kept the debt but also kept the in-flight gate would leave the record
+        // unable to take an answer for the rest of the session, so the retry has to land. This is
+        // the same ViewModel, one attempt later, with the server answering.
+        viewModel.paidMediaRecoveryCall = { Result.success(listOf(purchase("msg_1", coins = 0, refunded = true))) }
+        viewModel.seedPaidMediaChargedFromServer()
+
+        assertFalse(
+            "the attempt after a failed read must reach the server again and settle the debt",
+            viewModel.paidMediaChargedMessages.value.contains("msg_1")
+        )
     }
 
     @Test
     fun `a purchase the answer does not mention is left alone`() = runTest(dispatcher) {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         recordSessionFailure(viewModel, "msg_1")
         advanceUntilIdle()
@@ -152,8 +185,6 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `a debt recorded this session and a debt from the server both stay`() = runTest(dispatcher) {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = true
         recordSessionFailure(viewModel, "msg_1")
         advanceUntilIdle()
@@ -167,8 +198,6 @@ class PaidMediaRecoverySeedTest {
 
     @Test
     fun `with paid media off nothing is asked and nothing changes`() = runTest(dispatcher) {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = AyerViewModel(app)
         viewModel.paidMediaEnabledForTesting = false
         var calls = 0
         viewModel.paidMediaRecoveryCall = {
