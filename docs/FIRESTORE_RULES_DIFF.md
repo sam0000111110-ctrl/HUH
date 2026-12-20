@@ -56,7 +56,7 @@ Where these live.
 
 - The revocation check is `accountNotRevoked` at `firestore.rules:23`.
 
-- The collection-group match over `messages` is at `firestore.rules:322`.
+- The collection-group match over `messages` is at `firestore.rules:324`.
 
 - The create check is `profileHasNoMoneyFields` at `firestore.rules:196`.
 
@@ -84,7 +84,7 @@ one `get()` per staff check.
 | `list` | admin, or any signed-in user over `profileVisibility == 'PUBLIC'` | staff, or the same public read | `#979` | safe |
 | `create` | owner, with the field checks, no money check | owner, with `profileHasNoMoneyFields()` | `#70` | safe |
 | `update` | the admin predicate **or** owner with a 25-name denylist | staff against the same allowlist as the owner, or owner against the 13-field allowlist | `#1007`, `#1070` | safe, and the tightest change in the file: a field the app adds later without adding it here is refused, silently, for every user |
-| `delete` | owner or admin | refused for everyone, `firestore.rules:341` | `#596` | safe |
+| `delete` | owner or admin | refused for everyone, `firestore.rules:343` | `#596` | safe |
 | `private_settings/*`, `blocks/*` | owner or admin | owner or staff | `#979` | safe |
 | `badges/*` | read any signed-in, write owner or admin | unchanged apart from staff | `#979` | safe |
 | `activity/*` read | any signed-in user | owner or staff | `#682` | safe, and this closes a collection that would have become a public presence feed the day something wrote it |
@@ -99,7 +99,7 @@ is `updateUserProfileFields` at `FirestoreChatService.kt:661` with
 nothing else.
 
 For friends, the only client write left is the preview line, built by `friendsPreviewLine` at
-`FirestoreChatService.kt:1261` and written as an update. Accept, block and remove are backend endpoints,
+`app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1281` and written as an update. Accept, block and remove are backend endpoints,
 and the backend writes both copies of the friendship with the Admin SDK, which these rules do not apply
 to. **A build from before `#556` creates the document itself and is refused.** The build at this commit
 does not.
@@ -115,21 +115,21 @@ does not.
 
 Nothing in the app creates or updates a match: the two references are reads, and the pairing route writes
 the row with the Admin SDK. The match message payload is `sendMessage` at `FirestoreChatService.kt:299`,
-which builds no media field. The refusal of `mediaUri` on this path is at `firestore.rules:429`.
+which builds no media field. The refusal of `mediaUri` on this path is at `firestore.rules:431`.
 
 ### `private_chats/{chatId}/messages/{messageId}`
 
 | Rule | 2 December | main | Commit | Verdict |
 |---|---|---|---|---|
 | `create` | sender, `participantIds` a list containing the sender and the recipient | the same plus: exactly two participants and only the pair, sender not equal to recipient, the chat id is the two uids, the recipient exists and their own DM settings accept the sender, the media paths name the sender's own folder for this message, and the server-owned fields are refused | `#593`, `#627`, `#633`, `#648`, `#682`, `#793`, `#815` | safe |
-| `update` | a participant, against a denylist of 17 field names, with the recipient allowed to set `isUnlocked` | exactly `translatedText`, `firestore.rules:510` | `#629` | needs a client that carries the change |
+| `update` | a participant, against a denylist of 17 field names, with the recipient allowed to set `isUnlocked` | exactly `translatedText` (the author's own, `senderId` only) or exactly `translatedTextFor` (each participant's own key only, bounded to the participant count), `firestore.rules:542-550` | `#629` | safe |
 | `delete` | sender or admin | sender or staff | `#979` | safe |
 
-The send is `sendPrivateMessage` at `FirestoreChatService.kt:1020`, and the chat id is the two uids sorted
+The send is `sendPrivateMessage` at `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1024`, and the chat id is the two uids sorted
 and joined. The only message update the app makes is `updatePrivateMessageTranslation` at
-`FirestoreChatService.kt:1124`.
+`FirestoreChatService.kt:1142-1151`, which writes the reader's own entry in `translatedTextFor`.
 
-The only delete the app makes is `clearOwnPrivateChatMessages` at `FirestoreChatService.kt:1136`.
+The only delete the app makes is `clearOwnPrivateChatMessages` at `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1156`.
 
 The DM clause is a new refusal with a user-visible consequence: a send to someone whose settings exclude
 you now fails instead of arriving. That is the feature, and the app already reports a refused write. The
@@ -143,8 +143,8 @@ writes neither.
 |---|---|---|---|---|
 | the whole subcollection | no rule exists, so the default applies and every client read and write is refused | read: the sender only; create: the sender, with the pair shape, the recipient's DM clause, a price inside the band for the kind, and the media paths pinned to this seller's own object; delete: the sender; and no update rule at all, so after creation only the Admin SDK writes it | `#50`, `#626`, `#627`, `#633`, `#643`, `#648`, `#867`, `#909` | the known gap |
 
-If the live project still uses ruleset `015b67d1`, this is the subcollection that fails against it. The rule block starts at the `protected` match, `firestore.rules:517`. The app's write is the first
-thing `sendPrivateMessage` does, at `FirestoreChatService.kt:1020`: the payload document is awaited
+If the live project still uses ruleset `015b67d1`, this is the subcollection that fails against it. The rule block starts at the `protected` match, `firestore.rules:557`. The app's write is the first
+thing `sendPrivateMessage` does, at `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1024`: the payload document is awaited
 before the message is written, so a refusal there returns a failed send rather than a message without its
 image. A seller sees "not sent", not
 a broken chat.
@@ -157,9 +157,9 @@ on the subcollection until the flag turns the path on.
 | Rule | main | Commit | Who calls it | Verdict |
 |---|---|---|---|---|
 | `media_cleared` | read: staff only; write: refused for everyone | `#626` | written by the backend after it scores the upload (`backend/src/chatMediaClearance.js`); no client reads it | safe |
-| `unlocks` | read: the buyer named on the document, nobody else | `#133` | the buyer's app reads its own stage progress in `paidMediaUnlockProgress` at `FirestoreChatService.kt:1006`; the server writes it | safe |
+| `unlocks` | read: the buyer named on the document, nobody else | `#133` | the buyer's app reads its own stage progress in `paidMediaUnlockProgress` at `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1010`; the server writes it | safe |
 
-The two blocks are at `firestore.rules:611` for `media_cleared` and `firestore.rules:618` for `unlocks`.
+The two blocks are at `firestore.rules:651` for `media_cleared` and `firestore.rules:658` for `unlocks`.
 
 ### `calls/{callId}`
 
@@ -186,7 +186,7 @@ merge, which is an update on the second attempt, and `callerName` is on the list
 The stream row is written by the backend on start, on every block change and on end; no client creates it,
 and the app's only reference to it is a listener for the blocked-viewer list. The comment send is
 `sendStreamMessage` at `FirestoreChatService.kt:434`, and the VIP flag it sends comes from the token's
-claims through `senderVipField` at `FirestoreChatService.kt:1214`.
+claims through `senderVipField` at `app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1234`.
 
 The behaviour change: an account with no profile document can no longer post in a stream chat. `#596`
 turned a missing document from "allowed" into "refused", which closed the hole where deleting your profile

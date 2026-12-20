@@ -25,13 +25,13 @@ client only ever updates the preview on one that exists).
 | 5 | users/{uid}/private_settings/identity set, email+dob (savePrivateIdentity, FirestoreChatService.kt:142-149) | ALLOW |
 | 6 | users update, age+acceptedTermsAt+acceptedPrivacyAt+updatedAt (FirestoreChatService.kt:206-214) | ALLOW |
 | 7 | age_verifications create, client payload (FirestoreChatService.kt:189-202) | ALLOW |
-| 8 | private_chats/{chatId}/messages create, text payload (FirestoreChatService.kt:1088-1093) | ALLOW |
-| 9 | private_chats/{chatId}/messages create, paid payload hasPaidMedia+mediaKind (FirestoreChatService.kt:1044-1051) | ALLOW |
-| 10 | private_chats/{chatId}/protected create, paid media doc (FirestoreChatService.kt:1051-1077) | ALLOW |
+| 8 | private_chats/{chatId}/messages create, text payload (app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1083-1088) | ALLOW |
+| 9 | private_chats/{chatId}/messages create, paid payload hasPaidMedia+mediaKind (app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1039-1046) | ALLOW |
+| 10 | private_chats/{chatId}/protected create, paid media doc (app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1046-1072) | ALLOW |
 | 11 | calls create, callerName = the users document displayName (FirestoreCallSignalingService.kt:56-79) | ALLOW |
 | 12 | calls create, callerName blank (local profile not synced) | **DENY**, on purpose |
 | 13 | calls update, status+lastActorId+seq by the callee (FirestoreCallSignalingService.kt:91-104) | ALLOW |
-| 14 | streams update, host sets blockedViewerUids (rule rejects direct writes: firestore.rules:697-699) | **DENY**, on purpose: the block is a server write (`POST /api/streams/:id/block`), because it also has to reach the room's token mint |
+| 14 | streams update, host sets blockedViewerUids (rule rejects direct writes: firestore.rules:737-739) | **DENY**, on purpose: the block is a server write (`POST /api/streams/:id/block`), because it also has to reach the room's token mint |
 | 15 | streams/{id}/messages create, client payload (FirestoreChatService.kt:448-469) | ALLOW |
 | 16 | reports create, LIVE_STREAM payload (FirestoreChatService.kt:538-553) | ALLOW |
 | 17 | reports create, USER_PROFILE payload (FirestoreChatService.kt:576-590) | ALLOW |

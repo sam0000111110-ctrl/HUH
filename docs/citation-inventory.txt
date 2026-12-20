@@ -456,6 +456,7 @@
 2|1|docs/FINDINGS_INDEX.md|ff1e2b22dc75137f|| H134 | MEDIUM | MEDIUM. : the role-assignment save button sent `commissionInput.toIntOrNull()?.coerceIn(5, 50) ?: 20`,
 1|1|docs/FINDINGS_INDEX.md|ff38378bc090ac78|| H104 | MEDIUM | the code documents that private chat media lives under private_chats/{chatId}/{uid}/{messageId}.{ext} 
 1|1|docs/FIRESTORE_RULES_DIFF.md|06b6070ff7e98355|claims through `senderVipField` at ``.
+1|1|docs/FIRESTORE_RULES_DIFF.md|08c203bf070d9ecd|| `update` | a participant, against a denylist of 17 field names, with the recipient allowed to set `isUnlocked` | exact
 1|1|docs/FIRESTORE_RULES_DIFF.md|09dfe8b90b7b054a|`updatePrivacySettings` at ``, and the age submission is
 1|1|docs/FIRESTORE_RULES_DIFF.md|1750ef2073fc7a0d|| `delete` | owner or admin | refused for everyone, `` | `#596` | safe |
 1|1|docs/FIRESTORE_RULES_DIFF.md|179c065630dd1077|- The collection-group match over `messages` is at ``.
@@ -465,13 +466,11 @@
 1|1|docs/FIRESTORE_RULES_DIFF.md|4d5a5ba8e761c684|- The staff predicate is `isStaff` at ``.
 1|1|docs/FIRESTORE_RULES_DIFF.md|55929750ebca21df|`` and written as an update. Accept, block and remove are backend endpoints,
 1|1|docs/FIRESTORE_RULES_DIFF.md|5a120c51da2c23c3|- The token check is `staffTokenIsCurrent` at ``.
-1|1|docs/FIRESTORE_RULES_DIFF.md|60de78987dfff8dd|| `update` | a participant, against a denylist of 17 field names, with the recipient allowed to set `isUnlocked` | exact
 1|1|docs/FIRESTORE_RULES_DIFF.md|6a398a844f300649|The only delete the app makes is `clearOwnPrivateChatMessages` at ``.
 1|1|docs/FIRESTORE_RULES_DIFF.md|72c9f046fe4cb62f|email and date-of-birth move is `savePrivateIdentity` at ``, the profile save
 1|1|docs/FIRESTORE_RULES_DIFF.md|80cc2182ce6fe013|| `unlocks` | read: the buyer named on the document, nobody else | `#133` | the buyer's app reads its own stage progress
 1|1|docs/FIRESTORE_RULES_DIFF.md|872b380607482243|If the live project still uses ruleset `015b67d1`, this is the subcollection that fails against it. The rule block start
 1|1|docs/FIRESTORE_RULES_DIFF.md|974825ab73d68c34|is `updateUserProfileFields` at `` with
-1|1|docs/FIRESTORE_RULES_DIFF.md|9d33d2098a854e81|``.
 1|1|docs/FIRESTORE_RULES_DIFF.md|a6271f35e8a27443|thing `sendPrivateMessage` does, at ``: the payload document is awaited
 1|1|docs/FIRESTORE_RULES_DIFF.md|a6b4490412f4f8aa|- The create check is `profileHasNoMoneyFields` at ``.
 1|1|docs/FIRESTORE_RULES_DIFF.md|a8534bbb852ecae7|`submitAgeVerification` at ``. All five write fields on the 13-name list and
@@ -483,6 +482,7 @@
 1|1|docs/FIRESTORE_RULES_DIFF.md|b4710c0212641ff4|`sendStreamMessage` at ``, and the VIP flag it sends comes from the token's
 2|2|docs/FIRESTORE_RULES_DIFF.md|b5a989699d731350|`` and the state update at ``, and
 1|1|docs/FIRESTORE_RULES_DIFF.md|d1f03f598ddd8e59|the row with the Admin SDK. The match message payload is `sendMessage` at ``,
+1|1|docs/FIRESTORE_RULES_DIFF.md|ea2f82c2d851bf8f|``, which writes the reader's own entry in `translatedTextFor`.
 1|1|docs/FIRESTORE_RULES_DIFF.md|f8b1c9b35a6b2d70|Where the app touches these: the sign-in write is `syncUserOnSignIn` at ``, the
 1|1|docs/FIRESTORE_RULES_DIFF.md|fb019dcc52c8a17b|`submitUserProfileReport` at ``.
 1|1|docs/IMAGE_PIPELINE.md|267883d38f76b654|| `THUMB_MAX_EDGE` | `` | 512 |
@@ -536,9 +536,8 @@
 2|2|docs/legal/evidence-notes.md|4bb23386927be1d0|| An account is banned automatically at ten distinct reporters in seven days, and a dismissed report does not count | ``
 1|1|docs/legal/evidence-notes.md|529b9a53febbcd8c|| No advertising SDK | `` (the whole dependency block) |
 5|5|docs/legal/evidence-notes.md|582df498ba3255dd|| Deletion: route and what it removes | `` (`DELETE /api/account`), `` (streams, calls, unlocks, messages and their medi
-4|3|docs/legal/evidence-notes.md|5972866b15422bd5|| 18+ app; date of birth collected and enforced | `` (`submitAgeVerification`, called by the POST /api/age-verification/
+4|4|docs/legal/evidence-notes.md|5972866b15422bd5|| 18+ app; date of birth collected and enforced | `` (`submitAgeVerification`, called by the POST /api/age-verification/
 3|3|docs/legal/evidence-notes.md|5adc3b5619ad4918|| The person's switch, on by default, stops collection in the same tap and is remembered | `` (`up_analytics_sharing`, t
-1|1|docs/legal/evidence-notes.md|6606246a4f6dec7a|| A translation is saved in the message it belongs to, so it lives and is deleted with the message | `` (`translatedText
 2|2|docs/legal/evidence-notes.md|6710d552bedf7599|| The broadcaster is told before frames are sent | ``, `` |
 2|2|docs/legal/evidence-notes.md|679975743b840077|| Deleting either account immediately cancels its pending invitations and clears their stored contacts | `` (the Postgre
 2|2|docs/legal/evidence-notes.md|68f88b574fd55b36|| Which provider receives the frame | `` (`resolveModerationProvider`), `` (Google Cloud Vision endpoint), the Sightengi
@@ -559,7 +558,6 @@
 4|4|docs/legal/evidence-notes.md|89b86dac278b32c4|| Paid media withheld until paid, then copied to the buyer | `` (nobody reads `paid_media/` from a client), `` (`DELIVER
 3|3|docs/legal/evidence-notes.md|8a2454626a8aafdc|| Translation, on by default in match chats | `` (Gemini through Firebase AI Logic), `` (reads the setting), `` (`isEnab
 3|3|docs/legal/evidence-notes.md|8ae14e37400cd431|| Under-18 submission is refused with `UNDERAGE_FORBIDDEN` and returns an `underageLocked` flag | `` (`submitAgeVerifica
-4|4|docs/legal/evidence-notes.md|8cb050238d4890a1|| No cash-out: withdrawals and agencies off | `` (`payoutsEnabled`) and `` (`agenciesEnabled`) default false, `` (`MONEY
 1|1|docs/legal/evidence-notes.md|8d5c06ebdf0fb9b9|| HTTPS only | `` |
 4|4|docs/legal/evidence-notes.md|8df3f861a6ce86f3|| In-app path | `` (the delete action, with reauthentication), `` (button label), `` (confirmation and its label), `` |
 4|4|docs/legal/evidence-notes.md|8e39869d9ffc1274|| Videos: one frame every 45 seconds, notice accepted first | ``, ``, ``, `` (`live_moderation_disclosure`) |
@@ -579,6 +577,7 @@
 2|2|docs/legal/evidence-notes.md|af8601dd0e6caaf7|| Name, email, photo, account id from Google sign-in | `` (`photoUrl`, with the display name and the email, taken off th
 1|1|docs/legal/evidence-notes.md|b247e6819d4762a7|| Sign-in is Google only and the app stores no password | `` (`signInWithCredential`, the only sign-in call), and no pas
 2|2|docs/legal/evidence-notes.md|b774e0a7471fd2aa|| Coin balance, purchases, ledger | `` (`ledger_entries`), `` (`iap_transactions`), `backend/src/playBillingVerifier.js`
+3|3|docs/legal/evidence-notes.md|b9d47cfa18df1e10|| A translation is saved in the message it belongs to, so it lives and is deleted with the message. Each reader's transl
 5|5|docs/legal/evidence-notes.md|ba10a5dd43870878|| An agency invitation stores the invitee's phone number or email and nothing else about them, and the inviter types it 
 3|3|docs/legal/evidence-notes.md|bcfe9955eb3fc162|| Deletion: the profile document is emptied, not removed | `` (`ANONYMIZED_DISPLAY_NAME`), `` (`PROFILE_FIELDS_TO_REMOVE
 2|2|docs/legal/evidence-notes.md|bd9135c30913dbc4|| A date of birth can be corrected up to five times in a day | `` (`AGE_CORRECTION_MAX_ATTEMPTS_PER_WINDOW`), `` (`AGE_C
@@ -589,6 +588,7 @@
 1|1|docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|| App-integrity token | `` (`firebase.appcheck.playintegrity`), `backend/src/appCheck.js` |
 7|7|docs/legal/evidence-notes.md|e02a6a7f1f387f7e|| The invitation reaches the person only as an app notification, and only if they already hold that contact on a verifie
 2|2|docs/legal/evidence-notes.md|e166c407e3ee618d|| Stream chat and gifts | `` (`streams` and the messages under them), `` (`gift_events`) |
+4|4|docs/legal/evidence-notes.md|e3e111b760c75e25|| No cash-out: withdrawals and agencies off | `` (`payoutsEnabled`) and `` (`agenciesEnabled`) default false, `` (`/api/
 4|4|docs/legal/evidence-notes.md|f14d811de90bdce1|| Phone number is optional, stored on our server, cleared on deletion | `` (`phone_number`), `` (`/api/auth/sync` stores
 2|2|docs/legal/evidence-notes.md|f1f75d94440f5b3c|| Deletion: the account row is anonymised, not removed immediately | `` (`deleteUserAccount`, the in-memory store), `` (
 8|8|docs/legal/evidence-notes.md|f80d723d17ff23ad|| The contact is erased 30 days after the invitation is decided, and a digest of it stays for 5 years - the money window

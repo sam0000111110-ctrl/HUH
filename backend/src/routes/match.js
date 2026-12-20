@@ -8,6 +8,7 @@
 
 import crypto from 'node:crypto';
 import { resolveAdminRoleSync } from '../ledgerStore.js';
+import { capDisplayName } from '../displayName.js';
 import { calculateMatchCost } from '../realtimeEngine.js';
 
 export function createMatchRoutes({ adminBridge, logger, pendingMatchSettlements, readJsonBody, realtimeEngine, releaseExpiredQueueHolds, releaseHoldSafely, sendJson }) {
@@ -46,7 +47,11 @@ export function createMatchRoutes({ adminBridge, logger, pendingMatchSettlements
       try {
         matchResult = realtimeEngine.joinMatchQueue({
           uid: user.uid,
-          displayName: body.displayName || summary.user.displayName || user.name || '',
+          // The name the partner's screen shows, so it comes from the account and never from the
+          // body: the caller is the one person in this match whose name it is not, and a typed name
+          // here would let a queue entry introduce itself as somebody else to the person it is
+          // paired with. The call route's callerName has the same rule, for the same reason.
+          displayName: capDisplayName(summary.user.displayName || user.name || ''),
           country: body.country || '',
           countryCode: body.countryCode || 'SA',
           userGender: body.userGender || 'ANY',

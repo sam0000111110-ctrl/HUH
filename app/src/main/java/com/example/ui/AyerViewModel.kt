@@ -4183,6 +4183,9 @@ class AyerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val res = aiTranslationService.translateText(text, targetLang)
             res.onSuccess { translated ->
+                // Stored under this reader's own key on the message, so it survives closing the app
+                // without becoming something the other side can rewrite: the rules let a reader
+                // write only their own entry, and let only the author write the message's text.
                 repository.updatePrivateMessageTranslation(friendId, messageId, translated)
                 val map = _privateChatMessages.value.toMutableMap()
                 map[friendId] = (map[friendId] ?: emptyList()).map {

@@ -916,7 +916,11 @@ open class FirestoreChatService(private val context: Context) {
                             voiceDurationSeconds = (doc.getLong("voiceDurationSeconds") ?: 0L).toInt(),
                             voiceFilePath = doc.getString("voiceFilePath"),
                             voiceAudioBase64 = doc.getString("voiceAudioBase64"),
-                            translatedText = doc.getString("translatedText"),
+                            translatedText = translationForReader(
+                                doc.get("translatedTextFor"),
+                                myUid,
+                                doc.getString("translatedText")
+                            ),
                             callLogRecordId = doc.getString("callLogRecordId"),
                             callLogIsVideo = doc.getBoolean("callLogIsVideo") ?: false,
                             callLogStatus = doc.getString("callLogStatus"),
@@ -1121,14 +1125,30 @@ open class FirestoreChatService(private val context: Context) {
         }
     }
 
+    /**
+     * The translation to show for a message on this device: the reader's own entry in
+     * `translatedTextFor` when they have asked for one, otherwise the author's own translation.
+     *
+     * The translation is stored per reader, not in one shared field, because the person who reads a
+     * message is not the person who wrote it. A shared field meant the reader could change what the
+     * author said; `translatedTextFor` is a map keyed by reader uid, and the rules let a participant
+     * write only their own key, so nobody can change anybody else's copy of a message.
+     */
+    private fun translationForReader(translatedTextFor: Any?, readerUid: String?, authorTranslation: String?): String? {
+        val mine = readerUid?.let { uid -> (translatedTextFor as? Map<*, *>)?.get(uid) as? String }
+        return mine?.takeIf { it.isNotBlank() } ?: authorTranslation
+    }
+
     suspend fun updatePrivateMessageTranslation(friendUid: String, messageId: String, translatedText: String) {
         val fs = firestore ?: return
         val authUid = currentUid() ?: return
         val chatId = privateChatId(authUid, friendUid)
         runCatching {
+            // Under this reader's own key. The message body and the other side's translation are not
+            // this caller's to write, and the rules refuse any key but the caller's own.
             fs.collection("private_chats").document(chatId)
                 .collection("messages").document(messageId)
-                .update("translatedText", translatedText)
+                .update("translatedTextFor.$authUid", translatedText)
                 .await()
         }
     }

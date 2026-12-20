@@ -9,6 +9,7 @@
  */
 
 import { parseConfiguredAdminRoleMap } from '../authMiddleware.js';
+import { capDisplayName, readDisplayName } from '../displayName.js';
 
 export function createAuthRoutes({ accountGate, env, featureFlags, logger, readJsonBody, realtimeEngine, sendJson, tokenRevocationEnabled }) {
   const dispatch = async ({ activeLedger, method, pathname, req, res, user }) => {
@@ -51,9 +52,15 @@ export function createAuthRoutes({ accountGate, env, featureFlags, logger, readJ
       // super admin's badge list showed a typed number as if it were proved.
       const verifiedPhone = user.phoneVerified === true && user.phoneNumber ? user.phoneNumber : '';
       const verifiedEmail = user.emailVerified === true && user.email ? user.email : '';
+      // The name is the one field here the caller is entitled to choose, so the body is the source -
+      // and the cap is applied to it: the app trims and cuts its own saves at 80 characters
+      // (FirestoreChatService.updateUserProfileFields), the create rule refuses more, and this path
+      // used to store whatever arrived. Over the cap is a 400 rather than a cut, because a name cut
+      // here is one the person did not choose and cannot see was changed.
+      const requestedDisplayName = body.displayName ? readDisplayName(body.displayName) : '';
       const { created: accountCreated } = await activeLedger.ensureUser({
         uid: user.uid,
-        displayName: body.displayName || user.name || '',
+        displayName: requestedDisplayName || capDisplayName(user.name || ''),
         email: verifiedEmail || body.email || user.email || '',
         emailVerified: Boolean(verifiedEmail),
         phoneNumber: verifiedPhone || body.phoneNumber || '',

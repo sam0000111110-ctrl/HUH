@@ -639,8 +639,14 @@ test("Private chat media fields are immutable and only recipientId can unlock me
 
   // Nobody unlocks client-side any more: the server unlocks only after the coins moved
   await assertFails(msgRef(bobDb).update({ isUnlocked: true, unlockProgress: 1.0 }));
-  // Translations are still client-writable
-  await assertSucceeds(msgRef(bobDb).update({ translatedText: "مترجم" }));
+  // What the message says belongs to its author: the recipient cannot rewrite it, and the author can.
+  await assertFails(msgRef(bobDb).update({ translatedText: "مترجم" }));
+  await assertSucceeds(msgRef(aliceDb).update({ translatedText: "مترجم" }));
+  // A translation is a body the other side's client draws, so it carries a bound like the text does.
+  await assertFails(msgRef(aliceDb).update({ translatedText: "x".repeat(4001) }));
+  // What a reader sees is their own entry, under their own key, and nobody else's to write.
+  await assertSucceeds(msgRef(bobDb).update({ "translatedTextFor.bob_456": "translated" }));
+  await assertFails(msgRef(bobDb).update({ "translatedTextFor.alice_123": "rewritten" }));
 });
 
 test("Matches and streams enforce participant and host ownership boundaries", async () => {
@@ -1010,9 +1016,19 @@ test("Paid media stays hidden from the buyer until the server unlocks it", async
   );
   await assertFails(chat(bobDb).collection("messages").doc("paid_1").update({ hasPaidMedia: false }));
 
-  // Translation is the one field a participant may still change.
-  await assertSucceeds(
+  // A translation is the one thing that may change after a message is written, and each side writes
+  // only its own: the buyer cannot rewrite what the seller sent, and cannot write the seller's key.
+  await assertFails(
     chat(bobDb).collection("messages").doc("paid_1").update({ translatedText: "hi" })
+  );
+  await assertSucceeds(
+    chat(aliceDb).collection("messages").doc("paid_1").update({ translatedText: "hi" })
+  );
+  await assertSucceeds(
+    chat(bobDb).collection("messages").doc("paid_1").update({ "translatedTextFor.bob_456": "hi" })
+  );
+  await assertFails(
+    chat(bobDb).collection("messages").doc("paid_1").update({ "translatedTextFor.alice_123": "hi" })
   );
 
   // A seller may delete their own message, so the create rule has to refuse the state a

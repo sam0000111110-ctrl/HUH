@@ -1318,7 +1318,6 @@ open class AyerRepository(
         message: com.example.data.model.PrivateChatMessage
     ): Result<com.example.data.model.PrivateChatMessage> = sendPrivateMessageImpl(friendUid, message)
 
-
     suspend fun updatePrivateMessageTranslation(friendUid: String, messageId: String, translatedText: String) = updatePrivateMessageTranslationImpl(friendUid, messageId, translatedText)
 
     suspend fun clearOwnPrivateChatMessages(friendUid: String) = clearOwnPrivateChatMessagesImpl(friendUid)
