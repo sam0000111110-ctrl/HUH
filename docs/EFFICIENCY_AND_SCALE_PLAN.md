@@ -74,7 +74,7 @@ same change as 1.2 part 2 rather than on its own.
 
 | | |
 |---|---|
-| Where | `deviceSeenAt` (`src/server.js:251`), plus `emergencyStopHistory`, `accessRevokeRetryAt`, `underageLockRetryAt` |
+| Where | `deviceSeenAt` (`src/server.js:254`), plus `emergencyStopHistory`, `accessRevokeRetryAt`, `underageLockRetryAt` |
 | Cost today | Measured in isolation: 1,000,000 entries of this shape = **97 MB of heap, ~101 bytes per entry**. Nothing ever removes an entry |
 | Grade | measured (memory per entry) / read (no eviction in the code) |
 | Why it matters | A single process serving a million distinct devices carries ~100 MB of map it will never use again, and the process is restarted only on deploy. The rate limiter next door already solves this with `maxKeys` + `prune()`; these maps do not |
