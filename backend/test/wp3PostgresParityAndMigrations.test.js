@@ -1444,6 +1444,9 @@ function createStatefulPgHarness() {
     if (q.includes('daily_free_reward_cap_coins SET DEFAULT')) return { rowCount: 0, rows: [] };
 
     if (q.startsWith('SELECT 1 FROM users WHERE uid = $1 FOR UPDATE')) return { rowCount: 1, rows: [{ locked: 1 }] };
+    // recordServerActivity's existence check before it increments a counter. The harness models a
+    // store whose accounts already exist, which is the case that path optimises for.
+    if (q.startsWith('SELECT 1 FROM users WHERE uid = $1')) return { rowCount: 1, rows: [{ exists: 1 }] };
     // Migration 052: the account-deletion path reads the contact before it anonymises the row, because
     // the invites addressed to that contact have to be erased and the row no longer knows it afterwards.
     if (q.startsWith('SELECT phone_number, phone_verified, email, email_verified FROM users WHERE uid = $1')) {

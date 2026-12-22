@@ -474,7 +474,14 @@ export class PostgresLedgerStore {
 
   async recordServerActivity({ uid, activityType, count = 1 }) {
     return this._withTx(async (c) => {
-      await this._ensureUserTx(c, { uid });
+      // The counter row has a foreign key to the account, so the account exists on every call that
+      // reaches this line except the first one for a brand-new uid. `_ensureUserTx` answered that by
+      // upserting the user, creating a wallet and taking two row locks on every completed match and
+      // call - four statements to increment a counter, and two of them locks that queue behind a
+      // charge on the same account. One existence check is the whole cost in the common case, and
+      // the creating path stays for the case it was written for.
+      const exists = await c.query(`SELECT 1 FROM users WHERE uid = $1`, [uid]);
+      if (exists.rowCount === 0) await this._ensureUserTx(c, { uid });
       const countToday = await this._recordActivityTx(c, { uid, activityType, count });
       return { uid, activityType, countToday };
     });

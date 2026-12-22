@@ -34,7 +34,7 @@ docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/rep
 docs/account-deletion.md|7115a7dcc6875404|app/src/main/java/com/example/data/repository/AyerRepositoryAuthSession.kt:755|83192a424e149d25|return Result.failure(AyerError(R.string.err_account_delete_reauth))
 docs/account-deletion.md|7115a7dcc6875404|AyerViewModel.kt:2378-2382|82457de7615239b9|if (fresh.isFailure) {
 docs/account-deletion.md|79ad117dd2efe6a8|ledgerStore.js:5661|5befc9f23cb1abc9|async deleteUserAccount({ uid }) {
-docs/account-deletion.md|79ad117dd2efe6a8|postgresLedgerStore.js:5979|d9f7aacf5691c12e|async deleteUserAccount({ uid }) {
+docs/account-deletion.md|79ad117dd2efe6a8|postgresLedgerStore.js:5986|d9f7aacf5691c12e|async deleteUserAccount({ uid }) {
 docs/account-deletion.md|7fed6266b8df47c7|UserProfileScreen.kt:848-849|4f6fd753437c5361|isDarkTheme = isDarkTheme,
 docs/account-deletion.md|a3c516d40cf6860d|backend/src/routes/account.js:24|821379a57c281ea0|await terminateAllUserRealtimeSessions({ uid: user.uid, activeLedger, reason: 'ACCOUNT_DELETED' });
 docs/account-deletion.md|c84402b45598f387|backend/src/routes/account.js:51|2de002576dd684a4|const accountDocuments = await deleteAccountScopedDocuments({ adminBridge, uid: user.uid }).catch(()
@@ -53,18 +53,18 @@ docs/account-deletion.md|ea1519525146515c|backend/src/routes/account.js:47|2a889
 docs/account-deletion.md|ebe441800520142b|backend/src/routes/account.js:55|bcd8faa61176eb7b|const profileAnonymization = await anonymizeProfileForDeletedUser({ adminBridge, uid: user.uid }).ca
 docs/account-deletion.md|f136516e66d6c6cf|AccountDeletionAuth.kt:51-55|3845d83ae71ec93f|fun classify(serverReportsRecordGone: Boolean, refusal: Refusal): Step = when {
 docs/account-deletion.md|f136516e66d6c6cf|AyerRepositoryAuthSession.kt:793|ab1af498e206e16b|AccountDeletionAuth.Step.LEFT_BEHIND ->
-docs/AGENT_REWARDS.md|009e138061849045|backend/src/ledger/postgresLedgerStore.js:2092|82260fd6b04e447f|VALUES ($1,$2,'PLATFORM_REWARD','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))
+docs/AGENT_REWARDS.md|009e138061849045|backend/src/ledger/postgresLedgerStore.js:2099|82260fd6b04e447f|VALUES ($1,$2,'PLATFORM_REWARD','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/1000))
 docs/AGENT_REWARDS.md|1e1c39b7aeb5ebb9|backend/src/agentRewards.js:27|e25ddcb21d7264a8|export const AGENT_TRANSFER_OUT_ENTRY_TYPE = 'AGENT_TRANSFER_OUT';
-docs/AGENT_REWARDS.md|1e1c39b7aeb5ebb9|backend/src/ledger/postgresLedgerStore.js:2210|ca0d314c9409d5b3|VALUES ($1,$2,'AGENT_TRANSFER_OUT','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/100
+docs/AGENT_REWARDS.md|1e1c39b7aeb5ebb9|backend/src/ledger/postgresLedgerStore.js:2217|ca0d314c9409d5b3|VALUES ($1,$2,'AGENT_TRANSFER_OUT','POINTS',$3,$4,$5,$6,$7,$8, to_timestamp($9::double precision/100
 docs/AGENT_REWARDS.md|2a9ee4e6911450c8|backend/src/ledgerStore.js:952|ca308103301569c0|const badge = resolveAccountBadge(user, { enabled: this._agentRewardsEnabledSync() });
-docs/AGENT_REWARDS.md|3e04ac00e3dead25|backend/src/ledger/postgresLedgerStore.js:2245|910877907279a01c|async transferAgentGift({ uid, grantId, recipientUid, idempotencyKey }) {
+docs/AGENT_REWARDS.md|3e04ac00e3dead25|backend/src/ledger/postgresLedgerStore.js:2252|910877907279a01c|async transferAgentGift({ uid, grantId, recipientUid, idempotencyKey }) {
 docs/AGENT_REWARDS.md|3e04ac00e3dead25|backend/src/ledgerStore.js:2037|91bc5b8c53f2bc53|async transferAgentGift({ uid, grantId, recipientUid, idempotencyKey }) {
 docs/AGENT_REWARDS.md|67bed836e28ad762|backend/src/ledgerStore.js:1818|a48ff63fb872ee6b|async issueAgentReward({ actorUid = '', uid, coins = 0, giftId = null, giftQuantity = 0, reasonCode,
 docs/AGENT_REWARDS.md|789a591af2f178b9|backend/src/server.js:190|29e433c265324e43|agentRewardsEnabled: parseBoolFlag(env.AGENT_REWARDS_ENABLED, false),
 docs/AGENT_REWARDS.md|94b371feca3f16fd|backend/src/routes/adminRoutes.js:181|db6822e6f9b63018|});
 docs/AGENT_REWARDS.md|9c33e3318f154770|backend/src/reconcileLedger.js:24|4304a5d667e7c127|export const MINT_ENTRY_TYPES = Object.freeze(new Set([
 docs/AGENT_REWARDS.md|d1e7f319b68395c3|backend/src/authMiddleware.js:71|446ca3adf63c1e2d|AGENT_REWARDS_ADMIN: 'AGENT_REWARDS_ADMIN'
-docs/AGENT_REWARDS.md|eef68ee2b31051f0|backend/src/ledger/postgresLedgerStore.js:1039|932ae601d8f7eba0|const badge = resolveAccountBadge(
+docs/AGENT_REWARDS.md|eef68ee2b31051f0|backend/src/ledger/postgresLedgerStore.js:1046|932ae601d8f7eba0|const badge = resolveAccountBadge(
 docs/API_CHANGES.md|180f242655afa3b0|backend/src/routes/friends.js:112-114|0065897cf0bb56aa|const myCountry = mine.country || 'العالم';
 docs/API_CHANGES.md|803adba71677fd0a|backend/src/routes/adminRoutes.js:76|6c7a75d4e2f749b8|assertAdminPermission(effectiveUser, ADMIN_PERMISSIONS.STREAM_TERMINATE);
 docs/API_CHANGES.md|f1cefda8e1859aad|backend/src/callEngine.js:905|cd3307e6948f4cee|ttlSeconds: this._tokenTtlSeconds(),
@@ -157,9 +157,9 @@ docs/DEPLOY_RUNBOOK.md|237a9861b43e5d1d|backend/src/hardening.js:143-151|3cce7ae
 docs/DEPLOY_RUNBOOK.md|30563e9a326fb835|backend/src/hardening.js:252-261|556d823d079a2f79|export function resolveHttpTimeouts(env = process.env) {
 docs/DEPLOY_RUNBOOK.md|45034f00aca1a37f|backend/src/hardening.js:135-137|3ec43ccfa798d3cc|if (/your[_-]|replace_with|example/i.test(`${env.LIVEKIT_API_KEY || ''}${env.LIVEKIT_API_SECRET || '
 docs/DEPLOY_RUNBOOK.md|47e2bd7d4888b9a5|backend/src/hardening.js:125-165|168065f7892911b4|export function validateProductionEnv(env = process.env) {
-docs/DEPLOY_RUNBOOK.md|482733ba5ecbc254|backend/src/ledger/postgresLedgerStore.js:4490|fa80ba06daa9f20a|`SELECT 1 FROM audit_logs WHERE action = 'ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION' AND target_id = $1
+docs/DEPLOY_RUNBOOK.md|482733ba5ecbc254|backend/src/ledger/postgresLedgerStore.js:4497|fa80ba06daa9f20a|`SELECT 1 FROM audit_logs WHERE action = 'ADMIN_ROLE_ADOPTED_FROM_CONFIGURATION' AND target_id = $1
 docs/DEPLOY_RUNBOOK.md|4963dbe8a82a3373|backend/src/hardening.js:138|1707782e7420852e|if (/ayer_password@localhost/.test(String(env.DATABASE_URL || ''))) problems.push('DATABASE_URL stil
-docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledger/postgresLedgerStore.js:4112|262314b7de509c83|`SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid WHERE p.id = $
+docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledger/postgresLedgerStore.js:4119|262314b7de509c83|`SELECT p.*, u.display_name FROM payout_requests p LEFT JOIN users u ON u.uid = p.uid WHERE p.id = $
 docs/DEPLOY_RUNBOOK.md|57ceb7eaa722cf8c|backend/src/ledgerStore.js:3815|0be3839ef1cd427f|const reqItem = this.payoutRequests.get(requestId);
 docs/DEPLOY_RUNBOOK.md|68896f5a2fcdb2e9|backend/src/ledger/ledgerRules.js:28|36b40d7f34ee7335|export const PAYOUT_HOLD_HOURS = 24;
 docs/DEPLOY_RUNBOOK.md|68896f5a2fcdb2e9|backend/src/ledgerStore.js:3629|4c040573fb3b7a0c|_payoutHoldMs() {
@@ -168,8 +168,8 @@ docs/DEPLOY_RUNBOOK.md|68896f5a2fcdb2e9|backend/src/ledgerStore.js:549|defbcf3e9
 docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|app/build.gradle.kts:152|421931d02885b93d|buildConfigField("String", "CALL_BACKEND_URL", "\"$callBackendUrl\"")
 docs/DEPLOY_RUNBOOK.md|6a4c23dc4e733c8f|app/build.gradle.kts:59-65|95c6a042738f0af6|val dotEnvFile = layout.projectDirectory.file(".env")
 docs/DEPLOY_RUNBOOK.md|6bc2ce6877be4fa3|backend/src/hardening.js:149-150|ecf2c78002bade71|if (!hasModerationKey && moderationProvider !== 'heuristic_local') {
-docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledger/postgresLedgerStore.js:4096-4107|9e223d2c1d4e1fbf|}
-docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledger/postgresLedgerStore.js:4284-4290|a60c77f0ef12a66c|async cancelPayoutRequest({ uid, requestId }) {
+docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledger/postgresLedgerStore.js:4103-4114|9e223d2c1d4e1fbf|}
+docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledger/postgresLedgerStore.js:4291-4297|a60c77f0ef12a66c|async cancelPayoutRequest({ uid, requestId }) {
 docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledgerStore.js:3809|e93b0ee286873988|async reviewPayoutRequest({ reviewerUid, requestId, decision, note = null, paymentReference = null }
 docs/DEPLOY_RUNBOOK.md|6eabb4646724dec9|backend/src/ledgerStore.js:3986-3991|98aa1eb296f62bae|* The host withdraws their own request before the money leaves. An approved request that has not
 docs/DEPLOY_RUNBOOK.md|70ea20760e0643d3|ledgerStore.js:3820|8259e90b6af04d0e|throw new CallEngineError('SELF_APPROVAL_FORBIDDEN', 'لا يمكن للمستخدم مراجعة أو اعتماد طلب السحب ال
@@ -183,7 +183,7 @@ docs/DEPLOY_RUNBOOK.md|9c7497bf0b9ad7f1|app/src/main/java/com/example/ui/AyerVie
 docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/sql/schema.sql:512-525|b719e06b809812b3|CREATE TABLE IF NOT EXISTS moderation_reports (
 docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/sql/schema.sql:751|3e27d7ab50fafdba|CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_media_quota_idx ON moderation_reports (tar
 docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/src/ledger/ledgerRules.js:215|9ae0309e81b64466|export const MODERATION_REPORTS_PER_DAY = 20;
-docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/src/ledger/postgresLedgerStore.js:5588|6d2a2d7bfa3aafe7|const res = await this.pool.query(
+docs/DEPLOY_RUNBOOK.md|a04db970dbac8881|backend/src/ledger/postgresLedgerStore.js:5595|6d2a2d7bfa3aafe7|const res = await this.pool.query(
 docs/DEPLOY_RUNBOOK.md|aced8288c687dd4b|app/build.gradle.kts:61|385ca0ec60d8b863|val callBackendUrl: String = run {
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/chatMediaClearance.js:263|923866012daddc28|return { cleared: false, code: 'CHAT_MEDIA_VIDEO_NOT_SCORED', status: 409, ...base, reason: 'VIDEO_N
 docs/DEPLOY_RUNBOOK.md|b0a4038063d08845|backend/src/hardening.js:155-156|57e968a1638c6a16|if (String(env.CHAT_MEDIA_MODERATION_ENABLED || '').trim().toLowerCase() === 'true' && !hasModeratio
@@ -278,7 +278,7 @@ docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|backend/src/firebaseAdmi
 docs/legal/data-safety-answer-sheet.md|be23fc2e926b7364|backend/src/routes/account.js:39|16e808b746c6e644|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(()
 docs/legal/evidence-notes.md|00417f5b0e83aa63|backend/src/retentionPurge.js:56|2749ae6ef840a85b|export const RETENTION_DEFAULTS = {
 docs/legal/evidence-notes.md|096d0e99c880bbe8|backend/migrations/004_wp4_identity_status_rbac_moderation.sql:18|a35a844a613a6a6e|device_hash TEXT PRIMARY KEY,
-docs/legal/evidence-notes.md|096d0e99c880bbe8|backend/src/ledger/postgresLedgerStore.js:3708|1a727bb46158ee65|SET underage_locked = TRUE,
+docs/legal/evidence-notes.md|096d0e99c880bbe8|backend/src/ledger/postgresLedgerStore.js:3715|1a727bb46158ee65|SET underage_locked = TRUE,
 docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/java/com/example/ui/screens/LiveStreamBrowse.kt:590|8602e303f3a78932|if (!disclosureAlreadyAccepted) {
 docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/java/com/example/ui/screens/LiveStreamBrowse.kt:610|a210d7ec0cb381b7|ModerationDisclosure.recordAccepted(context, broadcastUid)
 docs/legal/evidence-notes.md|0ca4f774aca39c85|app/src/main/java/com/example/util/ModerationDisclosure.kt:28|26c61d8dea374fd8|fun hasAccepted(context: Context, uid: String): Boolean =
@@ -292,8 +292,8 @@ docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/routes/match.js:18|b4a
 docs/legal/evidence-notes.md|0de20fc5a44d9f31|backend/src/routes/wallet.js:346|d1da7edadcc53e83|await activeLedger.assertUserCanOperate(user.uid, { requireAgeVerified: true });
 docs/legal/evidence-notes.md|133d9f398fc33f30|deploy/backup.sh:21|deb7625f5ecd22a5|KEEP_DAYS="${HUH_BACKUP_KEEP_DAYS:-14}"
 docs/legal/evidence-notes.md|13625ea07c362694|backend/src/ledger/ledgerRules.js:754|08c914c57186ddd0|const AGENCY_INVITE_TTL_DAYS = 14;
-docs/legal/evidence-notes.md|159d22a6f60f6a68|backend/src/ledger/postgresLedgerStore.js:3709|f4a391e5a3f6537a|underage_locked_reason = 'UNDERAGE_SUBMISSION',
-docs/legal/evidence-notes.md|159d22a6f60f6a68|backend/src/ledger/postgresLedgerStore.js:3712|1e529bfc83606491|age_verification_status = 'REJECTED_UNDERAGE',
+docs/legal/evidence-notes.md|159d22a6f60f6a68|backend/src/ledger/postgresLedgerStore.js:3716|f4a391e5a3f6537a|underage_locked_reason = 'UNDERAGE_SUBMISSION',
+docs/legal/evidence-notes.md|159d22a6f60f6a68|backend/src/ledger/postgresLedgerStore.js:3719|1e529bfc83606491|age_verification_status = 'REJECTED_UNDERAGE',
 docs/legal/evidence-notes.md|1d0e94e0848a8545|app/src/main/java/com/example/ai/AiTranslationService.kt:79|988108a6bb4b00a7|Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
 docs/legal/evidence-notes.md|20cf75c763e88886|app/src/main/AndroidManifest.xml:56|fb4342ce1445ae16|android:name="firebase_analytics_collection_enabled"
 docs/legal/evidence-notes.md|20cf75c763e88886|app/src/main/java/com/example/analytics/AnalyticsGate.kt:31|e1ff26a54aa7009a|fun isEnabled(serverAllows: Boolean, optedOut: Boolean): Boolean = serverAllows && !optedOut
@@ -309,7 +309,7 @@ docs/legal/evidence-notes.md|294579af457f8790|backend/src/ledger/ledgerRules.js:
 docs/legal/evidence-notes.md|294579af457f8790|backend/src/reportTrust.js:27|cac3b88cadc958d5|export const REPORT_TRUST = Object.freeze({
 docs/legal/evidence-notes.md|2accd7cb86011b74|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:142|97f3f1b5f5182fc9|private suspend fun savePrivateIdentity(fs: FirebaseFirestore, uid: String, email: String, dob: Stri
 docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/accountDocuments.js:16-21|2b55d029616d9223|export const ACCOUNT_SCOPED_SUBCOLLECTIONS = Object.freeze([
-docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/ledger/postgresLedgerStore.js:6016|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
+docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/ledger/postgresLedgerStore.js:6023|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
 docs/legal/evidence-notes.md|2accd7cb86011b74|backend/src/profileAnonymize.js:24-31|4ad60029ba26a906|export const PROFILE_FIELDS_TO_REMOVE = Object.freeze([
 docs/legal/evidence-notes.md|2b70277879a0f3ef|app/src/main/java/com/example/util/StreamModerationSampler.kt:37|68ff83580d9150a3|private val intervalMs: Long = 45_000L,
 docs/legal/evidence-notes.md|2b70277879a0f3ef|backend/src/routes/moderationSamples.js:13|445f8bbe07a2e4aa|if (method === 'POST' && pathname === '/api/moderation/samples') {
@@ -359,8 +359,8 @@ docs/legal/evidence-notes.md|5adc3b5619ad4918|app/src/main/java/com/example/anal
 docs/legal/evidence-notes.md|5adc3b5619ad4918|app/src/main/java/com/example/ui/screens/PrivacySettingsCard.kt:139|5bfbd8e6b771a3ae|titleRes = R.string.up_analytics_sharing,
 docs/legal/evidence-notes.md|6710d552bedf7599|app/src/main/java/com/example/util/ModerationDisclosure.kt:28|26c61d8dea374fd8|fun hasAccepted(context: Context, uid: String): Boolean =
 docs/legal/evidence-notes.md|6710d552bedf7599|app/src/main/res/values-en/strings.xml:1674|2dbfd0141bc78c3d|<string name="startup_profile_slow">This is taking longer than usual. Check your connection; the app
-docs/legal/evidence-notes.md|679975743b840077|backend/src/ledger/postgresLedgerStore.js:5993|0e28f1657fb991c9|`UPDATE agency_invites SET state = 'CANCELLED', decided_at = NOW()
-docs/legal/evidence-notes.md|679975743b840077|backend/src/ledger/postgresLedgerStore.js:6000|22cd561100136c0e|`UPDATE agency_invites
+docs/legal/evidence-notes.md|679975743b840077|backend/src/ledger/postgresLedgerStore.js:6000|0e28f1657fb991c9|`UPDATE agency_invites SET state = 'CANCELLED', decided_at = NOW()
+docs/legal/evidence-notes.md|679975743b840077|backend/src/ledger/postgresLedgerStore.js:6007|22cd561100136c0e|`UPDATE agency_invites
 docs/legal/evidence-notes.md|68f88b574fd55b36|backend/src/moderationService.js:147|a5957635f1cae4a4|const imageSpec = imageBase64
 docs/legal/evidence-notes.md|68f88b574fd55b36|backend/src/moderationService.js:337|f62e1114ed729031|export function resolveModerationProvider({ env = process.env, fetchImpl = globalThis.fetch, customP
 docs/legal/evidence-notes.md|695a8af83f54ab78|AgenciesScreen.kt:139|bc2212e22bd39c12|ScreenCapture.acquire(activity)
@@ -409,9 +409,9 @@ docs/legal/evidence-notes.md|89b86dac278b32c4|storage.rules:89-92|b0ce086f9ca4a7
 docs/legal/evidence-notes.md|8a2454626a8aafdc|app/src/main/java/com/example/ai/AiTranslationService.kt:79|988108a6bb4b00a7|Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
 docs/legal/evidence-notes.md|8a2454626a8aafdc|app/src/main/java/com/example/ui/AyerViewModel.kt:576|b97ba50415349a03|com.example.ui.screens.TranslationPrefs.isEnabled(getApplication())
 docs/legal/evidence-notes.md|8a2454626a8aafdc|app/src/main/java/com/example/ui/screens/TranslationNotice.kt:54|7c370c23a5399a04|fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, true)
-docs/legal/evidence-notes.md|8ae14e37400cd431|backend/src/ledger/postgresLedgerStore.js:3644|4c88972570f21db2|async submitAgeVerification({ uid, displayName = '', email = '', dob, acceptedTermsAt, acceptedPriva
-docs/legal/evidence-notes.md|8ae14e37400cd431|backend/src/ledger/postgresLedgerStore.js:3768|c4661332f71e77ef|'UNDERAGE_FORBIDDEN',
-docs/legal/evidence-notes.md|8ae14e37400cd431|backend/src/ledger/postgresLedgerStore.js:3771|3a4b0bf3c8269fd8|{ underageLocked: true, ageYears: preCheck.ageYears }
+docs/legal/evidence-notes.md|8ae14e37400cd431|backend/src/ledger/postgresLedgerStore.js:3651|4c88972570f21db2|async submitAgeVerification({ uid, displayName = '', email = '', dob, acceptedTermsAt, acceptedPriva
+docs/legal/evidence-notes.md|8ae14e37400cd431|backend/src/ledger/postgresLedgerStore.js:3775|c4661332f71e77ef|'UNDERAGE_FORBIDDEN',
+docs/legal/evidence-notes.md|8ae14e37400cd431|backend/src/ledger/postgresLedgerStore.js:3778|3a4b0bf3c8269fd8|{ underageLocked: true, ageYears: preCheck.ageYears }
 docs/legal/evidence-notes.md|8d5c06ebdf0fb9b9|app/src/main/res/xml/network_security_config.xml:3|09efb0989ac1b299|<base-config cleartextTrafficPermitted="false">
 docs/legal/evidence-notes.md|8df3f861a6ce86f3|app/src/main/java/com/example/ui/screens/UserProfileScreen.kt:848-852|2f75c15d202d759c|isDarkTheme = isDarkTheme,
 docs/legal/evidence-notes.md|8df3f861a6ce86f3|app/src/main/java/com/example/util/AccountDeletionReauth.kt:28|37bee3b80f0efd75|object AccountDeletionReauth {
@@ -451,7 +451,7 @@ docs/legal/evidence-notes.md|a26e9909846a0ee0|firestore.rules:345-347|248a86c0ac
 docs/legal/evidence-notes.md|a376a9e2e88dd3f1|app/src/main/AndroidManifest.xml:26|b90a5c6f81fe6946|android:name="com.google.android.gms.permission.AD_ID"
 docs/legal/evidence-notes.md|a376a9e2e88dd3f1|app/src/main/AndroidManifest.xml:59|9f2eeb196e5a4b08|android:name="google_analytics_adid_collection_enabled"
 docs/legal/evidence-notes.md|a376a9e2e88dd3f1|app/src/main/AndroidManifest.xml:62|f572230d4888db45|android:name="google_analytics_default_allow_ad_personalization_signals"
-docs/legal/evidence-notes.md|a944d740acd36a8c|backend/src/ledger/postgresLedgerStore.js:6008|d2e3276c45a29e85|AND (inviter_uid = $1 OR ($2 <> '' AND lower(invitee_phone) = $2)
+docs/legal/evidence-notes.md|a944d740acd36a8c|backend/src/ledger/postgresLedgerStore.js:6015|d2e3276c45a29e85|AND (inviter_uid = $1 OR ($2 <> '' AND lower(invitee_phone) = $2)
 docs/legal/evidence-notes.md|a9dabc1bb30514db|backend/src/profileAnonymize.js:50|0a1e538be87763fc|await adminBridge.setDocument({
 docs/legal/evidence-notes.md|a9dabc1bb30514db|backend/src/profileAnonymize.js:52|519aecd286f709df|merge: true,
 docs/legal/evidence-notes.md|a9dabc1bb30514db|backend/src/routes/account.js:52-54|eb86cc29853790f4|// The profile document stays as the referent every report, moderation record and payout row
@@ -469,8 +469,8 @@ docs/legal/evidence-notes.md|b9d47cfa18df1e10|firestore.rules:545-549|a6d9db5345
 docs/legal/evidence-notes.md|ba10a5dd43870878|backend/migrations/051_agency_invites.sql:18|a79b0a1ffd4a88ea|CREATE TABLE IF NOT EXISTS agency_invites (
 docs/legal/evidence-notes.md|ba10a5dd43870878|backend/migrations/051_agency_invites.sql:24|944884b8f87d004f|invitee_phone TEXT NOT NULL DEFAULT '',
 docs/legal/evidence-notes.md|ba10a5dd43870878|backend/migrations/051_agency_invites.sql:25|4e1af615ef5081ed|invitee_email TEXT NOT NULL DEFAULT '',
-docs/legal/evidence-notes.md|ba10a5dd43870878|backend/src/ledger/postgresLedgerStore.js:4969|2725d461e2c2575b|async createSubAgentInvite({ agentUid, inviteePhone = '', inviteeEmail = '', commissionPercent = nul
-docs/legal/evidence-notes.md|ba10a5dd43870878|backend/src/ledger/postgresLedgerStore.js:5023|08533dfdf117b4b3|`INSERT INTO agency_invites
+docs/legal/evidence-notes.md|ba10a5dd43870878|backend/src/ledger/postgresLedgerStore.js:4976|2725d461e2c2575b|async createSubAgentInvite({ agentUid, inviteePhone = '', inviteeEmail = '', commissionPercent = nul
+docs/legal/evidence-notes.md|ba10a5dd43870878|backend/src/ledger/postgresLedgerStore.js:5030|08533dfdf117b4b3|`INSERT INTO agency_invites
 docs/legal/evidence-notes.md|bcfe9955eb3fc162|backend/src/profileAnonymize.js:18|e16d346ff179f583|export const ANONYMIZED_DISPLAY_NAME = '__deleted__';
 docs/legal/evidence-notes.md|bcfe9955eb3fc162|backend/src/profileAnonymize.js:24|1e46602f18136d1b|export const PROFILE_FIELDS_TO_REMOVE = Object.freeze([
 docs/legal/evidence-notes.md|bcfe9955eb3fc162|backend/src/routes/account.js:39|16e808b746c6e644|const authDeletion = await deleteAuthUserForDeletedAccount({ adminBridge, uid: user.uid }).catch(()
@@ -488,7 +488,7 @@ docs/legal/evidence-notes.md|c8cdb7535f2a9936|backend/migrations/001_initial_sch
 docs/legal/evidence-notes.md|d5b5f7a00f3fd3b4|app/build.gradle.kts:362|96883d2b9c2da520|implementation(libs.firebase.appcheck.playintegrity)
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|app/src/main/java/com/example/ui/AyerViewModelAdmin.kt:246|7d800fcd607ece46|internal fun inviteNoticeRes(delivery: AgencyInviteDeliveryDto?): Int =
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|app/src/main/res/values-en/strings.xml:497|f09eab4c4f4c5f52|<string name="vm_subagent_invite_saved">Invite saved. %1$s will see it when they join.</string>
-docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/ledger/postgresLedgerStore.js:5068|72cf105640fa2626|async listMySubAgentInvites({ uid }) {
+docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/ledger/postgresLedgerStore.js:5075|72cf105640fa2626|async listMySubAgentInvites({ uid }) {
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/pushService.js:601|ff5b42a44223f05a|async notifyAgencyInvite({ inviteId, recipientUid, inviterName = '', commissionPercent = null } = {}
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/routes/agency.js:77|e89a28af2a7498da|return sendJson(res, 201, { ...created, delivery: inviteDeliveryOutcome(delivery) });
 docs/legal/evidence-notes.md|e02a6a7f1f387f7e|backend/src/server.js:933|3d069f426a10d856|const deliverAgencyInvite = async ({ ledger, invite, inviterName = '' } = {}) => {
@@ -500,14 +500,14 @@ docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:179|22aed71d
 docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:186|f73153fcae274d99|agenciesEnabled: parseBoolFlag(env.AGENCIES_ENABLED, false),
 docs/legal/evidence-notes.md|e3e111b760c75e25|backend/src/server.js:238|6eb1dbc166d56b1e|'/api/payouts/request',
 docs/legal/evidence-notes.md|f14d811de90bdce1|backend/migrations/005_broadcast_badges.sql:4|26bd0c3d4343b8b7|ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number TEXT NOT NULL DEFAULT '';
-docs/legal/evidence-notes.md|f14d811de90bdce1|backend/src/ledger/postgresLedgerStore.js:1015|d14e0c167033b9d7|async getPublicProfile(uid, { viewerUid = null, viewerIsStaff = false } = {}) {
-docs/legal/evidence-notes.md|f14d811de90bdce1|backend/src/ledger/postgresLedgerStore.js:6016|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
+docs/legal/evidence-notes.md|f14d811de90bdce1|backend/src/ledger/postgresLedgerStore.js:1022|d14e0c167033b9d7|async getPublicProfile(uid, { viewerUid = null, viewerIsStaff = false } = {}) {
+docs/legal/evidence-notes.md|f14d811de90bdce1|backend/src/ledger/postgresLedgerStore.js:6023|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
 docs/legal/evidence-notes.md|f14d811de90bdce1|backend/src/routes/auth.js:66|fa67b15106077a6e|phoneNumber: verifiedPhone || body.phoneNumber || '',
-docs/legal/evidence-notes.md|f1f75d94440f5b3c|backend/src/ledger/postgresLedgerStore.js:6016|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
+docs/legal/evidence-notes.md|f1f75d94440f5b3c|backend/src/ledger/postgresLedgerStore.js:6023|ad2e22380dea0636|`UPDATE users SET deleted_at=$1, display_name='حساب محذوف', email='', phone_number='', dob=NULL,
 docs/legal/evidence-notes.md|f1f75d94440f5b3c|backend/src/ledgerStore.js:5661|5befc9f23cb1abc9|async deleteUserAccount({ uid }) {
 docs/legal/evidence-notes.md|f80d723d17ff23ad|backend/migrations/052_agency_invite_contact_retention.sql:19|ece68524e3d9608b|ALTER TABLE agency_invites ADD COLUMN IF NOT EXISTS contact_cleared_at TIMESTAMPTZ;
 docs/legal/evidence-notes.md|f80d723d17ff23ad|backend/migrations/052_agency_invite_contact_retention.sql:23|dd5c31d1e238cddb|ALTER TABLE agency_invites ADD COLUMN IF NOT EXISTS invitee_contact_hash TEXT;
-docs/legal/evidence-notes.md|f80d723d17ff23ad|backend/src/ledger/postgresLedgerStore.js:5144|1804d4aa15f2c4fe|async clearDecidedInviteContacts({ olderThanMs = 0 } = {}) {
+docs/legal/evidence-notes.md|f80d723d17ff23ad|backend/src/ledger/postgresLedgerStore.js:5151|1804d4aa15f2c4fe|async clearDecidedInviteContacts({ olderThanMs = 0 } = {}) {
 docs/legal/evidence-notes.md|f80d723d17ff23ad|backend/src/retentionPurge.js:334|4647e82c2f80d198|await purgeInviteContactHashes({ query, config: resolved, now, summary });
 docs/legal/evidence-notes.md|f80d723d17ff23ad|backend/src/retentionPurge.js:352|beda2c5f63560314|async function purgeInviteContacts({ query, config, now, summary }) {
 docs/legal/evidence-notes.md|f80d723d17ff23ad|backend/src/retentionPurge.js:410|7083a7f784940173|export async function purgeInviteContactHashes({ query, config, now, summary }) {
@@ -529,7 +529,7 @@ docs/LOAD_TEST_2026-12-18.md|d5e156e7de034cf6|src/ledger/sharedLedgerHelpers.js:
 docs/PAID_MEDIA_REFUNDS.md|3b0d8e9a581f874a|app/src/main/java/com/example/ui/screens/PrivateChatMessageBubble.kt:605|4d4cdf873ee94829|.clickable { onRequestRefund() }
 docs/PAID_MEDIA_REFUNDS.md|4bc688d3e318e79b|app/src/main/java/com/example/data/local/PaidMediaChargedLedger.kt:54|e7e944a1519096ac|fun merge(entries: List<Entry>, incoming: List<Entry>): List<Entry> {
 docs/PAID_MEDIA_REFUNDS.md|c839d9924b070461|backend/src/routes/wallet.js:287|76011eb8a4e7a6fe|'GET /api/paid-media/recovery': async ({ res, user, activeLedger }) => {
-docs/PAID_MEDIA_REFUNDS.md|eeef2959ef2e418c|backend/src/ledger/postgresLedgerStore.js:6212|b7f0674de1ccd8cc|* neither field; there are none in practice because there are no users yet, and the default counts
+docs/PAID_MEDIA_REFUNDS.md|eeef2959ef2e418c|backend/src/ledger/postgresLedgerStore.js:6219|b7f0674de1ccd8cc|* neither field; there are none in practice because there are no users yet, and the default counts
 docs/PAID_MEDIA_REFUNDS.md|eeef2959ef2e418c|backend/src/ledgerStore.js:5908|75e0565e199bfb85|* Each purchase carries the stages that took coins and whether a refund has already been paid on
 docs/PLAY_CONSOLE_FACTS.md|092e08b33c857b2c|app/build.gradle.kts:364|6f011ebfe5f1b736|implementation(libs.kotlinx.coroutines.android)
 docs/PLAY_CONSOLE_FACTS.md|15688f220bcfa623|app/src/main/AndroidManifest.xml:88|35d46416aa2c6d32|android:name="com.example.calls.StreamForegroundService"
@@ -625,7 +625,7 @@ docs/VETERAN_PRACTICES_AUDIT.md|7b8805c20a96bf6f|realtimeEngine.js:889-901|a4cb3
 docs/VETERAN_PRACTICES_AUDIT.md|8f97cbd51220e993|outboundHttp.js:179-181|899e11f0a74efb35|export function installOutboundFetchGuard({ env = process.env, target = globalThis, fetchImpl = null
 docs/VETERAN_PRACTICES_AUDIT.md|8f97cbd51220e993|outboundHttp.js:238|25b03ded47db6447|export async function withOutboundRetry(
 docs/VETERAN_PRACTICES_AUDIT.md|9162041ba56fa5c6|postgresLedgerStore.js:47|856ee40ff3054cea|async _withTx(fn) {
-docs/VETERAN_PRACTICES_AUDIT.md|9162041ba56fa5c6|postgresLedgerStore.js:542-559|76db285dbc05b81b|throw new CallEngineError('GIFT_PRICE_MISMATCH', 'سعر الهدية لا يطابق السعر الرسمي المعتمد على الخاد
+docs/VETERAN_PRACTICES_AUDIT.md|9162041ba56fa5c6|postgresLedgerStore.js:549-566|76db285dbc05b81b|throw new CallEngineError('GIFT_PRICE_MISMATCH', 'سعر الهدية لا يطابق السعر الرسمي المعتمد على الخاد
 docs/VETERAN_PRACTICES_AUDIT.md|91fb5013cab8b4b7|AyerViewModel.kt:1434|0a19511abb9de5e5|}
 docs/VETERAN_PRACTICES_AUDIT.md|9406b93eaf5c9f7f|backend/src/imagePipeline.js:40|1cd5e6fbf38c2518|export const THUMB_MAX_EDGE = 512;
 docs/VETERAN_PRACTICES_AUDIT.md|9406b93eaf5c9f7f|backend/src/mediaDerivatives.js:64|c56314d2dd049cdf|export function derivativeObjectPath({ chatId, messageId, objectPath, variant } = {}) {
@@ -633,11 +633,11 @@ docs/VETERAN_PRACTICES_AUDIT.md|9406b93eaf5c9f7f|imageNormalise.js:9-24|06327474
 docs/VETERAN_PRACTICES_AUDIT.md|9406b93eaf5c9f7f|MediaImageHelper.kt:31|ab21ebc95e98e49d|maxDim: Int = 720
 docs/VETERAN_PRACTICES_AUDIT.md|9406b93eaf5c9f7f|MediaRenditionHelper.kt:22-24|ca21c5b71bc1ad35|private val TIER_DIVISORS = intArrayOf(16, 8, 4, 1)
 docs/VETERAN_PRACTICES_AUDIT.md|a40318dec1c1c7f2|backend/src/backgroundWork.js:130|a8715aa7b55e241a|run: () => runSweeperTick(),
-docs/VETERAN_PRACTICES_AUDIT.md|ad365e0adbd13d92|postgresLedgerStore.js:658-703|9eebb62b5036e153|
+docs/VETERAN_PRACTICES_AUDIT.md|ad365e0adbd13d92|postgresLedgerStore.js:665-710|9eebb62b5036e153|
 docs/VETERAN_PRACTICES_AUDIT.md|af55f335666a92c8|leaderboardSnapshot.js:1-10|9336be9ebd071d5e|/**
 docs/VETERAN_PRACTICES_AUDIT.md|b2b2c92e464b2eb5|server.js:2197|93d6857bf2870eb7|shutdown.onBegin(() => backgroundWork.beginStop());
 docs/VETERAN_PRACTICES_AUDIT.md|b50412140290db4d|app/build.gradle.kts:348|5f05dc83a16b2930|// Uncomment ALL FOUR of the following dependencies together to use Firebase Auth and Google
-docs/VETERAN_PRACTICES_AUDIT.md|b7c1fe0f31b2ce8c|postgresLedgerStore.js:550|a716d49807f74b0b|async getGiftCatalog({ includeInactive = false, discountPercent = 0 } = {}) {
+docs/VETERAN_PRACTICES_AUDIT.md|b7c1fe0f31b2ce8c|postgresLedgerStore.js:557|a716d49807f74b0b|async getGiftCatalog({ includeInactive = false, discountPercent = 0 } = {}) {
 docs/VETERAN_PRACTICES_AUDIT.md|bc62ca31ed7f64b8|callEngine.js:864-870|5e2783dd4c93464f|if (this.admission.enabled && this.admission.maxConcurrentCalls > 0 &&
 docs/VETERAN_PRACTICES_AUDIT.md|bc62ca31ed7f64b8|realtimeEngine.js:209-269|a3a022bdfdd231cd|setStreamAdmission({ enabled = false, maxConcurrentStreams = 0, queueTimeoutMs = 15_000 } = {}) {
 docs/VETERAN_PRACTICES_AUDIT.md|bdb35e8b91e1e495|reconcileLedger.js:1-20|6ec06c891984e542|/**
@@ -655,9 +655,9 @@ docs/VETERAN_PRACTICES_AUDIT.md|dfcb336c23728d95|server.js:1257|9e7e304561e0a733
 docs/VETERAN_PRACTICES_AUDIT.md|e28bcaf88dd882a9|server.js:667-670|af183fce44a28b96|resolvedLedger = store;
 docs/VETERAN_PRACTICES_AUDIT.md|e34f0fea9fc1c0ba|routes/catalog.js:24-40|8687a5e24d745bb7|// flags flip with the environment.
 docs/VETERAN_PRACTICES_AUDIT.md|e34f0fea9fc1c0ba|server.js:144|a8da2fe2385e8fd5|// built once with this function and never see the request.
-docs/VETERAN_PRACTICES_AUDIT.md|f67ba3b00ed74c29|postgresLedgerStore.js:1289|8aad80f4c379e91d|/** Every account's two entitlement values, one page at a time, for the claims backfill. */
-docs/VETERAN_PRACTICES_AUDIT.md|f67ba3b00ed74c29|postgresLedgerStore.js:1311|3f2e7a8be647dde9|`SELECT u.uid,
-docs/VETERAN_PRACTICES_AUDIT.md|f67ba3b00ed74c29|postgresLedgerStore.js:609-643|bea5d0b6518b8d5d|})]
+docs/VETERAN_PRACTICES_AUDIT.md|f67ba3b00ed74c29|postgresLedgerStore.js:1296|8aad80f4c379e91d|/** Every account's two entitlement values, one page at a time, for the claims backfill. */
+docs/VETERAN_PRACTICES_AUDIT.md|f67ba3b00ed74c29|postgresLedgerStore.js:1318|3f2e7a8be647dde9|`SELECT u.uid,
+docs/VETERAN_PRACTICES_AUDIT.md|f67ba3b00ed74c29|postgresLedgerStore.js:616-650|bea5d0b6518b8d5d|})]
 docs/VETERAN_PRACTICES_AUDIT.md|fe898b576f09381a|MediaRenditionHelper.kt:22-24|ca21c5b71bc1ad35|private val TIER_DIVISORS = intArrayOf(16, 8, 4, 1)
 probe-client-table.md|031cf374306e5433|FirestoreChatService.kt:538-553|0e2603a3ed3b6c50|val reportData = hashMapOf<String, Any>(
 probe-client-table.md|24de9018d77cb5bf|FirestoreChatService.kt:83-104|9c65b586425fe49f|val createPayload = hashMapOf<String, Any>(
