@@ -13,6 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PostgresLedgerStore } from '../src/ledgerStore.js';
+import { pgSkipReason, pgTestUrl } from './helpers/pgTestConfig.js';
 import {
   CREATOR_LEADERBOARD_SQL,
   LEADERBOARD_SNAPSHOT_DEFAULTS,
@@ -108,7 +109,8 @@ function makeStore(pool, env = {}) {
 test('the flag-off statement is the one the store has always run, character for character', async () => {
   assert.equal(CREATOR_LEADERBOARD_SQL, FROZEN_LEGACY_SQL);
   const { seen, pool } = makePool();
-  const store = makeStore(pool);
+  // Explicitly off: the default is on since 2026-12-22, and this test is about what false does.
+  const store = makeStore(pool, { LEADERBOARD_SNAPSHOT_ENABLED: 'false' });
   await store.getCreatorLeaderboard({ limit: 2, viewerUid: 'viewer_1' });
 
   const statement = seen.find((q) => q.sql.includes('WITH totals AS'));
@@ -122,9 +124,14 @@ test('the flag-off statement is the one the store has always run, character for 
   assert.equal(statement.params[8], 'viewer_1');
 });
 
-test('the flag defaults to off, and the interval is configuration rather than a constant', () => {
-  assert.equal(LEADERBOARD_SNAPSHOT_DEFAULTS.enabled, false);
-  assert.equal(resolveLeaderboardSnapshotConfig({}).enabled, false);
+test('the flag defaults on, an explicit false restores the live query, and the interval is configuration', () => {
+  // On by default since 2026-12-22: the owner turned it on after the audit measured the live board at
+  // 604-754 ms of database time per request. A deployment that sets nothing gets the snapshot; one
+  // that sets false gets the live query back, which is the statement frozen at the top of this file.
+  assert.equal(LEADERBOARD_SNAPSHOT_DEFAULTS.enabled, true);
+  assert.equal(resolveLeaderboardSnapshotConfig({}).enabled, true);
+  assert.equal(resolveLeaderboardSnapshotConfig({ LEADERBOARD_SNAPSHOT_ENABLED: 'false' }).enabled, false);
+  assert.equal(resolveLeaderboardSnapshotConfig({ LEADERBOARD_SNAPSHOT_ENABLED: '0' }).enabled, false);
   const configured = resolveLeaderboardSnapshotConfig({ LEADERBOARD_SNAPSHOT_ENABLED: 'true', LEADERBOARD_SNAPSHOT_INTERVAL_MS: '45000' });
   assert.equal(configured.enabled, true);
   assert.equal(configured.intervalMs, 45_000);
@@ -224,7 +231,8 @@ test('a recompute that cannot take the lock skips instead of writing', async () 
 
 test('the scheduler is inert with the flag off, and single-flight when it is on', async () => {
   const off = makePool();
-  const offScheduler = createLeaderboardSnapshotScheduler({ getPool: async () => off.pool, env: {} });
+  // Explicitly off: the default is on since 2026-12-22, and this half is about what false does.
+  const offScheduler = createLeaderboardSnapshotScheduler({ getPool: async () => off.pool, env: { LEADERBOARD_SNAPSHOT_ENABLED: 'false' } });
   const offStart = offScheduler.start();
   assert.equal(offStart.started, false);
   assert.equal(offStart.reason, 'disabled');
@@ -271,4 +279,101 @@ test('the gift path never writes the snapshot: the money path is untouched', asy
     idempotencyKey: 'k1'
   }).catch(() => null);
   assert.equal(seen.some((q) => q.sql.includes('leaderboard_snapshot')), false);
+});
+
+// The default is the part that decides what production does, so it is tested without any environment
+// at all: a deployment that sets nothing must serve the board from the snapshot.
+test('with no environment set, the board is served from the snapshot and runs no aggregate', async () => {
+  const { seen, pool } = makePool();
+  const store = makeStore(pool, {});
+  const board = await store.getCreatorLeaderboard({ limit: 2, viewerUid: 'viewer_1' });
+  assert.deepEqual(board.entries.map((e) => e.uid), ['leader_1', 'leader_2']);
+  assert.ok(seen.some((q) => q.sql.includes('FROM leaderboard_snapshot s')), 'the page comes from the snapshot table');
+  assert.ok(!seen.some((q) => q.sql.includes('WITH totals AS')), 'no aggregate runs on the request');
+});
+
+test('the scheduler writes a snapshot as soon as it starts, not after a delay', async () => {
+  const { seen, pool } = makePool();
+  const scheduler = createLeaderboardSnapshotScheduler({ pool, env: {}, logger: null, nowProvider: () => Date.now() });
+  assert.equal(scheduler.config.enabled, true, 'the default configuration is on');
+  const started = scheduler.start();
+  assert.equal(started.started, true);
+  // One macrotask: the boot pass is scheduled with a zero delay, so it runs on the next turn.
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  scheduler.stop();
+  assert.ok(seen.some((q) => q.sql.startsWith('DELETE FROM leaderboard_snapshot')), 'the boot pass ran without waiting for the interval');
+  assert.ok(seen.some((q) => q.sql.includes('INSERT INTO leaderboard_snapshot_meta')), 'and recorded how old it is');
+});
+
+test('the writer and the live query rank the same accounts in the same order', { skip: pgSkipReason(), timeout: 150_000 }, async () => {
+  const pg = (await import('pg')).default;
+  const { runMigrations } = await import('../src/migrator.js');
+  const base = pgTestUrl();
+  const admin = new pg.Client({ connectionString: base });
+  await admin.connect();
+  const name = `huh_lb_${process.pid}_${Date.now().toString(36)}`;
+  const url = new URL(base);
+  url.pathname = `/${name}`;
+  let pool = null;
+  try {
+    await admin.query(`CREATE DATABASE ${name}`);
+    pool = new pg.Pool({ connectionString: url.toString(), max: 4 });
+    await runMigrations(pool);
+
+    // Five accounts with deliberately different scores, including a tie broken by uid and an account
+    // with a score of zero that must not be ranked at all.
+    const accounts = [
+      { uid: 'lb_a', spent: 900, giftsSent: 5, purchased: 0 },
+      { uid: 'lb_b', spent: 900, giftsSent: 0, purchased: 0 },
+      { uid: 'lb_c', spent: 100, giftsSent: 0, purchased: 2000 },
+      { uid: 'lb_d', spent: 0, giftsSent: 0, purchased: 0 },
+      { uid: 'lb_e', spent: 50, giftsSent: 12, purchased: 0 }
+    ];
+    for (const a of accounts) {
+      await pool.query(`INSERT INTO users (uid, display_name, country_code) VALUES ($1, $2, 'EG')`, [a.uid, a.uid.toUpperCase()]);
+      await pool.query(`INSERT INTO wallet_accounts (uid, total_points_spent) VALUES ($1, $2)`, [a.uid, a.spent]);
+      if (a.giftsSent > 0) {
+        await pool.query(
+          `INSERT INTO daily_activity_counters (uid, day_key, activity_type, activity_count) VALUES ($1, '2026-12-22', 'GIFT_SENT', $2)`,
+          [a.uid, a.giftsSent]
+        );
+      }
+      if (a.purchased > 0) {
+        await pool.query(
+          `INSERT INTO iap_transactions (purchase_token, uid, package_id, product_id, coins_credited, purchase_state, verification_source)
+           VALUES ($1, $2, 'com.aistudio.ayer.live', 'coins_100', $3, 0, 'PLAY')`,
+          [`tok_${a.uid}`, a.uid, a.purchased]
+        );
+      }
+    }
+
+    const liveStore = new PostgresLedgerStore({ pool, env: { LEADERBOARD_SNAPSHOT_ENABLED: 'false' } });
+    const live = await liveStore.getCreatorLeaderboard({ limit: 10, viewerUid: 'lb_e' });
+
+    const written = await recomputeLeaderboardSnapshot({ pool });
+    assert.ok(written.rowsWritten > 0, 'the pass wrote rows');
+
+    const snapshotStore = new PostgresLedgerStore({ pool, env: {} });
+    const served = await snapshotStore.getCreatorLeaderboard({ limit: 10, viewerUid: 'lb_e' });
+
+    assert.equal(served.totalRanked, live.totalRanked, 'the same number of accounts is ranked');
+    assert.deepEqual(
+      served.entries.map((e) => ({ uid: e.uid, score: e.score, position: e.position })),
+      live.entries.map((e) => ({ uid: e.uid, score: e.score, position: e.position })),
+      'the snapshot ranks exactly what the live query ranks, in the same order'
+    );
+    assert.deepEqual(
+      served.me ? { uid: served.me.uid, position: served.me.position, score: served.me.score } : null,
+      live.me ? { uid: live.me.uid, position: live.me.position, score: live.me.score } : null,
+      'and the caller row beside the page is the same row'
+    );
+    assert.ok(!served.entries.some((e) => e.uid === 'lb_d'), 'a zero score is not ranked by either path');
+  } finally {
+    if (pool) await pool.end().catch(() => {});
+    const closer = new pg.Client({ connectionString: base });
+    await closer.connect().catch(() => {});
+    await closer.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch((err) => { console.error(err.message); });
+    await closer.end().catch(() => {});
+    await admin.end().catch(() => {});
+  }
 });

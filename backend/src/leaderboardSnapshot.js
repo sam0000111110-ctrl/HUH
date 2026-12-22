@@ -19,9 +19,9 @@
  * Staleness is a first-class part of the design, because a snapshot that quietly stops updating is
  * worse than a slow query:
  *
- *   - the flag is off by default (LEADERBOARD_SNAPSHOT_ENABLED), and with it off this module is not
- *     reachable: the store runs `CREATOR_LEADERBOARD_SQL`, byte for byte the statement it ran before
- *     this file existed;
+ *   - the flag is on by default since 2026-12-22 (LEADERBOARD_SNAPSHOT_ENABLED); set it to false and
+ *     this module is not reachable: the store runs `CREATOR_LEADERBOARD_SQL`, byte for byte the
+ *     statement it ran before this file existed;
  *   - the snapshot lives in a table, not in process memory, so a restart does not empty it;
  *   - every row carries `computed_at` and a one-row meta table carries the run's timestamp, row count
  *     and duration, so the read path can answer "how old is this" in one lookup;
@@ -157,8 +157,15 @@ export const LEADERBOARD_SNAPSHOT_META_SQL = `SELECT computed_at, rows_written, 
 export const LEADERBOARD_SNAPSHOT_LOCK_KEY = 7426394851;
 
 export const LEADERBOARD_SNAPSHOT_DEFAULTS = Object.freeze({
-  // Off until someone turns it on: a new read path ships dark.
-  enabled: false,
+  // ON by default. It shipped dark, was measured, and was turned on by the owner on 2026-12-22: the
+  // live board is 604-754 ms of database time per request at 2M ledger rows, and the load run behind
+  // docs/FLAG_REGISTER.md recorded p95 4,014 ms at 10 concurrent and 31 server errors at 50 with the
+  // live query, against p95 47 ms and 0 errors with the snapshot.
+  //
+  // `LEADERBOARD_SNAPSHOT_ENABLED=false` restores the live query exactly, not approximately: the
+  // flag-off path binds CREATOR_LEADERBOARD_SQL, whose text a test holds frozen. A deployment that
+  // sets nothing gets the snapshot; one that sets false gets today's behaviour back.
+  enabled: true,
   intervalMs: 30_000,
   maxAgeMs: 300_000
 });
@@ -312,7 +319,11 @@ export function createLeaderboardSnapshotScheduler({
   logger = null,
   nowProvider = () => Date.now(),
   rankWeights = DEFAULT_RANK_WEIGHTS,
-  bootDelayMs = 5_000
+  // The first pass starts as soon as the scheduler does. A cold server therefore serves the live
+  // query only until its first snapshot commits - correct and slow, never empty - and the pass runs
+  // in the background rather than in front of the listener. The old default waited five seconds,
+  // which left a restarted instance answering the board the expensive way for that whole window.
+  bootDelayMs = 0
 } = {}) {
   const config = resolveLeaderboardSnapshotConfig(env);
   let intervalTimer = null;
