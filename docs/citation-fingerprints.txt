@@ -585,13 +585,13 @@ docs/RESTART_STATE.md|0e19a820f58214ef|realtimeEngine.js:131|71de4aad94468ff5|th
 docs/RESTART_STATE.md|c0e8d64b1041dd6e|realtimeEngine.js:128|9de0ed4b4587f150|this.matchQueue = new Map(); // uid -> queue entry
 docs/RESTART_STATE.md|cd44f2ba47b22c55|backend/src/server.js:688|29135c080fa98da8|const getCallStoreAndHydrate = async () => {
 docs/RESTART_STATE.md|d3020b17f58e3d88|realtimeEngine.js:129-130|9bb91e6714257e33|this.activeMatches = new Map(); // matchId -> match object
-docs/VETERAN_PRACTICES_AUDIT.md|00469ab3bf1bce8b|leaderboardSnapshot.js:384|841cffa7b3274738|intervalTimer = setInterval(() => {
+docs/VETERAN_PRACTICES_AUDIT.md|00469ab3bf1bce8b|leaderboardSnapshot.js:395|841cffa7b3274738|intervalTimer = setInterval(() => {
 docs/VETERAN_PRACTICES_AUDIT.md|00f63acb202c05cc|server.js:2200|93d6857bf2870eb7|shutdown.onBegin(() => backgroundWork.beginStop());
 docs/VETERAN_PRACTICES_AUDIT.md|015e05371caff840|chatMediaClearance.js:1-20|a3fe52b675292491|// Scoring a paid image at upload, before it can be sold.
 docs/VETERAN_PRACTICES_AUDIT.md|08a423e872a17aa9|reconcileLedger.js:1-20|6ec06c891984e542|/**
-docs/VETERAN_PRACTICES_AUDIT.md|14e61227f05c14c8|leaderboardSnapshot.js:1-40|46b15679d547bf28|/**
+docs/VETERAN_PRACTICES_AUDIT.md|14e61227f05c14c8|leaderboardSnapshot.js:1-40|7f69a6f8c0d6bfda|/**
 docs/VETERAN_PRACTICES_AUDIT.md|14e61227f05c14c8|leaderboardSnapshot.js:3-9|11ced761b5358770|*
-docs/VETERAN_PRACTICES_AUDIT.md|14e61227f05c14c8|leaderboardSnapshot.js:384|841cffa7b3274738|intervalTimer = setInterval(() => {
+docs/VETERAN_PRACTICES_AUDIT.md|14e61227f05c14c8|leaderboardSnapshot.js:395|841cffa7b3274738|intervalTimer = setInterval(() => {
 docs/VETERAN_PRACTICES_AUDIT.md|1ab4aa3ad0a04776|contentRetention.js:329-344|fcbee752e5220f8e|* Whether a path is this message's own object: `private_chats/{chatId}/{sender}/{messageId}` plus
 docs/VETERAN_PRACTICES_AUDIT.md|1ab4aa3ad0a04776|mediaQuota.js:17|42791fe236728c55|export const MEDIA_QUOTA_PREFIXES = ['private_chats/', 'paid_media/', 'delivered_paid/'];
 docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|realtimeEngine.js:300-312|3585c2d2b4f4dc93|_pruneStaleQueue(ttlMs = 90_000) {
@@ -605,7 +605,7 @@ docs/VETERAN_PRACTICES_AUDIT.md|2dcd20ccf97d8a1a|contentPurge.js:1-20|2725cb19c6
 docs/VETERAN_PRACTICES_AUDIT.md|2e895d222c811261|hardening.js:42-98|4e7e3c76908dc79c|export class RateLimiter {
 docs/VETERAN_PRACTICES_AUDIT.md|2e895d222c811261|paymentsMonitor.js:29|2869c0b973471ff6|export function analyzeLedgerForAbuse(entries, config = resolveMonitorConfig()) {
 docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|AyerViewModel.kt:643-644|7ba6bfe6fdc50450|// The gift catalog is the server's (admin-priced); the bundled list is the offline fallback.
-docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|leaderboardSnapshot.js:1-40|46b15679d547bf28|/**
+docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|leaderboardSnapshot.js:1-40|7f69a6f8c0d6bfda|/**
 docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|server.js:1260|9e7e304561e0a733|const freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest;
 docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|server.js:672-675|adba509a09b33dfb|})();
 docs/VETERAN_PRACTICES_AUDIT.md|43ae9ea62af4ea6d|CallLiveKitEngine.kt:48-50|be07c80f0e79424d|options = RoomOptions(
