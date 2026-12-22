@@ -492,41 +492,61 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
   try {
     const flagsRes = await api(srv.baseUrl, 'GET', '/api/config/flags');
     assert.equal(flagsRes.status, 200);
-    assert.deepEqual(flagsRes.json, {
-      payoutsEnabled: false,
-      missionRewardsEnabled: false,
-      paidMediaEnabled: false,
-      takedownRefundEnabled: false,
-      paidVideoEnabled: false,
-      agenciesEnabled: false,
-      // The agent program: the badge, platform rewards, an agent-only transfer and the per-agent
-      // payout method. Off until Sam turns it on.
-      agentRewardsEnabled: false,
-      // The app keeps a failed write on disk and replays it later. Off until it is turned on.
-      offlineWriteQueue: false,
-      subscriptionsEnabled: false,
-      // The admin live-host picker. Off until it is turned on, like everything above.
-      adminLiveHostPickerEnabled: false,
-      // Chat image moderation. Off until the owner sets a budget: every scored image is a paid
-      // provider call.
-      chatMediaModerationEnabled: false,
-      // Server-side image derivatives. Off, so no upload is decoded and /api/chat/media-url answers
-      // with the original exactly as it does today.
-      imagePipelineEnabled: false,
-      // The profile control that lets a person declare a gender. Off, so the app behaves as it
-      // does today: no control, and the match request carries the same userGender.
-      genderFieldEnabled: false,
-      // The match screen's poll cadence. Off, so the app asks every two seconds exactly as it does
-      // today; on, it backs off after the first eight seconds of a wait.
-      matchPollBackoffEnabled: false,
-      // Matching quality: recent-partner memory and wait-time aging. Off, so the queue pairs
-      // exactly as it does today.
-      matchQualityEnabled: false,
-      // Product analytics. Off, so the app collects nothing and the backend writes no product
-      // event: the privacy policy and the Data safety form as they stand are true
-      // (docs/PRODUCT_ANALYTICS.md).
-      productAnalyticsEnabled: false
-    });
+    // The rule this file enforces is fail-closed: a flag that is not explicitly enabled in the
+    // environment is off, so a route that reads it answers 503 rather than half-working. That rule
+    // still holds for every flag. What changed on 2026-12-22 is that two flags were deliberately
+    // turned on, and the owner's approval is the reason, not a changed expectation.
+    //
+    // So the payload is checked against an allowlist of flags the owner approved to default on. Each
+    // entry names the flag, what it is, and the date it was approved. Everything not on this list
+    // must be false, which is the assertion the old deepEqual made for all sixteen flags.
+    const DEFAULT_ON_FLAGS = new Map([
+      ['imagePipelineEnabled',
+        'server-side image derivatives: a 512 px WebP thumbnail (and a smaller re-encoded full copy) '
+        + 'beside every chat image, so a chat list downloads ~99 KB instead of ~2.7 MB. Owner approved 2026-12-22']
+    ]);
+
+    // Every flag the payload is expected to carry, so a new flag cannot appear without a decision
+    // here, and one cannot disappear quietly either.
+    const KNOWN_FLAGS = [
+      'payoutsEnabled',
+      'missionRewardsEnabled',
+      'paidMediaEnabled',
+      'takedownRefundEnabled',
+      'paidVideoEnabled',
+      'agenciesEnabled',
+      'agentRewardsEnabled',
+      'offlineWriteQueue',
+      'subscriptionsEnabled',
+      'adminLiveHostPickerEnabled',
+      'chatMediaModerationEnabled',
+      'imagePipelineEnabled',
+      'genderFieldEnabled',
+      'matchPollBackoffEnabled',
+      'matchQualityEnabled',
+      'productAnalyticsEnabled'
+    ];
+
+    // The allowlist may only name flags that exist, and every entry has to say what it is and when it
+    // was approved: a flag added here without a reason fails this test rather than passing silently.
+    for (const [flag, reason] of DEFAULT_ON_FLAGS) {
+      assert.ok(KNOWN_FLAGS.includes(flag), `${flag} is on the default-on allowlist but is not a known flag`);
+      assert.ok(reason && reason.length > 20, `${flag} defaults on without saying what it is and why: ${reason}`);
+      assert.match(reason, /2026-12-22|approved \d{4}-\d{2}-\d{2}/, `${flag} defaults on without a date for the approval: ${reason}`);
+    }
+
+    assert.deepEqual(
+      Object.keys(flagsRes.json).sort(),
+      [...KNOWN_FLAGS].sort(),
+      'the flag payload changed: add the new flag to KNOWN_FLAGS, and to DEFAULT_ON_FLAGS only if the owner approved it defaulting on'
+    );
+    for (const [flag, value] of Object.entries(flagsRes.json)) {
+      if (DEFAULT_ON_FLAGS.has(flag)) {
+        assert.equal(value, true, `${flag} is on the approved default-on list but the payload says ${value}`);
+      } else {
+        assert.equal(value, false, `${flag} defaults on but is not on the approved list: either it is a bug, or the owner approved it and it needs an entry with a reason and a date`);
+      }
+    }
 
     const syncRes = await api(srv.baseUrl, 'POST', '/api/auth/sync', 'u:flag_user_1', {
       displayName: 'Flag User',
