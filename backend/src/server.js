@@ -196,7 +196,8 @@ export function resolveFeatureFlags(env = process.env) {
     // Server-side image derivatives: a 512 px WebP thumbnail and a re-encoded full image, written
     // beside the upload after it completes. Off is exactly today's behaviour - no object is read,
     // nothing is written, and /api/chat/media-url answers with the original whatever the body names.
-    // On by default since 2026-12-22 (the owner's decision, on the measured bytes): a chat list of
+    // On by default since 2026-12-22, decided under the owner's standing delegation to take product
+    // decisions (reversible with one word) on the measured bytes: a chat list of
     // twenty bubbles downloads about 99 KB of thumbnails instead of about 2.7 MB of full images.
     // IMAGE_PIPELINE_ENABLED=false restores exactly today's behaviour: no object is read, nothing is
     // written, and /api/chat/media-url answers with the original whatever the body names.

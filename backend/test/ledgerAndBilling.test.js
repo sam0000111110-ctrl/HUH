@@ -494,16 +494,19 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
     assert.equal(flagsRes.status, 200);
     // The rule this file enforces is fail-closed: a flag that is not explicitly enabled in the
     // environment is off, so a route that reads it answers 503 rather than half-working. That rule
-    // still holds for every flag. What changed on 2026-12-22 is that two flags were deliberately
-    // turned on, and the owner's approval is the reason, not a changed expectation.
+    // still holds for every flag. What changed on 2026-12-22 is that one flag in this payload is
+    // deliberately on: it was decided under the owner's standing delegation to take product
+    // decisions, and it is reversible with one word from him.
     //
-    // So the payload is checked against an allowlist of flags the owner approved to default on. Each
-    // entry names the flag, what it is, and the date it was approved. Everything not on this list
-    // must be false, which is the assertion the old deepEqual made for all sixteen flags.
+    // So the payload is checked against an allowlist of flags decided to default on. Each entry names
+    // the flag, what it is, the date it was decided, and how it is undone. Everything not on this
+    // list must be false, which is the assertion the old deepEqual made for all sixteen flags.
     const DEFAULT_ON_FLAGS = new Map([
       ['imagePipelineEnabled',
         'server-side image derivatives: a 512 px WebP thumbnail (and a smaller re-encoded full copy) '
-        + 'beside every chat image, so a chat list downloads ~99 KB instead of ~2.7 MB. Owner approved 2026-12-22']
+        + 'beside every chat image, so a chat list downloads ~99 KB instead of ~2.7 MB. '
+        + 'Decided 2026-12-22 under the owner\'s standing delegation to take product decisions; '
+        + 'reversible with one word']
     ]);
 
     // Every flag the payload is expected to carry, so a new flag cannot appear without a decision
@@ -532,7 +535,7 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
     for (const [flag, reason] of DEFAULT_ON_FLAGS) {
       assert.ok(KNOWN_FLAGS.includes(flag), `${flag} is on the default-on allowlist but is not a known flag`);
       assert.ok(reason && reason.length > 20, `${flag} defaults on without saying what it is and why: ${reason}`);
-      assert.match(reason, /2026-12-22|approved \d{4}-\d{2}-\d{2}/, `${flag} defaults on without a date for the approval: ${reason}`);
+      assert.match(reason, /decided \d{4}-\d{2}-\d{2}/i, `${flag} defaults on without a date for the decision: ${reason}`);
     }
 
     assert.deepEqual(
@@ -544,7 +547,7 @@ test('WP-0 Feature Flags default to disabled (fail-closed 503 FEATURE_DISABLED) 
       if (DEFAULT_ON_FLAGS.has(flag)) {
         assert.equal(value, true, `${flag} is on the approved default-on list but the payload says ${value}`);
       } else {
-        assert.equal(value, false, `${flag} defaults on but is not on the approved list: either it is a bug, or the owner approved it and it needs an entry with a reason and a date`);
+        assert.equal(value, false, `${flag} defaults on but is not on the list: either it is a bug, or it was decided under the delegation and needs an entry with what it is, the date and how it is undone`);
       }
     }
 
