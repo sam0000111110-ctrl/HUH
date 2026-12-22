@@ -299,6 +299,7 @@
 1|1|docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|stay per process (``). This document says exactly what has to leave the process, what
 1|1|docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|| Push dedupe and chat windows | `` | Two instances each send the same notification | 5 min |
 1|1|docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|- The "Run a single instance" warning at `` becomes: with `STATE_STORE=redis` the
+1|1|docs/EFFICIENCY_AND_SCALE_PLAN.md|591e3d41950cbf6f|| Where | `deviceSeenAt` (``), plus `emergencyStopHistory`, `accessRevokeRetryAt`, `underageLockRetryAt` |
 1|1|docs/FINDINGS_INDEX.md|003ac7093faafa99|| H50 | MEDIUM | submitting the top-bar search only switches to the Live tab and clears the query; the query is never pa
 6|3|docs/FINDINGS_INDEX.md|038644d749fadbb9|| H146 | MEDIUM | a gender filter the buyer paid for is skipped when the partner never declared a gender: `calculateMatc
 1|1|docs/FINDINGS_INDEX.md|03c36632f6f89b63|| H35 | MEDIUM | the drag handler advances `lastRequestedStage = stage` before the charge is known to have succeeded. If
@@ -485,13 +486,16 @@
 1|1|docs/FIRESTORE_RULES_DIFF.md|ea2f82c2d851bf8f|``, which writes the reader's own entry in `translatedTextFor`.
 1|1|docs/FIRESTORE_RULES_DIFF.md|f8b1c9b35a6b2d70|Where the app touches these: the sign-in write is `syncUserOnSignIn` at ``, the
 1|1|docs/FIRESTORE_RULES_DIFF.md|fb019dcc52c8a17b|`submitUserProfileReport` at ``.
+1|1|docs/IMAGE_PIPELINE.md|23288dd1a6bee3d0|pipeline wrote (`derivativePathsForMessage`, ``) and deletes them
 1|1|docs/IMAGE_PIPELINE.md|267883d38f76b654|| `THUMB_MAX_EDGE` | `` | 512 |
 1|1|docs/IMAGE_PIPELINE.md|36e213fa5298b577|3. `deriveImageDerivatives` (``) reads the object, sniffs the type
+1|1|docs/IMAGE_PIPELINE.md|3a0095780ceb4375|(``), so a client that kept a URL gets `410 CHAT_MEDIA_REMOVED` and
 1|1|docs/IMAGE_PIPELINE.md|4e81a99796a9e1f8|| `THUMB_QUALITY` | `` | 72 |
 1|1|docs/IMAGE_PIPELINE.md|771042bfe78e4631|| `FULL_MAX_EDGE` | `` | 1600 |
 1|1|docs/IMAGE_PIPELINE.md|80dcb3c7b66ebe77|`{chatId, messageId, kind}` (``). `kind` is `chat` for free media
 1|1|docs/IMAGE_PIPELINE.md|96b20ca7be260070|`derivativeObjectPath` (``) builds every path from the chat, the
 1|1|docs/IMAGE_PIPELINE.md|ab33c0a4632ee7a2|(``). A path, not a URL: a signed URL is a ten-minute
+1|1|docs/IMAGE_PIPELINE.md|ca7a1b40c5845b3a|in the same call (``). A delete that fails fails the takedown with
 1|1|docs/IMAGE_PIPELINE.md|fbab0740b688b694|`backend/package.json` and imported lazily by `loadImageEncoder` at ``. Optional on
 1|1|docs/IMAGE_PIPELINE.md|ff9f1126bfdf2804|only when the object exists (``). The full image is never on that
 1|1|docs/KNOWN-ISSUES.md|c8acf515036d2e3c|| H91 | the VIP sticker set carries no client-authored tier label and is offered only when the caller passes an active s
