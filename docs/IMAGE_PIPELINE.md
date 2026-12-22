@@ -9,7 +9,8 @@ audit's finding stands: at 1,000 users the storage is about USD 0.65 a month, so
 storage-cost change. It is a bytes-to-the-phone change, which is what a user on a slow connection
 feels, and the audit's own recommendation was the 128 px avatar variant for exactly that reason.
 
-Shipped behind `IMAGE_PIPELINE_ENABLED`, default `false`. Off, nothing in this document happens: no
+On by default since 2026-12-22 (`IMAGE_PIPELINE_ENABLED=true`); set it to `false` to restore the old
+behaviour exactly. Off, nothing in this document happens: no
 object is read, nothing is written, and `POST /api/chat/media-url` answers with the original object
 whatever the body names. `backend/test/chatMediaFinalizeRoute.test.js` proves that off-state at the
 route, including that the storage layer is never called.
