@@ -1,7 +1,22 @@
 # HUH: efficiency, capacity and cost plan
 
-Status: audit + plan. Written 2026-12-22 against `main` at `7599a6756e2247d8c28714a9d8423c3238c2e414`.
-Nothing in this document is deployed, and no feature flag is turned on by it.
+Status: audit + plan, updated 2026-12-22 after the owner's decisions. Written against `main` at
+`7599a6756e2247d8c28714a9d8423c3238c2e414`; the three flags below were decided and turned on later
+the same day, and section 0 records what shipped and what it measured.
+
+### 0. What has shipped since this was written (2026-12-22)
+
+| Item | Decision | Shipped | Measured before -> after |
+|---|---|---|---|
+| Leaderboard served from the snapshot | **on** (owner) | yes, default on; `LEADERBOARD_SNAPSHOT_ENABLED=false` restores the live query exactly | 594 ms -> **10 ms** per board request (median of 10, 100k accounts / 2M ledger rows). The recompute that fills it takes 754 ms and writes 99,893 rows, once every 30 s in the background |
+| Economy config read twice in one wallet summary | fixed in code | yes | 11 -> **10** statements per wallet summary |
+| Activity counter with the account setup and two row locks | fixed in code | yes | 7 -> **4** statements, 1.42 ms -> **0.44 ms** per completed match or call |
+| Per-device and per-account caches that never evicted | fixed in code | yes | unbounded -> capped; the growth measured at ~101 bytes per device, ~97 MB per million |
+| Chat image derivatives (thumbnail beside every chat image) | **on** (owner) | yes, default on; `IMAGE_PIPELINE_ENABLED=false` restores the old behaviour exactly | one 720x1280 JPEG: thumbnail 4,960 B and full copy 119,568 B for ~108 ms of CPU; a chat list of twenty bubbles downloads about **99 KB instead of about 2.7 MB** |
+| `MONEY_READ_NO_LOCK` | **off** (owner) | not shipped | the trade was measured: two fewer statements and no row locks on a read, against a read that can show a balance before a charge that is committing at that moment. At 3.5 ms per read the trade is not worth it |
+| Staging environment and one real capacity test | **open** | - | the only item left that costs money, and the only one that can produce a number for calls, streams or 1,000 concurrent users |
+
+Nothing else in this document is deployed. Every other item below is still a proposal.
 
 This answers one question: what do experienced engineers add to a product like HUH that makes it
 faster, cheaper and harder to knock over, what of that are we missing, and what does each gap
@@ -35,10 +50,10 @@ be established without a deployed environment.
 | Grade | measured |
 | Why | The statement aggregates every wallet against every activity row (`wallet_accounts LEFT JOIN daily_activity_counters`, 100k x 300k) and ranks the result, on every request |
 | Already known | Yes. `src/leaderboardSnapshot.js` was written for exactly this, with a background recompute into `leaderboard_snapshot` and a fallback when the snapshot is stale. Its own header records the earlier measurement (about 950 ms, p95 4,014 ms at 10 concurrent, 500s at 50) |
-| What blocks the fix | `LEADERBOARD_SNAPSHOT_ENABLED` is off by default, so production serves the live aggregate |
+| What blocked the fix | `LEADERBOARD_SNAPSHOT_ENABLED` was off by default. It is on by default now (owner's decision, 2026-12-22) |
 | Fix | Turn the snapshot on (config, not code) and keep the live query as the fallback. No new infrastructure: it is one table and one background pass |
-| Saving | ~600 ms of database CPU per board read, and the difference between a board that survives a busy hour and one that takes the rest of the API down with it (this exact query caused collateral 500s on wallet-summary, badges-me and the gift feed during the earlier 50-concurrent load run) |
-| Needs Sam | Yes, one word: enable it |
+| Saving | Measured after the switch: **594 ms -> 10 ms** per board request, and the difference between a board that survives a busy hour and one that takes the rest of the API down with it (this exact query caused collateral 500s on wallet-summary, badges-me and the gift feed during the earlier 50-concurrent load run). The cost is one background pass of 754 ms writing 99,893 rows every 30 s |
+| Status | **Decided on and shipped.** `LEADERBOARD_SNAPSHOT_ENABLED=false` restores the live query exactly, which a test holds character for character |
 
 ### 1.2 The most-opened read in the app runs eleven statements, two of them the same one twice
 
@@ -51,7 +66,7 @@ be established without a deployed environment.
 | Why it matters | This is a GET. It takes two row locks on the caller's account (so it queues behind a gift charge for the same account), it writes two upserts to answer a read, and it reads the same config row twice in one transaction. At 200 requests/s that is 400 wasted round trips per second of pure duplication |
 | Fix, part 1 (code, in this audit) | Read the economy config once and pass it down. Removes one statement from every wallet summary |
 | Fix, part 2 (already written, off) | `MONEY_READ_NO_LOCK=true` makes the read path use `_readUserTx` instead: no upserts, no `FOR UPDATE`. The code and its rationale exist; the flag is off by default |
-| Needs Sam | Part 2, yes: it changes locking behaviour on the money read path, so it is his call |
+| Status | Part 1 **shipped**: 11 statements to 10, with a test that counts them. Part 2 **decided off** by the owner: at 3.5 ms per read, removing two locks is not worth a read that can show a balance before a charge that is committing at that moment |
 
 ### 1.3 Activity counting costs seven statements
 
@@ -62,13 +77,15 @@ be established without a deployed environment.
 | Grade | measured |
 | What is in there | the same user upsert, wallet upsert and two `FOR UPDATE` reads as above, then one counter upsert |
 | Fix | The counter upsert needs the account to exist (the foreign key already guarantees it), so the four setup statements are dead weight on a path that only ever runs for an existing account. Read the user without locking and fall back to creating it only when it is missing |
-| Saving | 7 statements to 3, and no row locks taken to increment a counter |
+| Saving | 7 statements to **4** and 1.42 ms to **0.44 ms**, with no row locks taken to increment a counter. **Shipped** |
 
 ### 1.4 Every mutating route pays for a user upsert it does not need
 
 `assertUserCanOperate` is the same shape: 6 statements, 1.0 ms, on every mutating request. The same
 fix applies (read first, create only on a miss), but it is money-adjacent, so it belongs in the
-same change as 1.2 part 2 rather than on its own.
+same change as 1.2 part 2 rather than on its own. Since part 2 was decided off, this stays a
+proposal: the honest next step is to measure how often a mutating request actually waits on that
+lock before changing it.
 
 ### 1.5 One long-lived map grows with every device that ever connects
 
@@ -79,6 +96,7 @@ same change as 1.2 part 2 rather than on its own.
 | Grade | measured (memory per entry) / read (no eviction in the code) |
 | Why it matters | A single process serving a million distinct devices carries ~100 MB of map it will never use again, and the process is restarted only on deploy. The rate limiter next door already solves this with `maxKeys` + `prune()`; these maps do not |
 | Fix | Bound them the way `RateLimiter` is bounded: evict expired entries when the map passes a cap, and clear as the last resort |
+| Status | **Shipped**: `BoundedMap` with a TTL and a cap, wired into all four, with tests for the cap, the eviction order and the TTL |
 
 ### 1.6 Checked and found healthy (do not spend time here)
 
@@ -90,18 +108,18 @@ same change as 1.2 part 2 rather than on its own.
 | CI cost | The repository is public, so Actions minutes are not billed; workflows already cancel superseded runs, gate jobs on changed paths, and cache npm and Gradle |
 | Android client | Match polling already backs off (2 s fast, 5 s slow, 10 s on repeated failure), call telemetry samples and flushes on intervals, images go through Coil with a bounded disk cache, and the release build carries a baseline profile |
 
-### 1.7 Off by default: features that exist but ship the expensive path
+### 1.7 Flags: what ships the expensive path, and what was decided
 
-These are not defects in the code. They are the reason production would behave worse than the
-repository suggests.
+These were not defects in the code. They were the reason production would have behaved worse than
+the repository suggested, and two of them are now decided.
 
-| Flag | What it buys | Why it is off |
+| Flag | What it buys | State |
 |---|---|---|
-| `LEADERBOARD_SNAPSHOT_ENABLED` | the board stops running a 600 ms aggregate per request | off by default; needs one word from Sam |
-| `MONEY_READ_NO_LOCK` | wallet summary stops locking and writing on a read | changes money-path locking; Sam's call |
-| `IMAGE_PIPELINE_ENABLED` | a 512 px WebP thumbnail beside every chat image, so a list of twenty bubbles stops paying for twenty full-size JPEGs | every upload reads and re-encodes an object, which is CPU and storage; needs his budget |
-| `CHAT_MEDIA_MODERATION_ENABLED` | private-chat images scored like live frames | each scored image is a provider call he pays for |
-| `OFFLINE_WRITE_QUEUE_ENABLED` | failed writes replay from disk | off until a client build handles it |
+| `LEADERBOARD_SNAPSHOT_ENABLED` | the board stops running a 600 ms aggregate per request | **on by default** since 2026-12-22 |
+| `IMAGE_PIPELINE_ENABLED` | a 512 px WebP thumbnail beside every chat image, so a list of twenty bubbles stops paying for twenty full-size JPEGs | **on by default** since 2026-12-22 |
+| `MONEY_READ_NO_LOCK` | wallet summary stops locking and writing on a read | **decided off**: the read is 3.5 ms and the failure mode is a balance shown without a charge that is committing at that moment |
+| `CHAT_MEDIA_MODERATION_ENABLED` | private-chat images scored like live frames | still off: each scored image is a provider call that costs money |
+| `OFFLINE_WRITE_QUEUE_ENABLED` | failed writes replay from disk | still off: needs a client build that handles it |
 
 ---
 
@@ -168,13 +186,15 @@ queue mechanics (`background_jobs` with claim, retry and dead) already exist.
 Phase 0 is what this audit already changed. Phase 1 needs nothing from Sam. Phase 2 needs one
 decision each. Phase 3 is the architecture work, and it is the only part that costs money.
 
-### Phase 0 - done in this audit (patches attached to the report)
+### Phase 0 - shipped
 
-| # | Change | Effect |
-|---|---|---|
-| 0.1 | Read the economy config once per wallet summary | one fewer statement on the most-opened read |
-| 0.2 | Count activity without the user upsert and the row locks | 7 statements to 3 on every completed match and call |
-| 0.3 | Bound the device and emergency-stop maps | removes an unbounded ~100 MB-per-million-devices growth |
+| # | Change | Effect | State |
+|---|---|---|---|
+| 0.1 | Read the economy config once per wallet summary | 11 statements to 10 on the most-opened read | merged (#1126) |
+| 0.2 | Count activity without the user upsert and the row locks | 7 statements to 4, 1.42 ms to 0.44 ms on every completed match and call | patch with the writer |
+| 0.3 | Bound the device and emergency-stop maps | removes an unbounded ~100 MB-per-million-devices growth | patch with the writer |
+| 0.4 | Serve the leaderboard from its snapshot by default | 594 ms to 10 ms per board request | patch with the writer |
+| 0.5 | Write chat image derivatives by default | a twenty-bubble chat list downloads ~99 KB instead of ~2.7 MB | patch with the writer |
 
 ### Phase 1 - no decision needed, do next
 
@@ -190,10 +210,10 @@ decision each. Phase 3 is the architecture work, and it is the only part that co
 
 | # | Item | The decision | Cost of leaving it |
 |---|---|---|---|
-| 2.1 | Enable the leaderboard snapshot | one word | ~600 ms of database CPU per board read, and the collateral 500s the load test already produced |
-| 2.2 | Enable `MONEY_READ_NO_LOCK` | one word | every wallet read takes two row locks and writes two upserts |
-| 2.3 | Enable the image pipeline | CPU + storage per upload | every chat image list pays for full-size originals |
-| 2.4 | A staging environment and one real capacity test | a server, a day | we still have no measured number for calls, streams or 1,000 concurrent users |
+| 2.1 | Enable the leaderboard snapshot | **decided: on** | - |
+| 2.2 | Enable `MONEY_READ_NO_LOCK` | **decided: off** (see 1.2) | - |
+| 2.3 | Enable the image pipeline | **decided: on** | - |
+| 2.4 | A staging environment and one real capacity test | **open: the only decision left that costs money** | we still have no measured number for calls, streams or 1,000 concurrent users |
 
 ### Phase 3 - architecture, costs money
 
@@ -208,7 +228,8 @@ decision each. Phase 3 is the architecture work, and it is the only part that co
 ## 4. What is still unknown
 
 - No number exists for calls, stream viewers or 1,000 concurrent users. This audit measured the
-  database, not the media path.
+  database, not the media path. A staging box and one real capacity test is the only item left in
+  this document that needs a decision, and the only one that costs money.
 - Firestore reads and writes per user are unmeasured (1.3).
 - Every measurement here is on a seeded database, not on production data with its real
   distribution. The shapes are right; the absolute numbers will move.
