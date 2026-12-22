@@ -201,6 +201,7 @@ docs/DESIGN_SCALE_OUT.md|aa08bf0dc1978835|backend/src/backgroundWork.js:130|a871
 docs/DESIGN_SCALE_OUT.md|b75d56bccaaa9377|backend/src/server.js:2062|33755dd26fb18785|console.warn('[ayer-calls-backend] REDIS_URL is set but this build has no Redis client; rate limits,
 docs/DESIGN_SCALE_OUT.md|d4f7c9b835d148cc|pushService.js:106-107|196efde6fc565d63|this.env = env;
 docs/DESIGN_SCALE_OUT.md|dd571a09ec38e61c|server.js:2034|b8dc9da216e5ef22|} catch (err) {
+docs/EFFICIENCY_AND_SCALE_PLAN.md|591e3d41950cbf6f|src/server.js:251|3ce84da710ab7415|const deviceSeenAt = new Map();
 docs/FIRESTORE_RULES_DIFF.md|06b6070ff7e98355|app/src/main/java/com/example/data/remote/FirestoreChatService.kt:1234|f56d5cb09e4be829|internal fun senderVipField(claims: Map<String, Any?>?): Boolean? =
 docs/FIRESTORE_RULES_DIFF.md|08c203bf070d9ecd|firestore.rules:542-550|ee80b86608871dca|request.resource.data.diff(resource.data).affectedKeys().hasOnly(['translatedText']) &&
 docs/FIRESTORE_RULES_DIFF.md|09dfe8b90b7b054a|FirestoreChatService.kt:695|6be93c5059daf3b6|suspend fun updatePrivacySettings(
