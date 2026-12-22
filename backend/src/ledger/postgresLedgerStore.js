@@ -1741,12 +1741,17 @@ export class PostgresLedgerStore {
    * One helper, called by the wallet summary and by the payout check, so the number a user is shown
    * and the number the payout is refused against cannot drift apart.
    */
-  async _earningsAvailabilityTx(c, uid, wallet) {
+  /**
+   * @param {object|null} configInput the economy config the caller already read on this transaction.
+   *   Passed in so a route that needs the config for its own answer does not make the same
+   *   transaction read the same one-row table a second time.
+   */
+  async _earningsAvailabilityTx(c, uid, wallet, configInput = null) {
     // Only the withdrawable part of each earnings bucket is money, and only the withdrawable part of
     // a recent credit can be unsettled: subtracting a non-withdrawable credit from a withdrawable
     // total would under-report what the host can actually take.
     const earningsCoins = (wallet.hostEarningsWithdrawableCoins || 0) + (wallet.subAgentsEarningsWithdrawableCoins || 0);
-    const config = await this._getEconomyConfigTx(c);
+    const config = configInput || (await this._getEconomyConfigTx(c));
     const holdMs = resolvePayoutHoldMs({ overrideHours: config.payoutHoldHoursOverride, env: this.env });
     let unsettledCoins = 0;
     if (holdMs > 0) {
@@ -2334,8 +2339,10 @@ export class PostgresLedgerStore {
         `SELECT * FROM ledger_entries WHERE uid = $1 ORDER BY created_at DESC, id DESC LIMIT $2`,
         [uid, Math.max(1, Math.min(200, Number(limit) || 50))]
       );
-      const availability = await this._earningsAvailabilityTx(c, uid, wallet);
+      // One read of the config for the whole summary: the earnings availability and the transfer
+      // rate both come from this row, and asking for it twice in one transaction bought nothing.
       const config = await this._getEconomyConfigTx(c);
+      const availability = await this._earningsAvailabilityTx(c, uid, wallet, config);
       const rate = Number(config.coinTransferCoinsPerUsd);
       const badge = resolveAccountBadge(user, { enabled: this._agentRewardsEnabledSync() });
       const agentRewards = await this._agentRewardsViewTx(c, uid, user);
