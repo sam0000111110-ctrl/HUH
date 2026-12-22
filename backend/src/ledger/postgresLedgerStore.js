@@ -862,9 +862,9 @@ export class PostgresLedgerStore {
     const safeLimit = clampLeaderboardLimit(limit);
     return this._withTx(async (c) => {
       const tiers = await this._getRankTiersTx(c);
-      // The snapshot path. LEADERBOARD_SNAPSHOT_ENABLED is off by default; when it is on, the
+      // The snapshot path. LEADERBOARD_SNAPSHOT_ENABLED is on by default since 2026-12-22; the
       // aggregate below runs in the background once per interval (src/leaderboardSnapshot.js) and
-      // this reads its table instead. A missing, empty or stale snapshot is not served: the reason
+      // this reads its table instead. Set the flag to false to serve the live query again. A missing, empty or stale snapshot is not served: the reason
       // is logged and the live query below answers, so a recompute that dies costs latency rather
       // than correctness.
       if (this.leaderboardSnapshot?.enabled) {
