@@ -35,7 +35,7 @@ import {
   weakEtag
 } from './hardening.js';
 import { createAccountGate } from './accountGate.js';
-import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js'; import { publishCapFor, resolveLiveKitCostConfig } from './livekitCost.js'; import { createLiveKitCostMeter } from './livekitCostMeter.js';
+import { createLogger, createMetrics, isMetricsAuthorized, routeLabel } from './observability.js'; import { BoundedMap } from './boundedMap.js'; import { publishCapFor, resolveLiveKitCostConfig } from './livekitCost.js'; import { createLiveKitCostMeter } from './livekitCostMeter.js';
 import { createPubsubOidcVerifier } from './pubsubOidc.js';
 import { createAppCheckVerifier, isAppCheckExemptPath, resolveAppCheckMode, appCheckBootWarning, APP_CHECK_MODES } from './appCheck.js';
 import { checkDeviceId, isDeviceSensitiveRoute } from './deviceTrust.js';
@@ -248,7 +248,10 @@ const MONEY_ROUTES = new Set([
 // How often the ledger's record of which account uses which device is refreshed. The row is an
 // upsert keyed by the device hash, so this throttles writes, not rows.
 const DEVICE_SEEN_REFRESH_MS = 60 * 60 * 1000;
-const deviceSeenAt = new Map();
+// Bounded: the key is a device hash, so a plain Map grew by one entry for every device the process
+// had ever seen and never released one (measured: ~101 bytes an entry, ~97 MB per million devices).
+// Losing an entry costs one extra upsert, which is exactly what this map exists to throttle.
+const deviceSeenAt = new BoundedMap({ maxEntries: 200_000, ttlMs: DEVICE_SEEN_REFRESH_MS * 2 });
 
 export function createCallServer({
   env = process.env,
@@ -291,7 +294,7 @@ export function createCallServer({
 
   // At most three emergency stops per user per hour: a troll can no longer walk
   // through the live list shutting every stream down.
-  const emergencyStopHistory = new Map();
+  const emergencyStopHistory = new BoundedMap({ maxEntries: 50_000, ttlMs: EMERGENCY_STOP_WINDOW_MS });
   const consumeEmergencyStopBudget = (uid) => {
     const now = Date.now();
     const recent = (emergencyStopHistory.get(uid) || []).filter((t) => now - t < EMERGENCY_STOP_WINDOW_MS);
@@ -447,7 +450,7 @@ export function createCallServer({
   // The cap is per account and lives in this process: at most one attempt a minute, so an outage costs
   // one write per account per minute instead of one per request. A restart forgets the window, which
   // is the behaviour we want after a deploy: the next request tries at once.
-  const accessRevokeRetryAt = new Map();
+  const accessRevokeRetryAt = new BoundedMap({ maxEntries: 100_000, ttlMs: 24 * 60 * 60 * 1000 });
   const ACCESS_REVOKE_RETRY_MIN_MS = 60_000;
 
   // markAccessRevoked runs outside a request, so it cannot close over the handler's ledger binding: it
@@ -538,7 +541,7 @@ export function createCallServer({
   // letting a locked one through. One retry inline, then a durable flag on the row so the account's
   // next authenticated request lands it: a failed mirror is not a log line, it is someone who cannot
   // submit.
-  const underageLockRetryAt = new Map();
+  const underageLockRetryAt = new BoundedMap({ maxEntries: 100_000, ttlMs: 24 * 60 * 60 * 1000 });
   const UNDERAGE_LOCK_RETRY_MIN_MS = 60_000;
   let underageLockMirrorFailures = 0;
 
