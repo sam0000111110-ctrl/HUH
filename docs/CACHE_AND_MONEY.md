@@ -11,7 +11,7 @@ transaction, with the wallet row locked, at the moment of the decision.
 
 | Cache | File:line | TTL | What it holds | Can it decide money? | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| Account gate | `backend/src/accountGate.js:75-81`, created at `backend/src/server.js:683` | `GATE_CACHE_TTL_MS`, default 10 s | Profile status, role, and a wallet snapshot | **No.** Every money POST bypasses it and reads the ledger fresh (`server.js:685`, `freshGate`), and an admin write clears the whole cache (`accountGate.clear`, `server.js:685`), as does a ban (`accountGate.invalidate`, `server.js:685`) | `backend/test/cacheMoney.test.js` |
+| Account gate | `backend/src/accountGate.js:75-81`, created at `backend/src/server.js:684` | `GATE_CACHE_TTL_MS`, default 10 s | Profile status, role, and a wallet snapshot | **No.** Every money POST bypasses it and reads the ledger fresh (`server.js:686`, `freshGate`), and an admin write clears the whole cache (`accountGate.clear`, `server.js:686`), as does a ban (`accountGate.invalidate`, `server.js:686`) | `backend/test/cacheMoney.test.js` |
 | Rate limiters (per user, per IP, per phone) | `backend/src/hardening.js:48`, `:107` | rolling 60 s window | Request counts | **No.** They can only refuse earlier than the ledger would. The balance, debt and status checks inside `spendCoins` still run | `backend/test/hardening.test.js`, and the "stale gate cannot make an unaffordable spend affordable" case |
 | App Check key cache | `backend/src/appCheck.js:69` | key expiry from Google | Firebase App Check public keys | **No.** It can refuse a money POST; it never authorises one | `backend/test/appCheck*.test.js` |
 | Call prewarm cache | `backend/src/callPrewarm.js:24` | per-entry expiry | Prewarmed call tokens | **No.** Tokens only; the charge is the per-minute ledger entry | `backend/test/callPrewarm.test.js` |
@@ -26,9 +26,9 @@ transaction, with the wallet row locked, at the moment of the decision.
 
 It is the one cache a money route could plausibly have used, so it is the one that matters:
 
-- `server.js:1264`: `freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest`.
+- `server.js:1265`: `freshGate = (method === 'POST' && MONEY_ROUTES.has(pathname)) || isAdminRequest`.
   Money POSTs and every admin request skip the cache and call `getUserGateState` directly.
-- `MONEY_ROUTES` (`backend/src/server.js:235`): wallet spend, gift, daily bonus, mission reward, Play purchase,
+- `MONEY_ROUTES` (`backend/src/server.js:236`): wallet spend, gift, daily bonus, mission reward, Play purchase,
   Play subscription, payout request, paid-media unlock, paid-media refund, match join.
 - Below that, `spendCoins` (`ledgerStore.js`) opens a transaction, locks the idempotency key, then reads
   the user and wallet rows `FOR UPDATE` and checks status, age, debt and balance from those rows. A

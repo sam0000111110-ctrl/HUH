@@ -55,7 +55,7 @@ Prices are the vendors' published rates on 19 December 2026; Appendix A lists th
 
 | # | Practice | HUH today | Evidence | Value (basis) | Effort | Risk | Verdict |
 |---|---|---|---|---|---|---|---|
-| 1 | Cache in front of the database | Partial: 10 s account-gate cache, leaderboard served from a snapshot table, call prewarm, app-copy cache. No Redis, and nothing imports the parked `stateStore.js`. | `server.js:676-679`, `server.js:1264`, `leaderboardSnapshot.js:1-40`, `stateStore.js` (no importers) | Low at 1,000: the gift catalog is cached in the app for the session (`AyerViewModel.kt:643-644`) and the leaderboard is already off the hot path. A cache would save a few hundred cheap queries a day. (calculated) | 4-8 | Low | Not worth it before launch |
+| 1 | Cache in front of the database | Partial: 10 s account-gate cache, leaderboard served from a snapshot table, call prewarm, app-copy cache. No Redis, and nothing imports the parked `stateStore.js`. | `server.js:677-680`, `server.js:1265`, `leaderboardSnapshot.js:1-40`, `stateStore.js` (no importers) | Low at 1,000: the gift catalog is cached in the app for the session (`AyerViewModel.kt:643-644`) and the leaderboard is already off the hot path. A cache would save a few hundred cheap queries a day. (calculated) | 4-8 | Low | Not worth it before launch |
 | 2 | HTTP caching for public config | `Cache-Control: private, max-age=0, must-revalidate` on flags, catalog and pricing; gzip on JSON. | `routes/catalog.js:24-40`, `server.js:144` | A revalidation per app start, ~1 KB. Nothing. (calculated) | 1 | Low | Not worth it |
 | 3 | Background job queue (durable, retried) | **Built 20 December; on by default since 22 December.** The eight `setInterval` loops and the leaderboard recompute were a schedule table in `main()`; five of them now run from a `background_jobs` table (migration 061) behind `BACKGROUND_JOBS_ENABLED`, the rest stay in-process (`docs/BACKGROUND_JOBS.md`). As audited: absent, and the only durable queue was the Firestore content-purge queue. | `backend/migrations/061_background_jobs.sql:33`, `backend/src/backgroundWork.js:412`, `contentPurge.js:1-20` | A heavy pass (ledger reconcile over 600k entries, retention purge) competes with request handling on the same 2 vCPU. No way to run work off-box. (measured seed size: `LOAD_TEST_2026-12-18.md`) | 16-24 | Medium | After launch |
 | 4 | Push notifications off the request path | Absent. The call and chat routes `await` the FCM send with a 5 s timeout and swallow every failure. | `routes/calls.js:107,111,196,357`, `pushService.js:174-177`, `routes/push.js:135` | A slow FCM adds up to 5 s to "call someone"; a failed push is lost with no retry. At 1,000 users that is minutes of added latency a day and silent missed calls. (calculated) | 4-6 | Low | Before launch |
@@ -75,8 +75,8 @@ Prices are the vendors' published rates on 19 December 2026; Appendix A lists th
 | 18 | Push instead of polling for matchmaking | Client polls `POST /api/match` every 2 s while waiting, with failure backoff. | `AyerViewModel.kt:1434` | 1,000 users waiting = 500 rps of polling against a measured 600 rps pass line. This is the single largest avoidable load on the backend. (calculated from `LOAD_TEST_2026-12-18.md` + code) | 2-4 | Low | **Before launch** |
 | 19 | Rate limits that survive more than one process | Per-process fixed windows (IP, authed IP, user, money, payout). Design for Redis parked. | `hardening.js:42-98`, `DESIGN_SCALE_OUT.md` | Correct for one instance; wrong the day a second one exists. (read from code) | 0 now | - | When scaling out |
 | 20 | Graceful degradation | Moderation provider down → sample recorded `PENDING_MANUAL_REVIEW` with the reason, stream continues. LiveKit down → calls cannot start (no fallback). Firebase down → auth fails closed. | `moderationService.js:457-500`, `realtimeEngine.js:272-295` | A LiveKit outage is a full call outage; that is acceptable (there is no second SFU) but should be an alert, not a discovery. (estimated) | 2 | Low | Add alert before launch |
-| 21 | Health, readiness, metrics | `/health`, `/ready` (which asks the database), Prometheus `/metrics` behind a token, JSON logs with redaction and request ids. | `server.js:1056,1059,1071`, `observability.js:1-16` | An incident at 3 am is visible. (read from code) | 0 | - | Done |
-| 22 | Graceful shutdown | **Fixed 19 December.** SIGTERM flips `/ready` to 503 at once, refuses new work with 503 + Retry-After, drains in-flight requests for `SHUTDOWN_GRACE_MS` (default 15 s), closes the pool and exits 0; a grace expiry logs what was still running and exits 1. | `server.js:2204`, `backend/src/gracefulShutdown.js` | A deploy could cut an in-flight call-charge request. Small but real on the money path. (calculated) | 2 | Low | Done |
+| 21 | Health, readiness, metrics | `/health`, `/ready` (which asks the database), Prometheus `/metrics` behind a token, JSON logs with redaction and request ids. | `server.js:1057,1059,1071`, `observability.js:1-16` | An incident at 3 am is visible. (read from code) | 0 | - | Done |
+| 22 | Graceful shutdown | **Fixed 19 December.** SIGTERM flips `/ready` to 503 at once, refuses new work with 503 + Retry-After, drains in-flight requests for `SHUTDOWN_GRACE_MS` (default 15 s), closes the pool and exits 0; a grace expiry logs what was still running and exits 1. | `server.js:2205`, `backend/src/gracefulShutdown.js` | A deploy could cut an in-flight call-charge request. Small but real on the money path. (calculated) | 2 | Low | Done |
 | 23 | Migrations while serving | Separate `migrate` compose service that must succeed before the backend starts; no advisory lock; no `CONCURRENTLY`. | `deploy/docker-compose.prod.yml` (migrate service), `migrator.js` | Single instance: correct and simple. A redeploy is a short downtime, not a zero-downtime rollout. (read from code) | 4-8 | Medium | After launch |
 | 24 | Rollback | Re-run `scripts/deploy.sh` on the previous commit; images are rebuilt, not tagged. | `scripts/deploy.sh` | Rollback time = one build + restart, minutes. No image registry, so no instant revert. (read from code) | 4 | Low | After launch |
 | 25 | Alerts that wake someone | Prometheus rules for 5xx rate, p95, unhandled errors, no-traffic, with runbook links; call alerts to a webhook, off until `ALERT_WEBHOOK_URL` is set. No Prometheus instance is provisioned. | `deploy/alerts/huh-alerts.yml`, `alertDelivery.js:27` | The rules exist and nothing evaluates them until Sam's server runs a scraper. (read from code) | 2-4 | Low | Wire on the first deploy |
@@ -97,8 +97,8 @@ would hold it (`backend/src/stateStore.js`) is parked and imported by nothing.
 
 What is already cached, and why it is enough at this size:
 
-- **Account gate** (`server.js:674-677`): 10 s TTL on profile status, role and a wallet snapshot. Every
-  money POST and every admin request bypasses it (`server.js:1264`, `freshGate`), so a stale row can
+- **Account gate** (`server.js:675-678`): 10 s TTL on profile status, role and a wallet snapshot. Every
+  money POST and every admin request bypasses it (`server.js:1265`, `freshGate`), so a stale row can
   refuse work but never authorise a spend. `docs/CACHE_AND_MONEY.md` proves this cache by cache.
 - **Leaderboard** (`leaderboardSnapshot.js`): the expensive aggregate moved off the request path into a
   table refreshed every 30 s, with a max-age guard that falls back to the live query rather than serving
@@ -281,11 +281,11 @@ pattern monitor). An ML score would be unjustifiable at this data volume.
 ## 7. Deploy and operate
 
 - **Health and readiness**: `/health` liveness, `/ready` asks the database and both stores
-  (`server.js:1108-1120`). Compose and the deploy script wait on `/ready`. Good.
+  (`server.js:1109-1121`). Compose and the deploy script wait on `/ready`. Good.
 - **Graceful shutdown**: was timers cleared, listener closed, 10 s hard exit. Now `/ready` answers 503
   from the moment the signal lands, new work is refused with 503 + Retry-After, in-flight requests get
   `SHUTDOWN_GRACE_MS` to finish, the pool is closed, and the exit code says whether the drain finished
-  (`server.js:2204`, `backend/src/gracefulShutdown.js`). Fixed 19 December; docs/RUNBOOK.md says
+  (`server.js:2205`, `backend/src/gracefulShutdown.js`). Fixed 19 December; docs/RUNBOOK.md says
   what it does not cover (live calls and streams are not ended).
 - **Migrations**: a separate service that must complete before the backend starts; checksums recorded; no
   advisory lock (safe with one migrator, unsafe with two). No `CREATE INDEX CONCURRENTLY` (documented
