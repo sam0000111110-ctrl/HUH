@@ -651,7 +651,6 @@
 3|3|docs/VETERAN_PRACTICES_AUDIT.md|2642b773e38ccdb2|| 11 | Matching algorithm | First-come-first-served with paid boosts ahead of the queue, hard gender/country filters, bl
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|26e19aa907aaaf24|| 9 | Connection pool, timeouts, transaction hygiene | Pool size from `PG_POOL_MAX`, connect/statement/lock/idle-in-tran
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|294320738864bec3|| Retention purge, content purge, media quota, unlock revoke, Play void reconcile, ledger reconcile | `setInterval` loop
-3|3|docs/VETERAN_PRACTICES_AUDIT.md|2dcd20ccf97d8a1a|| 3 | Background job queue (durable, retried) | **Built 20 December, off by default.** The eight `setInterval` loops and
 2|2|docs/VETERAN_PRACTICES_AUDIT.md|2e895d222c811261|| 14 | Anti-abuse scoring | Rules, not scores: 10 reports from accounts the target actually met auto-bans account + devi
 4|4|docs/VETERAN_PRACTICES_AUDIT.md|38392c879d8b1001|| 1 | Cache in front of the database | Partial: 10 s account-gate cache, leaderboard served from a snapshot table, call 
 3|3|docs/VETERAN_PRACTICES_AUDIT.md|43ae9ea62af4ea6d|| 32 | Realtime cost control (LiveKit plan, bitrate, visibility) | Adaptive stream and dynacast on; data-saver caps at 6
@@ -665,6 +664,7 @@
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|78e02cc9074ccde5|**Live-stream ranking** (``): viewer count, then start time. At launch scale
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|7b8805c20a96bf6f|- **Stream list**: served from process memory (``), no database at all.
 2|2|docs/VETERAN_PRACTICES_AUDIT.md|8f97cbd51220e993|| 15 | Timeouts and retries on outbound calls | Every `fetch` gets a deadline via one boot-time guard (20 s default, 60 
+3|3|docs/VETERAN_PRACTICES_AUDIT.md|90354fbd9bbe8679|| 3 | Background job queue (durable, retried) | **Built 20 December; on by default since 22 December.** The eight `setIn
 2|2|docs/VETERAN_PRACTICES_AUDIT.md|9162041ba56fa5c6|| 10 | N+1 queries | None found in the wallet, gift, catalog, match or stream paths. The catalog read opens a transactio
 1|1|docs/VETERAN_PRACTICES_AUDIT.md|91fb5013cab8b4b7|- **Polling** is the real load: 2 s match polling (``) at 1,000 waiting users is
 5|5|docs/VETERAN_PRACTICES_AUDIT.md|9406b93eaf5c9f7f|| 5 | Server-side image re-encode / thumbnails | **Built 20 December, off by default.** After an upload the backend deco

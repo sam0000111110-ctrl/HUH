@@ -113,7 +113,8 @@ async function withServer({ env = {}, bridge, storage }, fn) {
 test('with the image pipeline off the route refuses instead of half-working', async () => {
   const bridge = fakeBridge({ message: { mediaStoragePath: SOURCE_PATH } });
   const storage = fakeStorage({ objects: { [SOURCE_PATH]: ORIGINAL } });
-  const res = await withServer({ bridge, storage }, ({ post }) => post('/api/chat/media-finalize', { chatId: CHAT, messageId: 'msg1' }));
+  // Explicitly off: the default is on since 2026-12-22, and this case is about what false does.
+  const res = await withServer({ env: { IMAGE_PIPELINE_ENABLED: 'false' }, bridge, storage }, ({ post }) => post('/api/chat/media-finalize', { chatId: CHAT, messageId: 'msg1' }));
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, 'FEATURE_DISABLED');
   // Nothing was read from storage either: off is off.
@@ -123,13 +124,33 @@ test('with the image pipeline off the route refuses instead of half-working', as
 test('with the image pipeline off, a variant request is answered exactly as before: the original', async () => {
   const bridge = fakeBridge({ message: { mediaStoragePath: SOURCE_PATH } });
   const storage = fakeStorage({ objects: { [SOURCE_PATH]: ORIGINAL } });
-  const res = await withServer({ bridge, storage }, ({ post }) => post('/api/chat/media-url', { chatId: CHAT, messageId: 'msg1', variant: 'thumb' }));
+  const res = await withServer({ env: { IMAGE_PIPELINE_ENABLED: 'false' }, bridge, storage }, ({ post }) => post('/api/chat/media-url', { chatId: CHAT, messageId: 'msg1', variant: 'thumb' }));
   const body = await res.json();
   // No signer in this fake bridge, so the route says so - the point is that the variant never
   // reached the storage layer, which is what makes the flag-off answer identical to today's.
   assert.equal(res.status, 503);
   assert.equal(body.error, 'CHAT_MEDIA_SIGNER_UNAVAILABLE');
   assert.deepEqual(storage.calls, []);
+});
+
+test('with no environment at all the pipeline runs: the default is on', async (t) => {
+  const encoder = await loadImageEncoder();
+  if (!encoder) {
+    t.skip('sharp is not installed on this platform');
+    return;
+  }
+  const bridge = fakeBridge({ message: { mediaStoragePath: SOURCE_PATH, senderId: 'uidA' } });
+  const storage = fakeStorage({ objects: { [SOURCE_PATH]: SMOOTH } });
+  // No IMAGE_PIPELINE_ENABLED anywhere: this is what a deployment that sets nothing gets.
+  const res = await withServer({ bridge, storage }, ({ post }) => post('/api/chat/media-finalize', { chatId: CHAT, messageId: 'msg1' }));
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.derived, true, JSON.stringify(body));
+  const uploads = storage.calls.filter((call) => call.method === 'POST');
+  assert.ok(
+    uploads.some((call) => call.path.endsWith('.thumb.webp')),
+    `a thumbnail is written with no flag set: ${uploads.map((c) => c.path).join(', ')}`
+  );
 });
 
 test('with the flag on, the route writes a thumbnail and a full copy beside the upload and records them', async (t) => {
